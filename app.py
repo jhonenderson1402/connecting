@@ -1900,6 +1900,10 @@ def acompanhamento_page():
 def api_get_acomp(date):
     if not _valid_date(date):
         return _err('Data inválida. Use YYYY-MM-DD.')
+    linhas = db.get_acomp_dia(date)
+    if linhas:
+        return jsonify({'unit': ACOMP_UNIT, 'date': date, 'leader': '',
+                        'rows': linhas, 'comparecimento_data': {}})
     appt = db.get_appointment(ACOMP_UNIT, date)
     return jsonify(appt or {})
 @app.route('/api/acompanhamento/<date>', methods=['POST'])
@@ -1922,6 +1926,9 @@ def api_acomp_mes():
         mes = int(request.args.get('mes'))
     except (TypeError, ValueError):
         return _err('Informe ano e mes válidos.')
+    lidos = db.get_acomp_mes(ano, mes)
+    if lidos is not None:
+        return jsonify([{'date': a['date'], 'rows': a['rows']} for a in lidos])
     out = [{'date': a['date'], 'rows': a['rows']}
            for a in db.get_appointments_by_month(ano, mes) if a['unit'] == ACOMP_UNIT]
     return jsonify(out)
