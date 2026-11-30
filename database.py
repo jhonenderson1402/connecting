@@ -1188,13 +1188,47 @@ def renomear_funcionario(nome_antigo, nome_novo):
 
     return resumo
 # ---- Appointments -----------------------------------------------------------
+def _appts_tabela(ini=None, fim=None, unit=None, date=None):
+    """Os registros remontados pelo banco (funcao appt_periodo): Hora a Hora,
+    Comparecimento, Leads, Acompanhamento e Fechamento vem das tabelas
+    organizadas; o que nao estiver nelas vem do JSON, dentro do proprio banco.
+    None = nao deu: quem chamou segue pelo jeito antigo."""
+    if not _eh_postgres():
+        return None
+    try:
+        with engine.connect() as c:
+            linhas = c.execute(text(
+                "SELECT id, unit, date, leader, rows, comparecimento_data "
+                "  FROM appt_periodo(:i, :f, :u, :d)"),
+                {'i': ini, 'f': fim, 'u': unit, 'd': date}).mappings().all()
+        saida = []
+        for r in linhas:
+            rows = r['rows']
+            comp = r['comparecimento_data']
+            if isinstance(rows, str):
+                rows = json.loads(rows)
+            if isinstance(comp, str):
+                comp = json.loads(comp)
+            saida.append({'id': r['id'], 'unit': r['unit'], 'date': r['date'],
+                          'leader': r['leader'] or '',
+                          'rows': rows, 'comparecimento_data': comp})
+        return saida
+    except Exception as e:
+        print('[appts] leitura pelas tabelas falhou, usando o JSON:', e, flush=True)
+        return None
 def get_appointment(unit, date):
+    lidos = _appts_tabela(unit=unit, date=date)
+    if lidos is not None:
+        return lidos[0] if lidos else None
     with SessionLocal() as s:
         a = s.scalar(select(Appointment).where(
             and_(Appointment.unit == unit, Appointment.date == date)
         ))
         return _appt_to_dict(a) if a else None
 def get_appointments_by_date(date):
+    lidos = _appts_tabela(date=date)
+    if lidos is not None:
+        return lidos
     with SessionLocal() as s:
         rows = s.scalars(select(Appointment).where(Appointment.date == date)).all()
         return [_appt_to_dict(r) for r in rows]
@@ -1204,6 +1238,9 @@ def get_appointments_by_month(year, month):
         end = f"{year + 1:04d}-01-01"
     else:
         end = f"{year:04d}-{month + 1:02d}-01"
+    lidos = _appts_tabela(ini=start, fim=end)
+    if lidos is not None:
+        return lidos
     with SessionLocal() as s:
         rows = s.scalars(
             select(Appointment)
