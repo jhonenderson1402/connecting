@@ -1957,6 +1957,11 @@ def fechamento_page():
 def api_get_fechamento(date):
     if not _valid_date(date):
         return _err('Data inválida. Use YYYY-MM-DD.')
+    # Le das tabelas organizadas do Fechamento. Se o dia nao estiver la, ou der
+    # erro, cai no jeito antigo: o JSON do appointments.
+    dia = db.get_fechamento_dia(date)
+    if dia:
+        return jsonify(dia)
     appt = db.get_appointment(FECH_UNIT, date)
     linhas = (appt or {}).get('rows') or []
     return jsonify(linhas[0] if isinstance(linhas, list) and linhas else {})
