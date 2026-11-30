@@ -1379,6 +1379,73 @@ def get_fechamento_dia(date):
     except Exception as e:
         print('[fechamento] leitura pela tabela falhou, usando o JSON:', e, flush=True)
         return None
+
+
+def get_leads_dia(unit, date):
+    """As linhas de UMA tela de Leads num dia, remontadas das tabelas
+    organizadas (leads_colaborador_dia, leads_recebidos, leads_hxh_dia/hora).
+    unit: 'LEADS::PARÁ', 'LEADSAG::GERAL' ou 'LEADSHH::GERAL'.
+    None = nao deu, ou o dia nao esta la: a rota usa o JSON."""
+    if not _eh_postgres():
+        return None
+    try:
+        with engine.connect() as c:
+            v = c.execute(text("SELECT leads_json(:u, CAST(:d AS date))"),
+                          {'u': unit, 'd': date}).scalar()
+        if v is None:
+            return None
+        return v if isinstance(v, list) else json.loads(v)
+    except Exception as e:
+        print('[leads] leitura pela tabela falhou, usando o JSON:', e, flush=True)
+        return None
+
+
+def _get_leads_periodo(prefixo, ini, fim):
+    """Varios dias de uma vez (fim NAO incluso), no mesmo formato de
+    get_appointments_by_month: [{'unit', 'date', 'rows'}]. None = use o JSON."""
+    if not _eh_postgres():
+        return None
+    try:
+        with engine.connect() as c:
+            linhas = c.execute(text(
+                "SELECT unit, to_char(data, 'YYYY-MM-DD') AS date, rows "
+                "  FROM leads_json_periodo(:p, CAST(:i AS date), CAST(:f AS date))"),
+                {'p': prefixo, 'i': ini, 'f': fim}).mappings().all()
+        saida = []
+        for r in linhas:
+            rows = r['rows']
+            if not isinstance(rows, list):
+                rows = json.loads(rows) if rows else []
+            saida.append({'unit': r['unit'], 'date': r['date'], 'rows': rows})
+        return saida
+    except Exception as e:
+        print('[leads] periodo pela tabela falhou, usando o JSON:', e, flush=True)
+        return None
+
+
+def get_leads_mes(prefixo, ano, mes):
+    """O mes inteiro de uma tela de Leads. prefixo: 'LEADS::' (todas as
+    unidades), 'LEADSAG::GERAL' ou 'LEADSHH::GERAL'."""
+    try:
+        ano, mes = int(ano), int(mes)
+        if not (1 <= mes <= 12):
+            return None
+    except (TypeError, ValueError):
+        return None
+    ini = '%04d-%02d-01' % (ano, mes)
+    fim = ('%04d-01-01' % (ano + 1)) if mes == 12 else ('%04d-%02d-01' % (ano, mes + 1))
+    return _get_leads_periodo(prefixo, ini, fim)
+
+
+def get_leads_data(prefixo, date):
+    """Um dia so, de todas as unidades do prefixo."""
+    from datetime import timedelta
+    try:
+        dia = datetime.strptime(date, '%Y-%m-%d')
+    except (TypeError, ValueError):
+        return None
+    return _get_leads_periodo(prefixo, date,
+                              (dia + timedelta(days=1)).strftime('%Y-%m-%d'))
 def upsert_appointment(unit, date, leader, rows_list):
     payload = json.dumps(rows_list, ensure_ascii=False)
     with SessionLocal() as s:
