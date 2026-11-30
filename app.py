@@ -1275,7 +1275,11 @@ def api_get_inclusoes(date):
     unidade = _incl_unit(request.args.get('atendente'))
     if not unidade:
         return _err('Informe uma atendente da equipe.')
-    linhas = (db.get_appointment(unidade, date) or {}).get('rows') or []
+    # Le da tabela organizada 'inclusoes'. Se ela nao responder, ou vier vazia,
+    # cai no jeito antigo: o JSON do appointments.
+    linhas = db.get_inclusoes_dia(unidade[len(INCL_PREFIX):], date)
+    if not linhas:
+        linhas = (db.get_appointment(unidade, date) or {}).get('rows') or []
     return jsonify(linhas if isinstance(linhas, list) else [])
 
 
@@ -1336,6 +1340,11 @@ def api_inclusoes_rank():
     if not (1 <= mes <= 12) or not (1900 <= ano <= 2999):
         return _err('Ano ou mes fora do intervalo.')
     livres = {str(a).strip().upper() for a in _atendentes()}
+    # Le da tabela organizada 'inclusoes'. None = nao deu: segue pelo JSON abaixo.
+    lidas = db.get_inclusoes_mes(ano, mes)
+    if lidas is not None:
+        return jsonify([x for x in lidas
+                        if str(x['atendente']).strip().upper() in livres])
     saida = []
     for a in (db.get_appointments_by_month(ano, mes) or []):
         unit = a.get('unit') or ''
