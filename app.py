@@ -846,6 +846,11 @@ def api_get_leads(unit, date):
         return _err(f'Unidade inválida: {unit}')
     if not _valid_date(date):
         return _err('Data inválida. Use YYYY-MM-DD.')
+    # Le das tabelas organizadas. Se o dia nao estiver la, cai no JSON.
+    linhas = db.get_leads_dia(LEADS_PREFIX + unit, date)
+    if linhas:
+        return jsonify({'unit': LEADS_PREFIX + unit, 'date': date, 'leader': '',
+                        'rows': linhas, 'comparecimento_data': {}})
     appt = db.get_appointment(LEADS_PREFIX + unit, date)
     return jsonify(appt or {})
 @app.route('/api/leads/<unit>/<date>', methods=['POST'])
@@ -1042,7 +1047,9 @@ def api_leads_totais():
     if date:
         if not _valid_date(date):
             return _err('Parâmetro "date" inválido. Use YYYY-MM-DD.')
-        appts = db.get_appointments_by_date(date)
+        appts = db.get_leads_data(LEADS_PREFIX, date)
+        if appts is None:
+            appts = db.get_appointments_by_date(date)
     elif year and month:
         try:
             y = int(year)
@@ -1051,7 +1058,9 @@ def api_leads_totais():
                 raise ValueError
         except (TypeError, ValueError):
             return _err('Parâmetros "year"/"month" inválidos.')
-        appts = db.get_appointments_by_month(y, m)
+        appts = db.get_leads_mes(LEADS_PREFIX, y, m)
+        if appts is None:
+            appts = db.get_appointments_by_month(y, m)
     else:
         return _err('Informe "date" (YYYY-MM-DD) ou "year"+"month".')
     # Soma os leads so das unidades reservadas LEADS::, por unidade real
@@ -1079,7 +1088,9 @@ def api_leads_por_tmk():
     if date:
         if not _valid_date(date):
             return _err('Parâmetro "date" inválido. Use YYYY-MM-DD.')
-        appts = db.get_appointments_by_date(date)
+        appts = db.get_leads_data(LEADS_PREFIX, date)
+        if appts is None:
+            appts = db.get_appointments_by_date(date)
     elif year and month:
         try:
             y = int(year)
@@ -1088,7 +1099,9 @@ def api_leads_por_tmk():
                 raise ValueError
         except (TypeError, ValueError):
             return _err('Parâmetros "year"/"month" inválidos.')
-        appts = db.get_appointments_by_month(y, m)
+        appts = db.get_leads_mes(LEADS_PREFIX, y, m)
+        if appts is None:
+            appts = db.get_appointments_by_month(y, m)
     else:
         return _err('Informe "date" (YYYY-MM-DD) ou "year"+"month".')
     # Soma os leads por nome de TMK (apenas das "unidades" reservadas LEADS::)
@@ -2147,6 +2160,10 @@ def leads_recebidos_page():
 def api_get_leadsag(date):
     if not _valid_date(date):
         return _err('Data inválida. Use YYYY-MM-DD.')
+    linhas = db.get_leads_dia(LEADSAG_UNIT, date)
+    if linhas:
+        return jsonify({'unit': LEADSAG_UNIT, 'date': date, 'leader': '',
+                        'rows': linhas, 'comparecimento_data': {}})
     appt = db.get_appointment(LEADSAG_UNIT, date)
     return jsonify(appt or {})
 @app.route('/api/leads_recebidos/<date>', methods=['POST'])
@@ -2169,6 +2186,9 @@ def api_leadsag_mes():
         mes = int(request.args.get('mes'))
     except (TypeError, ValueError):
         return _err('Informe ano e mes válidos.')
+    lidos = db.get_leads_mes(LEADSAG_UNIT, ano, mes)
+    if lidos is not None:
+        return jsonify([{'date': a['date'], 'rows': a['rows']} for a in lidos])
     out = [{'date': a['date'], 'rows': a['rows']}
            for a in db.get_appointments_by_month(ano, mes) if a['unit'] == LEADSAG_UNIT]
     return jsonify(out)
@@ -2183,6 +2203,10 @@ def leads_hxh_page():
 def api_get_leadshh(date):
     if not _valid_date(date):
         return _err('Data inválida. Use YYYY-MM-DD.')
+    linhas = db.get_leads_dia(LEADSHH_UNIT, date)
+    if linhas:
+        return jsonify({'unit': LEADSHH_UNIT, 'date': date, 'leader': '',
+                        'rows': linhas, 'comparecimento_data': {}})
     appt = db.get_appointment(LEADSHH_UNIT, date)
     return jsonify(appt or {})
 @app.route('/api/leads_hxh/<date>', methods=['POST'])
@@ -2205,6 +2229,9 @@ def api_leadshh_mes():
         mes = int(request.args.get('mes'))
     except (TypeError, ValueError):
         return _err('Informe ano e mes válidos.')
+    lidos = db.get_leads_mes(LEADSHH_UNIT, ano, mes)
+    if lidos is not None:
+        return jsonify([{'date': a['date'], 'rows': a['rows']} for a in lidos])
     out = [{'date': a['date'], 'rows': a['rows']}
            for a in db.get_appointments_by_month(ano, mes) if a['unit'] == LEADSHH_UNIT]
     return jsonify(out)
