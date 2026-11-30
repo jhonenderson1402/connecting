@@ -1313,6 +1313,56 @@ def get_appointments_all():
             select(Appointment).order_by(Appointment.date)
         ).all()
         return [_appt_to_dict(r) for r in rows]
+# ---- Inclusoes: leitura pela tabela organizada -------------------------------
+# O banco mantem a tabela 'inclusoes' em dia a cada save (gatilho no
+# appointments). Estas duas funcoes leem dela. Se nao der para ler -- dev em
+# SQLite, onde a tabela nao existe, ou qualquer erro -- devolvem None e a rota
+# segue pelo jeito antigo, o JSON. Nunca derrubam a tela.
+def _eh_postgres():
+    return DATABASE_URL.startswith('postgresql')
+
+
+def get_inclusoes_dia(atendente, date):
+    """As inclusoes de UMA atendente num dia, na ordem em que foram lancadas."""
+    if not _eh_postgres():
+        return None
+    nome = (atendente or '').strip().upper()
+    try:
+        with engine.connect() as c:
+            linhas = c.execute(text(
+                "SELECT coalesce(nome, '')    AS nome, "
+                "       coalesce(numero, '')  AS numero, "
+                "       coalesce(unidade, '') AS unidade, "
+                "       coalesce(horario, '') AS horario "
+                "  FROM inclusoes "
+                " WHERE data = CAST(:d AS date) AND atendente = :a "
+                " ORDER BY id"), {'d': date, 'a': nome}).mappings().all()
+        return [dict(r) for r in linhas]
+    except Exception as e:
+        print('[inclusoes] leitura pela tabela falhou, usando o JSON:', e, flush=True)
+        return None
+
+
+def get_inclusoes_mes(ano, mes):
+    """Quantas inclusoes cada atendente fez, dia a dia, no mes."""
+    if not _eh_postgres():
+        return None
+    ini = '%04d-%02d-01' % (ano, mes)
+    fim = ('%04d-01-01' % (ano + 1)) if mes == 12 else ('%04d-%02d-01' % (ano, mes + 1))
+    try:
+        with engine.connect() as c:
+            linhas = c.execute(text(
+                "SELECT atendente, to_char(data, 'YYYY-MM-DD') AS data, count(*) AS total "
+                "  FROM inclusoes "
+                " WHERE data >= CAST(:i AS date) AND data < CAST(:f AS date) "
+                "   AND coalesce(nome, '') <> '' "
+                " GROUP BY atendente, data "
+                " ORDER BY data, atendente"), {'i': ini, 'f': fim}).mappings().all()
+        return [{'atendente': r['atendente'], 'data': r['data'],
+                 'total': int(r['total'])} for r in linhas]
+    except Exception as e:
+        print('[inclusoes] rank pela tabela falhou, usando o JSON:', e, flush=True)
+        return None
 def upsert_appointment(unit, date, leader, rows_list):
     payload = json.dumps(rows_list, ensure_ascii=False)
     with SessionLocal() as s:
