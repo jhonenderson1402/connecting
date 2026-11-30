@@ -1363,6 +1363,22 @@ def get_inclusoes_mes(ano, mes):
     except Exception as e:
         print('[inclusoes] rank pela tabela falhou, usando o JSON:', e, flush=True)
         return None
+def get_fechamento_dia(date):
+    """O Fechamento do dia remontado das tabelas organizadas (fechamento,
+    fechamento_unidade, fechamento_canal, fechamento_sigla, fechamento_rank),
+    no mesmo formato que a tela grava. None = nao deu: a rota usa o JSON."""
+    if not _eh_postgres():
+        return None
+    try:
+        with engine.connect() as c:
+            v = c.execute(text("SELECT fechamento_json(CAST(:d AS date))"),
+                          {'d': date}).scalar()
+        if v is None:
+            return None
+        return v if isinstance(v, dict) else json.loads(v)
+    except Exception as e:
+        print('[fechamento] leitura pela tabela falhou, usando o JSON:', e, flush=True)
+        return None
 def upsert_appointment(unit, date, leader, rows_list):
     payload = json.dumps(rows_list, ensure_ascii=False)
     with SessionLocal() as s:
