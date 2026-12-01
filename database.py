@@ -1527,8 +1527,25 @@ def get_acomp_mes(ano, mes):
     except Exception as e:
         print('[acomp] mes pela tabela falhou, usando o JSON:', e, flush=True)
         return None
+def _grava_pelo_banco(sql, params, onde):
+    """Fase 2: grava pelas funcoes do banco (gravar_dia, gravar_comparecimento,
+    apagar_dia). Elas escrevem as tabelas organizadas sem engolir erro e
+    guardam a copia no JSON. True = gravou. False = nao deu: quem chamou grava
+    do jeito antigo, entao nenhum salvamento se perde."""
+    if not _eh_postgres():
+        return False
+    try:
+        with engine.begin() as c:
+            c.execute(text(sql), params)
+        return True
+    except Exception as e:
+        print('[gravar] %s pelo banco falhou, gravando do jeito antigo:' % onde, e, flush=True)
+        return False
 def upsert_appointment(unit, date, leader, rows_list):
     payload = json.dumps(rows_list, ensure_ascii=False)
+    if _grava_pelo_banco("SELECT gravar_dia(:u, :d, :l, :r)",
+                         {'u': unit, 'd': date, 'l': leader, 'r': payload}, 'dia'):
+        return
     with SessionLocal() as s:
         existing = s.scalar(select(Appointment).where(
             and_(Appointment.unit == unit, Appointment.date == date)
@@ -1544,6 +1561,9 @@ def upsert_appointment(unit, date, leader, rows_list):
         s.commit()
 def update_comparecimento(unit, date, comparecimento_data):
     payload = json.dumps(comparecimento_data, ensure_ascii=False)
+    if _grava_pelo_banco("SELECT gravar_comparecimento(:u, :d, :c)",
+                         {'u': unit, 'd': date, 'c': payload}, 'comparecimento'):
+        return
     with SessionLocal() as s:
         s.execute(
             update(Appointment)
@@ -1552,6 +1572,9 @@ def update_comparecimento(unit, date, comparecimento_data):
         )
         s.commit()
 def clear_appointment(unit, date):
+    if _grava_pelo_banco("SELECT apagar_dia(:u, :d)",
+                         {'u': unit, 'd': date}, 'apagar'):
+        return
     with SessionLocal() as s:
         s.execute(delete(Appointment).where(
             and_(Appointment.unit == unit, Appointment.date == date)
