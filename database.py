@@ -705,8 +705,15 @@ def reordenar_unidades(ids):
         s.commit()
     return get_unidades()
 def _appt_tem_dados(a):
-    """True se o registro tem algo de verdade (nome, horario, lead ou comparecimento)."""
-    for r in _safe_json_loads(a.rows, []):
+    """True se o registro tem algo de verdade (nome, horario, lead ou comparecimento).
+    Aceita o registro ja aberto (dict) ou a linha crua do banco."""
+    if isinstance(a, dict):
+        linhas = a.get('rows') or []
+        comp = a.get('comparecimento_data') or {}
+    else:
+        linhas = _safe_json_loads(a.rows, [])
+        comp = _safe_json_loads(a.comparecimento_data, {})
+    for r in linhas:
         if not isinstance(r, dict):
             continue
         if (r.get('name') or '').strip():
@@ -717,7 +724,7 @@ def _appt_tem_dados(a):
         for v in (r.get('lead') or {}).values():
             if str(v).strip() not in ('', '0'):
                 return True
-    for v in _safe_json_loads(a.comparecimento_data, {}).values():
+    for v in (comp.values() if isinstance(comp, dict) else []):
         if isinstance(v, dict):
             for vv in v.values():
                 if isinstance(vv, dict):
@@ -731,11 +738,8 @@ def _appt_tem_dados(a):
     return False
 def count_appointments_unidade(nome):
     """Quantos dias com dados REAIS existem para a unidade (ignora registros vazios)."""
-    with SessionLocal() as s:
-        regs = s.scalars(select(Appointment).where(
-            Appointment.unit.in_([nome, 'LEADS::' + nome])
-        )).all()
-        return sum(1 for a in regs if _appt_tem_dados(a))
+    regs = _appts_lista(unit=nome) + _appts_lista(unit='LEADS::' + nome)
+    return sum(1 for a in regs if _appt_tem_dados(a))
 def delete_unidade(uid):
     with SessionLocal() as s:
         u = s.scalar(select(Unidade).where(Unidade.id == uid))
@@ -1057,33 +1061,31 @@ def contar_registros_funcionario(nome):
     if not alvo:
         return 0
     n = 0
-    with SessionLocal() as s:
-        for a in s.scalars(select(Appointment)).all():
-            achou = False
-            for r in _safe_json_loads(a.rows, []):
-                if isinstance(r, dict) and (_nome_chave(r.get('name')) == alvo
-                                            or _nome_chave(r.get('leader')) == alvo):
-                    achou = True
-                    break
-            if not achou:
-                cd = _safe_json_loads(a.comparecimento_data, {})
-                if isinstance(cd, dict):
-                    for k in cd:
-                        if isinstance(k, str) and k.startswith('__') and k.endswith('__'):
-                            continue
-                        if _nome_chave(k) == alvo:
+    for a in _appts_lista():
+        achou = False
+        for r in (a['rows'] or []):
+            if isinstance(r, dict) and (_nome_chave(r.get('name')) == alvo
+                                        or _nome_chave(r.get('leader')) == alvo):
+                achou = True
+                break
+        if not achou:
+            cd = a['comparecimento_data']
+            if isinstance(cd, dict):
+                for k in cd:
+                    if isinstance(k, str) and k.startswith('__') and k.endswith('__'):
+                        continue
+                    if _nome_chave(k) == alvo:
+                        achou = True
+                        break
+                if not achou:
+                    for mapa in ('__vendas__', '__punicoes__'):
+                        sub = cd.get(mapa)
+                        if isinstance(sub, dict) and any(_nome_chave(k) == alvo for k in sub):
                             achou = True
                             break
-                    if not achou:
-                        for mapa in ('__vendas__', '__punicoes__'):
-                            sub = cd.get(mapa)
-                            if isinstance(sub, dict) and any(_nome_chave(k) == alvo for k in sub):
-                                achou = True
-                                break
-            if achou:
-                n += 1
+        if achou:
+            n += 1
     return n
-
 
 def renomear_funcionario(nome_antigo, nome_novo):
     """Troca o nome de uma pessoa em TODO o sistema, de uma vez so.
@@ -1216,6 +1218,23 @@ def _appts_tabela(ini=None, fim=None, unit=None, date=None):
     except Exception as e:
         print('[appts] leitura pelas tabelas falhou, usando o JSON:', e, flush=True)
         return None
+def _appts_lista(ini=None, fim=None, unit=None):
+    """Registros de um periodo (fim NAO incluso) e/ou de uma unidade, ja
+    abertos. Le pelas tabelas organizadas; se nao der, le o JSON como antes.
+    Sem nenhum filtro, devolve tudo."""
+    lidos = _appts_tabela(ini=ini, fim=fim, unit=unit)
+    if lidos is not None:
+        return lidos
+    with SessionLocal() as s:
+        q = select(Appointment)
+        if unit is not None:
+            q = q.where(Appointment.unit == unit)
+        if ini is not None:
+            q = q.where(Appointment.date >= ini)
+        if fim is not None:
+            q = q.where(Appointment.date < fim)
+        q = q.order_by(Appointment.date, Appointment.id)
+        return [_appt_to_dict(a) for a in s.scalars(q).all()]
 def get_appointment(unit, date):
     lidos = _appts_tabela(unit=unit, date=date)
     if lidos is not None:
@@ -1253,25 +1272,14 @@ def meses_com_dados(ano, unit):
     O Resumo Geral usa isso para pintar de amarelo os meses com dados."""
     campos = ('ag', 'ex', 'pa', 'du', 'ue', 'ca', 'ge', 'na')
     meses = set()
-    with SessionLocal() as s:
-        achados = s.execute(
-            select(Appointment.date, Appointment.rows).where(and_(
-                Appointment.unit == unit,
-                Appointment.date.like('%d-%%' % ano)
-            ))
-        ).all()
-    for data, bruto in achados:
+    for a in _appts_lista(ini='%04d-01-01' % ano, fim='%04d-01-01' % (ano + 1), unit=unit):
         try:
-            mes = int(str(data)[5:7])
+            mes = int(str(a['date'])[5:7])
         except (TypeError, ValueError):
             continue
         if mes in meses:
             continue
-        try:
-            linhas = json.loads(bruto or '[]')
-        except (TypeError, ValueError):
-            continue
-        for r in linhas:
+        for r in (a['rows'] or []):
             if not isinstance(r, dict):
                 continue
             tem = False
@@ -1291,22 +1299,15 @@ def meses_com_agendamentos(ano, unit):
     Conta o mesmo que a tela conta: horario preenchido, inclusao ou
     comparecimento. Dia aberto e deixado em branco nao marca."""
     meses = set()
-    with SessionLocal() as s:
-        achados = s.execute(
-            select(Appointment.date, Appointment.rows,
-                   Appointment.comparecimento_data).where(and_(
-                Appointment.unit == unit,
-                Appointment.date.like('%d-%%' % ano)))
-        ).all()
-    for data, linhas_bruto, comp_bruto in achados:
+    for a in _appts_lista(ini='%04d-01-01' % ano, fim='%04d-01-01' % (ano + 1), unit=unit):
         try:
-            mes = int(str(data)[5:7])
+            mes = int(str(a['date'])[5:7])
         except (TypeError, ValueError):
             continue
         if mes in meses:
             continue
         tem = False
-        for r in _safe_json_loads(linhas_bruto, []):
+        for r in (a['rows'] or []):
             if not isinstance(r, dict):
                 continue
             for v in (r.get('slots') or {}).values():
@@ -1325,7 +1326,7 @@ def meses_com_agendamentos(ano, unit):
             except (TypeError, ValueError):
                 pass
         if not tem:
-            cd = _safe_json_loads(comp_bruto, {})
+            cd = a['comparecimento_data']
             if isinstance(cd, dict):
                 for k, v in cd.items():
                     if isinstance(k, str) and k.startswith('__') and k.endswith('__'):
@@ -1345,11 +1346,7 @@ def get_appointments_all():
     """Tudo que existe, do mais antigo ao mais novo.
     Usada pela API externa (Power BI), que puxa a base inteira e deixa o
     recorte de periodo para ser feito dentro do proprio Power BI."""
-    with SessionLocal() as s:
-        rows = s.scalars(
-            select(Appointment).order_by(Appointment.date)
-        ).all()
-        return [_appt_to_dict(r) for r in rows]
+    return _appts_lista()
 # ---- Inclusoes: leitura pela tabela organizada -------------------------------
 # O banco mantem a tabela 'inclusoes' em dia a cada save (gatilho no
 # appointments). Estas duas funcoes leem dela. Se nao der para ler -- dev em
@@ -1982,47 +1979,53 @@ def ocorrencias_por_tmk(ano, mes, dia=None):
             p[k].sort()
     return saida
 # ---- Estatísticas públicas (para a landing) ---------------------------------
+_STATS_CACHE = {'t': 0.0, 'v': None}
 def get_stats_publicas():
     """Retorna os totais gerais (todos os tempos) para exibir na landing pública:
     leads recebidos, agendamentos feitos e comparecimentos.
-    Não expõe nenhum dado individual — apenas os 3 totais somados."""
+    Não expõe nenhum dado individual — apenas os 3 totais somados.
+    Guarda a conta por 5 minutos: a landing e publica e soma a base inteira."""
+    import time
+    agora = time.time()
+    if _STATS_CACHE['v'] is not None and agora - _STATS_CACHE['t'] < 300:
+        return dict(_STATS_CACHE['v'])
     LEADS_PREFIX = "LEADS::"
     # ANTIGOS não entra no total de leads
     LEAD_KEYS = ['wbp_lead', 'vbot_lead', 'mkt_lead', 'whats_lead', 'mabe_lead']
     total_leads = 0
     total_agend = 0
     total_comp = 0
-    with SessionLocal() as s:
-        rows = s.scalars(select(Appointment)).all()
-        for a in rows:
-            unit = a.unit or ''
-            rows_list = _safe_json_loads(a.rows, [])
-            if unit.startswith(LEADS_PREFIX):
-                # Linhas de leads: soma as chaves de lead de cada pessoa
-                for r in rows_list:
-                    lead_data = (r.get('lead') or {}) if isinstance(r, dict) else {}
-                    total_leads += sum(int(lead_data.get(k) or 0) for k in LEAD_KEYS)
-            else:
-                # Agendamentos normais: soma os slots das pessoas com nome
-                for r in rows_list:
-                    if isinstance(r, dict) and (r.get('name') or '').strip():
-                        slots = r.get('slots') or {}
-                        for v in slots.values():
-                            try:
-                                total_agend += int(v or 0)
-                            except (ValueError, TypeError):
-                                pass
-                # Comparecimentos: soma comparecimento_data (ignora __bairros__)
-                comp_data = _safe_json_loads(a.comparecimento_data, {})
-                for k, v in comp_data.items():
-                    if k == '__bairros__':
-                        continue
-                    try:
-                        total_comp += int(v or 0)
-                    except (ValueError, TypeError):
-                        pass
-    return {'leads': total_leads, 'agendamentos': total_agend, 'comparecimentos': total_comp}
-
+    for a in _appts_lista():
+        unit = a['unit'] or ''
+        rows_list = a['rows'] or []
+        if unit.startswith(LEADS_PREFIX):
+            # Linhas de leads: soma as chaves de lead de cada pessoa
+            for r in rows_list:
+                lead_data = (r.get('lead') or {}) if isinstance(r, dict) else {}
+                total_leads += sum(int(lead_data.get(k) or 0) for k in LEAD_KEYS)
+        else:
+            # Agendamentos normais: soma os slots das pessoas com nome
+            for r in rows_list:
+                if isinstance(r, dict) and (r.get('name') or '').strip():
+                    slots = r.get('slots') or {}
+                    for v in slots.values():
+                        try:
+                            total_agend += int(v or 0)
+                        except (ValueError, TypeError):
+                            pass
+            # Comparecimentos: soma comparecimento_data (ignora __bairros__)
+            comp_data = a['comparecimento_data'] or {}
+            for k, v in comp_data.items():
+                if k == '__bairros__':
+                    continue
+                try:
+                    total_comp += int(v or 0)
+                except (ValueError, TypeError):
+                    pass
+    v = {'leads': total_leads, 'agendamentos': total_agend, 'comparecimentos': total_comp}
+    _STATS_CACHE['t'] = agora
+    _STATS_CACHE['v'] = v
+    return dict(v)
 # ---- Leads Recebidos: LOCAL e AGENCIA ---------------------------------------
 LOCAIS_PADRAO = ['AMAZONAS', 'PARÁ', 'MARANHÃO', 'CEARÁ', 'AÇÃO',
                  'GERAL', 'MABE', 'RD CONVERSAS']
