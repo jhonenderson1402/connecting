@@ -672,24 +672,30 @@ def renomear_unidade(uid, novo_nome):
         if s.scalar(select(Unidade).where(Unidade.nome == novo)):
             raise ValueError(f"Ja existe uma unidade chamada '{novo}'.")
         # 1) colunas que guardam o nome direto
-        s.execute(update(Appointment).where(Appointment.unit == antigo).values(unit=novo))
-        s.execute(update(Appointment).where(Appointment.unit == 'LEADS::' + antigo)
-                  .values(unit='LEADS::' + novo))
         s.execute(update(Employee).where(Employee.unit == antigo).values(unit=novo))
         s.execute(update(Meta).where(Meta.unidade == antigo).values(unidade=novo))
         s.execute(update(Bairro).where(Bairro.unidade == antigo).values(unidade=novo))
         s.execute(update(Confirmacao).where(Confirmacao.unidade == antigo).values(unidade=novo))
-        # 2) o nome tambem vive DENTRO do JSON do Acompanhamento
-        acomp = s.scalars(select(Appointment).where(Appointment.unit == 'ACOMP::GERAL')).all()
-        for a in acomp:
-            linhas = _safe_json_loads(a.rows, [])
-            mudou = False
-            for r in linhas:
-                if isinstance(r, dict) and r.get('unidade') == antigo:
-                    r['unidade'] = novo
-                    mudou = True
-            if mudou:
-                a.rows = json.dumps(linhas, ensure_ascii=False)
+        # 2) Hora a Hora, Comparecimento, Leads e Acompanhamento
+        if _eh_postgres():
+            # O banco troca o nome nas tabelas organizadas e na copia em JSON,
+            # na mesma transacao do resto: ou muda tudo, ou nada.
+            s.execute(text("SELECT renomear_unidade_registros(:a, :n)"),
+                      {'a': antigo, 'n': novo})
+        else:
+            s.execute(update(Appointment).where(Appointment.unit == antigo).values(unit=novo))
+            s.execute(update(Appointment).where(Appointment.unit == 'LEADS::' + antigo)
+                      .values(unit='LEADS::' + novo))
+            acomp = s.scalars(select(Appointment).where(Appointment.unit == 'ACOMP::GERAL')).all()
+            for a in acomp:
+                linhas = _safe_json_loads(a.rows, [])
+                mudou = False
+                for r in linhas:
+                    if isinstance(r, dict) and r.get('unidade') == antigo:
+                        r['unidade'] = novo
+                        mudou = True
+                if mudou:
+                    a.rows = json.dumps(linhas, ensure_ascii=False)
         u.nome = novo
         s.commit()
     return {'id': uid, 'nome': novo}
@@ -745,9 +751,16 @@ def delete_unidade(uid):
         u = s.scalar(select(Unidade).where(Unidade.id == uid))
         if u:
             # limpa os registros vazios que sobraram (dias abertos sem nada lancado)
-            s.execute(delete(Appointment).where(
-                Appointment.unit.in_([u.nome, 'LEADS::' + u.nome])
-            ))
+            if _eh_postgres():
+                # pelas funcoes do banco: limpam as tabelas organizadas e a
+                # copia em JSON de cada dia, na mesma transacao
+                for a in (_appts_lista(unit=u.nome) + _appts_lista(unit='LEADS::' + u.nome)):
+                    s.execute(text("SELECT apagar_dia(:u, :d)"),
+                              {'u': a['unit'], 'd': a['date']})
+            else:
+                s.execute(delete(Appointment).where(
+                    Appointment.unit.in_([u.nome, 'LEADS::' + u.nome])
+                ))
             # e os bairros cadastrados nessa unidade
             s.execute(delete(Bairro).where(Bairro.unidade == u.nome))
         s.execute(delete(Unidade).where(Unidade.id == uid))
@@ -1129,40 +1142,84 @@ def renomear_funcionario(nome_antigo, nome_novo):
                 ocupadas[e.unit] = e
                 resumo['funcionarios'] += 1
 
-        # ── 2) Hora a Hora e Comparecimento (o nome vive dentro do JSON) ────
-        for a in s.scalars(select(Appointment)).all():
-            mudou_rows = False
-            mudou_cd   = False
+        # ── 2) Hora a Hora e Comparecimento (o nome vive dentro de cada dia) ─
+        if _eh_postgres():
+            # Le os dias pelas tabelas organizadas e regrava so os que mudam,
+            # pelas funcoes do banco (gravar_dia / gravar_comparecimento), que
+            # refazem as tabelas e a copia em JSON. Tudo na mesma transacao do
+            # resto da troca: se algo falhar, nada muda.
+            for a in _appts_lista():
+                leader = a.get('leader') or ''
+                linhas = a.get('rows') or []
+                cd = a.get('comparecimento_data') or {}
+                mudou_rows = False
+                mudou_cd   = False
 
-            if _nome_chave(a.leader) == antigo:
-                a.leader = novo
-                mudou_rows = True      # so para contar o dia como tocado
+                if _nome_chave(leader) == antigo:
+                    leader = novo
+                    mudou_rows = True      # so para contar o dia como tocado
 
-            linhas = _safe_json_loads(a.rows, [])
-            for r in linhas:
-                if not isinstance(r, dict):
-                    continue
-                if _nome_chave(r.get('name')) == antigo:
-                    r['name'] = novo
-                    mudou_rows = True
-                if _nome_chave(r.get('leader')) == antigo:
-                    r['leader'] = novo
-                    mudou_rows = True
-            if mudou_rows:
-                a.rows = json.dumps(linhas, ensure_ascii=False)
+                for r in (linhas if isinstance(linhas, list) else []):
+                    if not isinstance(r, dict):
+                        continue
+                    if _nome_chave(r.get('name')) == antigo:
+                        r['name'] = novo
+                        mudou_rows = True
+                    if _nome_chave(r.get('leader')) == antigo:
+                        r['leader'] = novo
+                        mudou_rows = True
 
-            cd = _safe_json_loads(a.comparecimento_data, {})
-            if isinstance(cd, dict):
-                if _troca_chave(cd, antigo, novo, pular_internos=True):
-                    mudou_cd = True
-                for mapa in ('__vendas__', '__punicoes__'):
-                    if _troca_chave(cd.get(mapa), antigo, novo):
+                if isinstance(cd, dict):
+                    if _troca_chave(cd, antigo, novo, pular_internos=True):
                         mudou_cd = True
-                if mudou_cd:
-                    a.comparecimento_data = json.dumps(cd, ensure_ascii=False)
+                    for mapa in ('__vendas__', '__punicoes__'):
+                        if _troca_chave(cd.get(mapa), antigo, novo):
+                            mudou_cd = True
 
-            if mudou_rows or mudou_cd:
-                resumo['dias'] += 1
+                if mudou_rows:
+                    s.execute(text("SELECT gravar_dia(:u, :d, :l, :r)"),
+                              {'u': a['unit'], 'd': a['date'], 'l': leader,
+                               'r': json.dumps(linhas, ensure_ascii=False)})
+                if mudou_cd:
+                    s.execute(text("SELECT gravar_comparecimento(:u, :d, :c)"),
+                              {'u': a['unit'], 'd': a['date'],
+                               'c': json.dumps(cd, ensure_ascii=False)})
+                if mudou_rows or mudou_cd:
+                    resumo['dias'] += 1
+        else:
+            for a in s.scalars(select(Appointment)).all():
+                mudou_rows = False
+                mudou_cd   = False
+
+                if _nome_chave(a.leader) == antigo:
+                    a.leader = novo
+                    mudou_rows = True      # so para contar o dia como tocado
+
+                linhas = _safe_json_loads(a.rows, [])
+                for r in linhas:
+                    if not isinstance(r, dict):
+                        continue
+                    if _nome_chave(r.get('name')) == antigo:
+                        r['name'] = novo
+                        mudou_rows = True
+                    if _nome_chave(r.get('leader')) == antigo:
+                        r['leader'] = novo
+                        mudou_rows = True
+                if mudou_rows:
+                    a.rows = json.dumps(linhas, ensure_ascii=False)
+
+                cd = _safe_json_loads(a.comparecimento_data, {})
+                if isinstance(cd, dict):
+                    if _troca_chave(cd, antigo, novo, pular_internos=True):
+                        mudou_cd = True
+                    for mapa in ('__vendas__', '__punicoes__'):
+                        if _troca_chave(cd.get(mapa), antigo, novo):
+                            mudou_cd = True
+                    if mudou_cd:
+                        a.comparecimento_data = json.dumps(cd, ensure_ascii=False)
+
+                if mudou_rows or mudou_cd:
+                    resumo['dias'] += 1
 
         # ── 3) metas individuais (ficam gravadas como bairro "@f:NOME") ─────
         alvo = '@f:' + novo
