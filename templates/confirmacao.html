@@ -2272,6 +2272,12 @@ document.addEventListener('keydown', function(e){
            '\nConversão: ' + ctrlPc(vis, ag) + '\n' +
            '\nEm espera: ' + ctrlFmt(esp);
   }
+  /* "MANAUS CENTRO" → "Manaus Centro", "SÃO LUÍS" → "São Luís" */
+  function ctrlTitulo(s){
+    return String(s || '').toLowerCase().replace(/(^|\s)(\S)/g, function(m, a, b){
+      return a + b.toUpperCase();
+    });
+  }
   function ctrlGerar(qual){
     var u = ctrlUni();
     var am = ctrlNum('ctrl-am'), at = ctrlNum('ctrl-at');
@@ -2279,8 +2285,14 @@ document.addEventListener('keydown', function(e){
     var cab = '📍 ' + u.nome + ' – ' + u.uf + '\n🗓 ' + ctrlDataBR() + '\n';
     var txt;
     if(qual === 'm'){
-      txt = cab + '☀ MANHÃ · ' + u.manha + '\n\nAgendamentos: ' + ctrlFmt(am) + '\n' +
-            ctrlCorpo(am, ex, pat, esp);
+      /* Modelo da manhã: unidade e data no título, total da manhã e a
+         previsibilidade de comparecimento a 50% e 60% (arredondada). */
+      var isoDia = String(document.getElementById('ctrl-dia').value || '');
+      txt = 'Relatório Manhã – ' + ctrlTitulo(u.nome) + ' (' + isoDia + ')\n\n' +
+            u.manha + ' — ' + ctrlFmt(am) + ' Agendamentos\n' +
+            'Previsibilidade\n' +
+            '🔹 50% = Comp. ' + ctrlFmt(Math.round(am * 0.5)) + '\n' +
+            '🔹 60% = Comp. ' + ctrlFmt(Math.round(am * 0.6));
       ctrlManhaFeita = true;
       var bp = document.getElementById('ctrl-bt-p');
       if(bp) bp.disabled = false;
