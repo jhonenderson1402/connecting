@@ -172,7 +172,37 @@
         </select>
       </div>
     </div>
+  </div>  <!-- Painel Pará por hora -->
+  <div class="analise-card" id="pp-painel">
+    <div class="pp-top">
+      <div class="pp-ic">📍</div>
+      <div>
+        <div class="pp-tt">Painel Pará</div>
+        <div class="pp-st" id="pp-sub">Agendamentos por hora · todas as atendentes</div>
+      </div>
+      <div class="pp-seg" id="pp-seg">
+        <button type="button" data-p="d" class="on">Dia</button>
+        <button type="button" data-p="m">Manhã</button>
+        <button type="button" data-p="t">Tarde</button>
+      </div>
+    </div>
+    <div class="pp-kpi">
+      <div><div class="pp-ki" style="background:rgba(251,191,36,.12)">📅</div><div><span>Agendados</span><b id="pp-k1">0</b></div></div>
+      <div><div class="pp-ki" style="background:rgba(74,222,128,.12)">✅</div><div><span>Confirmados</span><b id="pp-k2">0</b></div></div>
+      <div><div class="pp-ki" style="background:rgba(96,165,250,.12);color:#60a5fa;font-weight:700">%</div><div><span>Confirmação</span><b id="pp-k3">0%</b></div></div>
+      <div><div class="pp-ki" style="background:rgba(244,114,182,.12)">🕒</div><div><span>Hora de pico</span><b id="pp-k4">—</b></div></div>
+    </div>
+    <div class="pp-box">
+      <div class="pp-bh">
+        <p id="pp-ct">Pará inteiro por hora</p>
+        <span class="pp-chip" id="pp-chip" style="display:none" onclick="ppEscolhe(null)">Ver todas ✕</span>
+        <div class="pp-lg"><span><i style="background:#fbbf24"></i>Agendados</span><span><i style="background:#4ade80"></i>Confirmados</span></div>
+      </div>
+      <div class="pp-graf" id="pp-graf"></div>
+    </div>
+    <div class="pp-cards" id="pp-cards"></div>
   </div>
+  
   <!-- Stats gerais -->
   <div style="display:flex;gap:10px;flex-wrap:wrap" id="analise-stats"></div>
   <!-- Resumo do dia -->
@@ -215,36 +245,7 @@
       <table class="ext-table" id="rank-conf-table" style="min-width:560px"></table>
     </div>
   </div>
-  <!-- Painel Pará por hora -->
-  <div class="analise-card" id="pp-painel">
-    <div class="pp-top">
-      <div class="pp-ic">📍</div>
-      <div>
-        <div class="pp-tt">Painel Pará</div>
-        <div class="pp-st" id="pp-sub">Agendamentos por hora · todas as atendentes</div>
-      </div>
-      <div class="pp-seg" id="pp-seg">
-        <button type="button" data-p="d" class="on">Dia</button>
-        <button type="button" data-p="m">Manhã</button>
-        <button type="button" data-p="t">Tarde</button>
-      </div>
-    </div>
-    <div class="pp-kpi">
-      <div><div class="pp-ki" style="background:rgba(251,191,36,.12)">📅</div><div><span>Agendados</span><b id="pp-k1">0</b></div></div>
-      <div><div class="pp-ki" style="background:rgba(74,222,128,.12)">✅</div><div><span>Confirmados</span><b id="pp-k2">0</b></div></div>
-      <div><div class="pp-ki" style="background:rgba(96,165,250,.12);color:#60a5fa;font-weight:700">%</div><div><span>Confirmação</span><b id="pp-k3">0%</b></div></div>
-      <div><div class="pp-ki" style="background:rgba(244,114,182,.12)">🕒</div><div><span>Hora de pico</span><b id="pp-k4">—</b></div></div>
-    </div>
-    <div class="pp-box">
-      <div class="pp-bh">
-        <p id="pp-ct">Pará inteiro por hora</p>
-        <span class="pp-chip" id="pp-chip" style="display:none" onclick="ppEscolhe(null)">Ver todas ✕</span>
-        <div class="pp-lg"><span><i style="background:#fbbf24"></i>Agendados</span><span><i style="background:#4ade80"></i>Confirmados</span></div>
-      </div>
-      <div class="pp-graf" id="pp-graf"></div>
-    </div>
-    <div class="pp-cards" id="pp-cards"></div>
-  </div>
+
   <!-- Rank de Inclusões -->
   <div class="analise-card">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap">
