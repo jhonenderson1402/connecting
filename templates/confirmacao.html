@@ -2298,13 +2298,23 @@ document.addEventListener('keydown', function(e){
       if(bp) bp.disabled = false;
       var cp = document.getElementById('ctrl-cx-p');
       if(cp) cp.classList.remove('ctrl-off');
+    } else if(qual === 'p'){
+      /* Parcial: o resultado da manhã até agora, sobre os agendamentos da manhã */
+      var vis = ex + pat;
+      txt = '📍 PARCIAL ' + u.nome + '\n\n' +
+            'Agendamentos: ' + ctrlFmt(am) + '\n' +
+            'Exames Realizados: ' + ctrlFmt(ex) + ' (' + ctrlPc(ex, am) + ')\n' +
+            'Patologias: ' + ctrlFmt(pat) + ' (' + ctrlPc(pat, am) + ')\n' +
+            'Visitas Totais: ' + ctrlFmt(vis) + ' (' + ctrlPc(vis, am) + ')\n\n' +
+            'Em espera: ' + ctrlFmt(esp);
     } else {
-      var tot = am + at;
-      var topo = (qual === 'p')
-        ? '⏱ PARCIAL\n\nAgendamentos: ' + ctrlFmt(tot)
-        : '🌙 TARDE · ' + u.tarde + '\n\nAgendamentos do dia: ' + ctrlFmt(tot);
-      txt = cab + topo + '\n• Manhã: ' + ctrlFmt(am) + '\n• Tarde: ' + ctrlFmt(at) + '\n' +
-            ctrlCorpo(tot, ex, pat, esp);
+      /* Tarde: mesmo modelo da manhã, com os agendamentos da tarde */
+      var isoT = String(document.getElementById('ctrl-dia').value || '');
+      txt = 'Relatório Tarde – ' + ctrlTitulo(u.nome) + ' (' + isoT + ')\n\n' +
+            u.tarde + ' — ' + ctrlFmt(at) + ' Agendamentos\n' +
+            'Previsibilidade\n' +
+            '🔹 50% = Comp. ' + ctrlFmt(Math.round(at * 0.5)) + '\n' +
+            '🔹 60% = Comp. ' + ctrlFmt(Math.round(at * 0.6));
     }
     var el = document.getElementById('ctrl-out-' + qual);
     el.textContent = txt;
