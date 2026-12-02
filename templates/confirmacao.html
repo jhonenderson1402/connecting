@@ -833,7 +833,7 @@
         <div id="paste-step1">
           <p style="font-size:12px;color:#a1a1aa;margin-bottom:8px">
             Copie as células do Excel e cole abaixo (Ctrl+V).<br>
-            <span style="color:#71717a">Colunas esperadas: <strong style="color:#fbbf24">MÊS | DATA | CLIENTE | TMK | UNIDADE | HORÁRIO | CONTATO</strong> | ETAPA (opcional)</span>
+            <span style="color:#71717a">Colunas esperadas: <strong style="color:#fbbf24">MÊS | DATA | CLIENTE | TMK | UNIDADE | HORÁRIO | CONTATO</strong> | ETAPA (opcional)<br>Ou cole a planilha do CRM do jeito que veio, com o cabeçalho — é tratada igual ao CSV.</span>
           </p>
           <textarea class="paste-textarea" id="paste-textarea" placeholder="Cole aqui os dados copiados do Excel (Ctrl+V)..." oninput="previewPaste()"></textarea>
           <div class="csv-box">
@@ -2874,13 +2874,14 @@ document.addEventListener('keydown', function(e){
     pintaPfcol();
     document.getElementById('modal-paste').classList.remove('show');
   }
-  document.addEventListener('DOMContentLoaded', () => {
-    const ta = document.getElementById('paste-textarea');
-    if(ta) ta.addEventListener('input', previewPaste);
-  });
+
   function previewPaste() {
     const text = document.getElementById('paste-textarea').value.trim();
     if(!text) return;
+    /* Colou a planilha do CRM do jeito que veio (com o cabeçalho Nome · Etapa ·
+       Responsável...): trata igual ao "Carregar CSV baixado", sem baixar
+       arquivo. Ele reescreve a caixa já tratada e chama esta função de novo. */
+    if(!_pFiltrando && _ehPlanilhaCrm(text)){ _csvProcessa(text, null, true); return; }
     const rows = parsePasteText(text);
     if(rows.length === 0) return;
     /* Previa NOVA (colou ou tratou o CSV): o total passa a ser esta lista e os
@@ -3247,6 +3248,24 @@ document.addEventListener('keydown', function(e){
     {de:'TELEFONE',               para:'contato'},
     {de:'ETAPA',                  para:'etapa'}
   ];
+
+  /* Qual linha é o cabeçalho do CRM: a primeira (das 5 de cima) que tem NOME e
+     ETAPA. No CSV baixado é a 2ª (a 1ª é o "sep=," que o Excel esconde); colado
+     do Excel, é a 1ª. -1 = não achou. */
+  function _achaCabCrm(cru){
+    var nome = _csvChave('NOME'), etapa = _csvChave('ETAPA');
+    for(var i = 0; i < Math.min(cru.length, 5); i++){
+      var cab = (cru[i] || []).map(function(c){ return _csvChave(_csvConserta(c)); });
+      if(cab.indexOf(nome) >= 0 && cab.indexOf(etapa) >= 0) return i;
+    }
+    return -1;
+  }
+
+  /* O texto colado é a planilha CRUA do CRM (com o cabeçalho)? */
+  function _ehPlanilhaCrm(text){
+    var cru = String(text || '').split(/\r?\n/, 5).map(function(l){ return l.split('\t'); });
+    return _achaCabCrm(cru) >= 0;
+  }
   
   /* sem acento, sem espaco dobrado, em maiuscula — so para COMPARAR */
   function _csvChave(t){
@@ -3318,13 +3337,15 @@ document.addEventListener('keydown', function(e){
     leitor.readAsText(arq, 'utf-8');
   }
   
-  function _csvProcessa(txt, nomeArq){
+   function _csvProcessa(txt, nomeArq, colado){
     if(txt.charCodeAt(0) === 0xFEFF) txt = txt.slice(1);   /* BOM do Excel */
     var cru = _csvLe(txt, _csvSep((txt.split('\n')[1] || txt.split('\n')[0] || '')));
     if(cru.length < 2){ showToast('O arquivo não tem linhas suficientes.', 'error'); return; }
   
-    /* pula a 1a linha: o cabecalho de verdade e a segunda (igual ao skiprows=1) */
-    var cab = (cru[1] || []).map(function(c){ return _csvChave(_csvConserta(c)); });
+    /* o cabecalho e a linha que tem NOME e ETAPA: no CSV e a 2a, colado e a 1a */
+    var iCab = _achaCabCrm(cru);
+    if(iCab < 0) iCab = 1;
+    var cab = (cru[iCab] || []).map(function(c){ return _csvChave(_csvConserta(c)); });
     var ondeEsta = {}, faltando = [];
     CSV_COLS.forEach(function(col){
       var i = cab.indexOf(_csvChave(col.de));
@@ -3336,7 +3357,7 @@ document.addEventListener('keydown', function(e){
     }
   
     var linhas = [], porEtapa = {};
-    for(var i = 2; i < cru.length; i++){
+    for(var i = iCab + 1; i < cru.length; i++){
       var l = cru[i] || [];
       var r = {
         cliente: _csvLimpa(l[ondeEsta.cliente], true),
@@ -3359,7 +3380,7 @@ document.addEventListener('keydown', function(e){
 
     /* a planilha baixada (comprovante) continua so com as etapas padrao */
     var padrao = linhas.filter(function(r){ return _etapaVale(r.etapa); });
-    _csvBaixa(padrao.length ? padrao : linhas, nomeArq);
+    if(!colado) _csvBaixa(padrao.length ? padrao : linhas, nomeArq);
 
     /* enche a previa com TODAS as etapas: seis colunas separadas por TAB
        (CLIENTE · TMK · UNIDADE · HORÁRIO · CONTATO · ETAPA) */
