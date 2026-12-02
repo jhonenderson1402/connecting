@@ -2097,7 +2097,7 @@ document.addEventListener('keydown', function(e){
     var sel = document.getElementById('incl-uni');
     if(sel && !sel.options.length){
       sel.innerHTML = '<option value="">—</option>' +
-        CTRL_UNIDADES.map(function(u){
+       CTRL_UNIDADES.filter(function(u){ return !u.porUnidade; }).map(function(u){
           return '<option value="' + u.nome + '">' + u.nome + '</option>';
         }).join('');
     }
@@ -2147,7 +2147,9 @@ document.addEventListener('keydown', function(e){
     {nome:'MANOA',         uf:'AM', manha:'7h às 12h', tarde:'13h às 21h'},
     {nome:'SÃO LUÍS',      uf:'MA', manha:'7h às 12h', tarde:'13h às 21h'},
     {nome:'FORTALEZA',     uf:'CE', manha:'7h às 12h', tarde:'13h às 21h'},
-    {nome:'RONDÔNIA',      uf:'RO', manha:'7h às 12h', tarde:'13h às 21h'}
+    {nome:'RONDÔNIA',      uf:'RO', manha:'7h às 12h', tarde:'13h às 21h'},
+    /* não é unidade: é o relatório por unidade do Pará (soma todas as atendentes) */
+    {nome:'PARÁ - UNIDADES', uf:'PA', manha:'7h às 12h', tarde:'13h às 21h', porUnidade:'PARÁ'}
   ];
   var CTRL_DIAS = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira',
                    'Quinta-feira','Sexta-feira','Sábado'];
@@ -2278,8 +2280,73 @@ document.addEventListener('keydown', function(e){
       return a + b.toUpperCase();
     });
   }
+  /* ══════ PARÁ - UNIDADES: agendamentos por unidade do Pará ══════════════
+     Conta as linhas do dia de TODAS as atendentes (não só da tela aberta) e
+     agrupa pelas unidades do Pará que estão no cadastro. O nome que veio da
+     planilha passa pelo mesmo tratamento do Colar: acento quebrado, apelido
+     ("AUGUSTO MONTENEGRO" → Augusto) e maiúscula/minúscula não atrapalham.
+     Manhã = antes das 13h · Tarde = 13h em diante · Parcial = o dia inteiro. */
+  var CTRL_CURTO = {'ANANINDEUA':'Anani', 'JOSE BONIFACIO':'José', 'CIDADE NOVA':'Cidade'};
+
+  function ctrlContaPorUnidade(linhas, bairros, qual){
+    var conta = {}, ordem = {};
+    bairros.forEach(function(b, i){ var k = _csvChave(b); conta[k] = 0; ordem[k] = i; });
+    (linhas || []).forEach(function(r){
+      var h = parseInt(String(r.horario || '').split(':')[0], 10);
+      if(qual !== 'p'){
+        if(isNaN(h)) return;                     /* sem horário: não é manhã nem tarde */
+        if(qual === 'm' && h >= 13) return;
+        if(qual === 't' && h < 13) return;
+      }
+      var k = _csvChave(padronizaUnidade(_csvLimpa(r.unidade, true)));
+      if(conta[k] !== undefined) conta[k]++;
+    });
+    /* maior para menor; empate fica na ordem do cadastro */
+    return bairros.map(function(b){
+      var k = _csvChave(b);
+      return {nome: CTRL_CURTO[k] || b, n: conta[k], o: ordem[k]};
+    }).sort(function(a, b){ return (b.n - a.n) || (a.o - b.o); });
+  }
+
+  async function ctrlGeraPorUnidade(qual, u){
+    var el = document.getElementById('ctrl-out-' + qual);
+    el.classList.remove('ctrl-vazio');
+    el.textContent = 'Contando os agendamentos de todas as atendentes…';
+    var p = String(document.getElementById('ctrl-dia').value || '').split('-');
+    if(p.length !== 3){ el.textContent = 'Escolha a DATA.'; return; }
+    var br = p[2] + '/' + p[1] + '/' + p[0];
+    var linhas = [], bairros = [];
+    try{
+      /* sem "atendente" na busca: vem o dia de todas */
+      var r1 = await fetch('/api/confirmacoes?data_str=' + encodeURIComponent(br));
+      linhas = r1.ok ? await r1.json() : [];
+      var r2 = await fetch('/api/bairros/mapa');
+      var mapa = r2.ok ? await r2.json() : {};
+      var ch = Object.keys(mapa || {}).find(function(k){
+        return _csvChave(k) === _csvChave(u.porUnidade);
+      });
+      bairros = ch ? (mapa[ch] || []).filter(Boolean) : [];
+    }catch(e){ linhas = []; }
+    if(!bairros.length){
+      el.textContent = 'Não encontrei as unidades do ' + ctrlTitulo(u.porUnidade) + ' no cadastro.';
+      return;
+    }
+    var res = ctrlContaPorUnidade(Array.isArray(linhas) ? linhas : [], bairros, qual);
+    var per = qual === 'm' ? 'Manhã' : (qual === 't' ? 'Tarde' : 'Dia');
+    el.textContent = 'Relatório por unidade ' + ctrlTitulo(u.porUnidade) + ' ' + per + ':\n' +
+      res.map(function(x){ return x.nome + ':\t' + x.n; }).join('\n');
+    if(qual === 'm'){
+      ctrlManhaFeita = true;
+      var bp = document.getElementById('ctrl-bt-p');
+      if(bp) bp.disabled = false;
+      var cp = document.getElementById('ctrl-cx-p');
+      if(cp) cp.classList.remove('ctrl-off');
+    }
+  }
+
   function ctrlGerar(qual){
     var u = ctrlUni();
+    if(u.porUnidade){ ctrlGeraPorUnidade(qual, u); return; }
     var am = ctrlNum('ctrl-am'), at = ctrlNum('ctrl-at');
     var ex = ctrlNum('ctrl-ex'), pat = ctrlNum('ctrl-pat'), esp = ctrlNum('ctrl-esp');
     var cab = '📍 ' + u.nome + ' – ' + u.uf + '\n🗓 ' + ctrlDataBR() + '\n';
@@ -3297,11 +3364,19 @@ document.addEventListener('keydown', function(e){
   
   /* O acento que se perdeu no caminho: "JOSÃ‰" volta a ser "JOSÉ".
      Se o texto ja estiver certo, nao mexe. */
+    /* letras que o Excel troca ao estragar o acento (ex.: "‰" no lugar do byte do É) */
+  var _CP1252 = {0x20AC:0x80,0x201A:0x82,0x0192:0x83,0x201E:0x84,0x2026:0x85,0x2020:0x86,
+    0x2021:0x87,0x02C6:0x88,0x2030:0x89,0x0160:0x8A,0x2039:0x8B,0x0152:0x8C,0x017D:0x8E,
+    0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95,0x2013:0x96,0x2014:0x97,
+    0x02DC:0x98,0x2122:0x99,0x0161:0x9A,0x203A:0x9B,0x0153:0x9C,0x017E:0x9E,0x0178:0x9F};
   function _csvConserta(v){
     v = String(v == null ? '' : v).trim();
     if(!/[ÃÂ]|â€|ï¿½/.test(v)) return v;
     try{
-      var bytes = Uint8Array.from(v, function(c){ return c.charCodeAt(0) & 0xff; });
+      var bytes = Uint8Array.from(v, function(c){
+        var n = c.charCodeAt(0);
+        return n < 256 ? n : (_CP1252[n] !== undefined ? _CP1252[n] : (n & 0xff));
+      });
       return new TextDecoder('utf-8', {fatal:true}).decode(bytes).trim();
     }catch(e){ return v; }   /* nao era isso: devolve como veio */
   }
