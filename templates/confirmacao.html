@@ -3996,6 +3996,72 @@ document.addEventListener('keydown', function(e){
               '. Ctrl+Z desfaz tudo.', falhou ? 'error' : undefined);
   }
 
+  /* ══════ Colar do Excel sem perder dígito do telefone ═══════════════════
+     O Excel copia o que MOSTRA: telefone em coluna "Geral" vira "5,59199E+12"
+     e os últimos dígitos somem do texto. Mas a cópia leva junto uma versão em
+     HTML onde a célula numérica guarda o valor inteiro (x:num). Ao colar, a
+     tabela é remontada desse HTML e, SÓ nas células em notação científica,
+     entra o valor inteiro — datas e o resto ficam como o texto normal.
+     Sem HTML (Google Planilhas, bloco de notas) ou sem nada para recuperar,
+     não mexe: segue a colagem de sempre. */
+  function _colaExcelHtml(e){
+    var cd = e.clipboardData || window.clipboardData;
+    var html = cd && cd.getData ? cd.getData('text/html') : '';
+    if(!html || html.indexOf('<t') < 0) return null;
+    var doc;
+    try{ doc = new DOMParser().parseFromString(html, 'text/html'); }catch(x){ return null; }
+    var trs = doc.querySelectorAll('tr');
+    if(!trs.length) return null;
+    var cientif = /^\d+([.,]\d+)?E\+?\d+$/i, salvos = 0;
+    var linhas = [].map.call(trs, function(tr){
+      var out = [];
+      [].forEach.call(tr.querySelectorAll('td,th'), function(td){
+        var txt = String(td.textContent || '').replace(/\u00a0/g, ' ')
+                    .replace(/[\t\r\n]+/g, ' ').trim();
+        var num = String(td.getAttribute('x:num') || '').trim();
+        if(cientif.test(txt) && /^\d+$/.test(num)){ txt = num; salvos++; }
+        out.push(txt);
+        /* célula mesclada ocupa mais de uma coluna: mantém o alinhamento */
+        var span = parseInt(td.getAttribute('colspan') || '1', 10);
+        for(var s = 1; s < span; s++) out.push('');
+      });
+      return out.join('\t');
+    });
+    return {tsv: linhas.join('\n'), salvos: salvos};
+  }
+
+  /* em CAPTURA: roda antes da colagem normal e só assume quando há telefone
+     para recuperar */
+  document.addEventListener('paste', function(e){
+    var ta = document.getElementById('paste-textarea');
+    if(!ta) return;
+    var at = document.activeElement;
+    var naCaixa = (at === ta);
+    if(!naCaixa){
+      /* fora da caixa: só quando essa colagem abriria o "Colar da Planilha" */
+      if(at && (at.tagName === 'INPUT' || at.tagName === 'TEXTAREA' ||
+                at.tagName === 'SELECT' || at.isContentEditable)) return;
+      if(typeof selcAtiva === 'function' && selcAtiva()) return;
+    }
+    var r = _colaExcelHtml(e);
+    if(!r || !r.salvos) return;                 /* nada a recuperar: colagem normal */
+    if(!naCaixa && r.tsv.indexOf('\t') < 0) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(naCaixa){
+      ta.setRangeText(r.tsv, ta.selectionStart, ta.selectionEnd, 'end');
+      ta.dispatchEvent(new Event('input', {bubbles:true}));   /* chama a prévia */
+    } else {
+      ta.value = r.tsv;
+      previewPaste();
+      document.getElementById('modal-paste').classList.add('show');
+    }
+    /* espera a mensagem do tratamento passar, para esta não sumir embaixo dela */
+    setTimeout(function(){
+      showToast(r.salvos + ' telefone(s) recuperado(s) do formato 5,59E+12.');
+    }, 1800);
+  }, true);
+
   // Detecta Ctrl+V na página e abre modal de paste
   document.addEventListener('paste', (e) => {
     const active = document.activeElement;
