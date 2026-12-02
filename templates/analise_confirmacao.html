@@ -75,6 +75,51 @@
 @media(max-width:900px) { .unit-grid { grid-template-columns:repeat(2,1fr); } }
 @media(max-width:768px) { .ext-cards { grid-template-columns:repeat(2,1fr); } }
 @media(max-width:600px) { .unit-grid { grid-template-columns:1fr; } }
+/* ══════ Painel Pará por hora ══════ */
+.pp-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.pp-ic{width:34px;height:34px;border-radius:10px;background:rgba(251,191,36,.12);display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+.pp-tt{font-size:14px;font-weight:700;color:#fafafa;line-height:1.2}
+.pp-st{font-size:11px;color:#71717a}
+.pp-seg{margin-left:auto;display:flex;background:#101010;border:1px solid #232327;border-radius:10px;padding:3px}
+.pp-seg button{border:none;background:none;cursor:pointer;font:500 11.5px Inter,sans-serif;color:#8b8b94;padding:5px 12px;border-radius:7px}
+.pp-seg button.on{background:#fbbf24;color:#1a1405;font-weight:700}
+.pp-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.pp-kpi>div{background:#101010;border:1px solid #1f1f1f;border-radius:12px;padding:12px 13px;display:flex;gap:11px;align-items:center}
+.pp-ki{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+.pp-kpi span{display:block;font-size:10.5px;color:#71717a}
+.pp-kpi b{display:block;font-size:20px;font-weight:700;color:#fafafa;font-variant-numeric:tabular-nums;line-height:1.25}
+.pp-box{background:#101010;border:1px solid #1f1f1f;border-radius:12px;padding:14px;margin-bottom:12px}
+.pp-bh{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+.pp-bh p{margin:0;font-size:12.5px;font-weight:600;color:#e4e4e7}
+.pp-chip{font-size:10.5px;color:#fbbf24;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);border-radius:20px;padding:2px 9px;cursor:pointer}
+.pp-lg{margin-left:auto;display:flex;gap:12px;font-size:10.5px;color:#8b8b94}
+.pp-lg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.pp-graf{display:flex;gap:6px;padding-top:20px}
+.pp-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+.pp-par{height:170px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:1px solid #232327}
+.pp-bar{width:42%;max-width:22px;border-radius:5px 5px 0 0;position:relative;transition:height .3s}
+.pp-bar span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:3px;font-size:11px;font-weight:700;white-space:nowrap}
+.pp-hr{font-size:11px;color:#71717a;margin-top:6px}
+.pp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.pp-u{background:#101010;border:1px solid #1f1f1f;border-radius:12px;padding:12px;cursor:pointer;transition:border-color .15s}
+.pp-u:hover{border-color:#3a3a40}
+.pp-u.sel{border-color:#fbbf24}
+.pp-uh{display:flex;align-items:center;gap:7px;font-size:12px;color:#d4d4d8}
+.pp-uh .d{width:8px;height:8px;border-radius:50%;flex:none}
+.pp-uh .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-uh .rk{margin-left:auto;font-size:10px;color:#52525b}
+.pp-un{display:flex;align-items:center;gap:10px;margin:10px 0 8px}
+.pp-ring{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.pp-ring>div{width:30px;height:30px;border-radius:50%;background:#101010;display:flex;align-items:center;justify-content:center;font-size:10px;color:#4ade80;font-weight:700}
+.pp-big{display:flex;align-items:baseline;gap:5px}
+.pp-big b{font-size:22px;font-weight:700;color:#fafafa;line-height:1}
+.pp-big em{font-style:normal;font-size:11px;color:#a1a1aa}
+.pp-un small{display:block;font-size:10.5px;color:#71717a;margin-top:3px}
+.pp-sp{display:flex;align-items:flex-end;gap:2px;height:30px}
+.pp-sp div{flex:1;background:#1f1f23;border-radius:2px;position:relative}
+.pp-sp div i{position:absolute;left:0;right:0;bottom:0;background:#4ade80;border-radius:2px}
+.pp-ax{display:flex;justify-content:space-between;font-size:9.5px;color:#52525b;margin-top:4px}
+@media(max-width:760px){ .pp-kpi{grid-template-columns:repeat(2,1fr)} }
 </style>
 <div class="page-content">
   <div class="page-header">
@@ -169,6 +214,36 @@
     <div style="overflow-x:auto">
       <table class="ext-table" id="rank-conf-table" style="min-width:560px"></table>
     </div>
+  </div>
+  <!-- Painel Pará por hora -->
+  <div class="analise-card" id="pp-painel">
+    <div class="pp-top">
+      <div class="pp-ic">📍</div>
+      <div>
+        <div class="pp-tt">Painel Pará</div>
+        <div class="pp-st" id="pp-sub">Agendamentos por hora · todas as atendentes</div>
+      </div>
+      <div class="pp-seg" id="pp-seg">
+        <button type="button" data-p="d" class="on">Dia</button>
+        <button type="button" data-p="m">Manhã</button>
+        <button type="button" data-p="t">Tarde</button>
+      </div>
+    </div>
+    <div class="pp-kpi">
+      <div><div class="pp-ki" style="background:rgba(251,191,36,.12)">📅</div><div><span>Agendados</span><b id="pp-k1">0</b></div></div>
+      <div><div class="pp-ki" style="background:rgba(74,222,128,.12)">✅</div><div><span>Confirmados</span><b id="pp-k2">0</b></div></div>
+      <div><div class="pp-ki" style="background:rgba(96,165,250,.12);color:#60a5fa;font-weight:700">%</div><div><span>Confirmação</span><b id="pp-k3">0%</b></div></div>
+      <div><div class="pp-ki" style="background:rgba(244,114,182,.12)">🕒</div><div><span>Hora de pico</span><b id="pp-k4">—</b></div></div>
+    </div>
+    <div class="pp-box">
+      <div class="pp-bh">
+        <p id="pp-ct">Pará inteiro por hora</p>
+        <span class="pp-chip" id="pp-chip" style="display:none" onclick="ppEscolhe(null)">Ver todas ✕</span>
+        <div class="pp-lg"><span><i style="background:#fbbf24"></i>Agendados</span><span><i style="background:#4ade80"></i>Confirmados</span></div>
+      </div>
+      <div class="pp-graf" id="pp-graf"></div>
+    </div>
+    <div class="pp-cards" id="pp-cards"></div>
   </div>
   <!-- Rank de Inclusões -->
   <div class="analise-card">
@@ -383,6 +458,7 @@ function renderAnalise() {
   renderRankConfirmacao(data);
   renderRankTMK(data);
   renderUnidadesTabela(data);
+  renderPainelPara(data);
   carregaRankIncl();   /* busca própria: inclusão não vem no analiseData */
 }
 function renderFlags(data) {
@@ -978,6 +1054,177 @@ function renderUnidadesTabela(data) {
   function esc(s) {
   return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+/* ══════ Painel Pará por hora ═══════════════════════════════════════════
+   Usa os mesmos dados da tela (analiseData: todas as atendentes, no período
+   do filtro do topo) e separa por unidade do Pará e por hora.
+   CONF = só a flag CONFIRMADO. As unidades vêm do cadastro (Configuração →
+   Unidades); o nome que veio da planilha é reconhecido sem acento, sem
+   maiúscula e com o acento quebrado consertado ("JOSÃ‰" → "JOSÉ"). */
+var PP_DADOS = [], PP_PER = 'd', PP_SEL = null, PP_BAIRROS = null, _ppCarregando = null;
+
+/* nome do cartão quando o cadastro usa o nome curto */
+var PP_NOME = {'AUGUSTO':'Augusto Montenegro', 'TELEGRAFO':'Telégrafo'};
+/* nome que a planilha usa e o cadastro não conhece */
+var PP_APELIDO = {'AUGUSTO MONTENEGRO':'AUGUSTO'};
+/* cor de cada grupo, igual à planilha */
+var PP_COR = {'MARAMBAIA':'#a78bfa','CAPANEMA':'#a78bfa','JOSE BONIFACIO':'#a78bfa','AUGUSTO':'#a78bfa',
+  'JURUNAS':'#f472b6','CIDADE NOVA':'#f472b6','CASTANHAL':'#f472b6',
+  'TELEGRAFO':'#84cc16','ANANINDEUA':'#84cc16','MARABA':'#84cc16'};
+
+var _PP_CP1252 = {0x20AC:0x80,0x201A:0x82,0x0192:0x83,0x201E:0x84,0x2026:0x85,0x2020:0x86,
+  0x2021:0x87,0x02C6:0x88,0x2030:0x89,0x0160:0x8A,0x2039:0x8B,0x0152:0x8C,0x017D:0x8E,
+  0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95,0x2013:0x96,0x2014:0x97,
+  0x02DC:0x98,0x2122:0x99,0x0161:0x9A,0x203A:0x9B,0x0153:0x9C,0x017E:0x9E,0x0178:0x9F};
+function _ppConserta(v){
+  v = String(v == null ? '' : v).trim();
+  if(!/[ÃÂ]|â€/.test(v)) return v;
+  try{
+    var bytes = Uint8Array.from(v, function(ch){
+      var n = ch.charCodeAt(0);
+      return n < 256 ? n : (_PP_CP1252[n] !== undefined ? _PP_CP1252[n] : (n & 0xff));
+    });
+    return new TextDecoder('utf-8', {fatal:true}).decode(bytes).trim();
+  }catch(e){ return v; }
+}
+function _ppChave(v){
+  var k = _normUnid(_ppConserta(v)).replace(/^[*\s]+|[*\s]+$/g, '');
+  return PP_APELIDO[k] || k;
+}
+function _ppTitulo(s){
+  s = String(s || '');
+  if(s !== s.toUpperCase()) return s;          /* o cadastro já tem a grafia certa */
+  return s.toLowerCase().replace(/(^|\s)(\S)/g, function(m, a, b){ return a + b.toUpperCase(); });
+}
+
+function ppCarregaBairros(){
+  if(!_ppCarregando){
+    _ppCarregando = fetch('/api/bairros/mapa')
+      .then(function(r){ return r.ok ? r.json() : {}; })
+      .catch(function(){ return {}; })
+      .then(function(mapa){
+        var ch = Object.keys(mapa || {}).find(function(k){ return _normUnid(k) === 'PARA'; });
+        var lista = ch ? (mapa[ch] || []).filter(Boolean) : [];
+        /* cadastro fora do ar: usa a lista do topo desta tela */
+        if(!lista.length) lista = UNIDADES_CONF['PARÁ'] || [];
+        var visto = {};
+        PP_BAIRROS = [];
+        lista.forEach(function(n){
+          var k = _ppChave(n);
+          if(!k || visto[k]) return;
+          visto[k] = true;
+          PP_BAIRROS.push({k:k, nome: PP_NOME[k] || _ppTitulo(n), cor: PP_COR[k] || '#fbbf24'});
+        });
+      });
+  }
+  return _ppCarregando;
+}
+
+function renderPainelPara(data){
+  PP_DADOS = data || [];
+  if(PP_BAIRROS){ ppDesenha(); return; }
+  ppCarregaBairros().then(ppDesenha);
+}
+
+function ppEscolhe(k){ PP_SEL = k; ppDesenha(); }
+
+function ppDesenha(){
+  var painel = document.getElementById('pp-painel');
+  if(!PP_BAIRROS || !painel) return;
+  var idx = {};
+  PP_BAIRROS.forEach(function(b){ idx[b.k] = b; });
+  if(PP_SEL && !idx[PP_SEL]) PP_SEL = null;
+
+  /* conta: ag[unidade][hora] e cf[unidade][hora] */
+  var ag = {}, cf = {}, hMin = 8, hMax = 18;
+  PP_DADOS.forEach(function(r){
+    var k = _ppChave(r.unidade);
+    if(!idx[k]) return;                                   /* não é do Pará */
+    var h = parseInt(String(r.horario || '').trim(), 10);
+    if(isNaN(h) || h < 0 || h > 23) return;               /* sem horário */
+    if(h < hMin) hMin = h;
+    if(h > hMax) hMax = h;
+    (ag[k] = ag[k] || {})[h] = (ag[k][h] || 0) + 1;
+    if(r.flag === 'CONFIRMADO') (cf[k] = cf[k] || {})[h] = (cf[k][h] || 0) + 1;
+  });
+  var hs = [];
+  for(var h = hMin; h <= hMax; h++){
+    if(PP_PER === 'd' || (PP_PER === 'm' ? h < 13 : h >= 13)) hs.push(h);
+  }
+  function v(o, k, h){ return (o[k] && o[k][h]) || 0; }
+
+  /* cartões: maior para menor; empate fica na ordem do cadastro */
+  var TA = 0, TC = 0, porH = {}, mx = 1;
+  var linhas = PP_BAIRROS.map(function(b, i){
+    var a = 0, c = 0;
+    hs.forEach(function(h){
+      var x = v(ag, b.k, h);
+      a += x; c += v(cf, b.k, h);
+      porH[h] = (porH[h] || 0) + x;
+      if(x > mx) mx = x;
+    });
+    TA += a; TC += c;
+    return {b:b, a:a, c:c, o:i};
+  }).sort(function(x, y){ return (y.a - x.a) || (x.o - y.o); });
+
+  document.getElementById('pp-cards').innerHTML = linhas.map(function(l, i){
+    var pc = l.a ? Math.round(l.c * 100 / l.a) : 0;
+    var sp = hs.map(function(h){
+      var a = v(ag, l.b.k, h), c = v(cf, l.b.k, h);
+      return '<div title="' + h + 'h · ' + a + ' agendado(s) · ' + c + ' confirmado(s)" style="height:' +
+             (a ? Math.max(8, a / mx * 100) : 6) + '%"><i style="height:' + (a ? c / a * 100 : 0) + '%"></i></div>';
+    }).join('');
+    return '<div class="pp-u' + (PP_SEL === l.b.k ? ' sel' : '') + '" data-k="' + esc(l.b.k) + '">' +
+      '<div class="pp-uh"><span class="d" style="background:' + l.b.cor + '"></span>' +
+      '<span class="nm" title="' + esc(l.b.nome) + '">' + esc(l.b.nome) + '</span><span class="rk">#' + (i + 1) + '</span></div>' +
+      '<div class="pp-un"><div class="pp-ring" style="background:conic-gradient(#4ade80 ' + (pc * 3.6) + 'deg,#232327 0)">' +
+      '<div>' + pc + '%</div></div><div><div class="pp-big"><b>' + l.a + '</b><em>agendado' + (l.a === 1 ? '' : 's') + '</em></div>' +
+      '<small>' + l.c + ' confirmado' + (l.c === 1 ? '' : 's') + '</small></div></div>' +
+      '<div class="pp-sp">' + sp + '</div>' +
+      '<div class="pp-ax"><span>' + (hs[0] != null ? hs[0] + 'h' : '') + '</span><span>' +
+      (hs.length ? hs[hs.length - 1] + 'h' : '') + '</span></div></div>';
+  }).join('');
+
+  /* gráfico: o Pará inteiro, ou só a unidade clicada */
+  var ks = PP_SEL ? [PP_SEL] : PP_BAIRROS.map(function(b){ return b.k; });
+  var aH = hs.map(function(h){ return ks.reduce(function(s, k){ return s + v(ag, k, h); }, 0); });
+  var cH = hs.map(function(h){ return ks.reduce(function(s, k){ return s + v(cf, k, h); }, 0); });
+  var mxG = Math.max.apply(null, [1].concat(aH));
+  function barra(n, cor, txt){
+    return '<div class="pp-bar" style="height:' + (n ? Math.max(2, n / mxG * 100) : 0) + '%;background:' + cor + '">' +
+           (n ? '<span style="color:' + txt + '">' + n + '</span>' : '') + '</div>';
+  }
+  document.getElementById('pp-graf').innerHTML = hs.map(function(h, i){
+    return '<div class="pp-col" title="' + h + 'h · ' + aH[i] + ' agendado(s) · ' + cH[i] + ' confirmado(s)">' +
+           '<div class="pp-par">' + barra(aH[i], 'rgba(251,191,36,.85)', '#fbbf24') +
+           barra(cH[i], '#4ade80', '#4ade80') + '</div><div class="pp-hr">' + h + 'h</div></div>';
+  }).join('');
+
+  /* indicadores do topo: sempre o Pará inteiro */
+  var pico = null;
+  hs.forEach(function(h){ if(porH[h] && (pico === null || porH[h] > porH[pico])) pico = h; });
+  var set = function(id, t){ var el = document.getElementById(id); if(el) el.textContent = t; };
+  set('pp-k1', TA);
+  set('pp-k2', TC);
+  set('pp-k3', (TA ? Math.round(TC * 100 / TA) : 0) + '%');
+  set('pp-k4', pico === null ? '—' : pico + 'h · ' + porH[pico]);
+  set('pp-sub', 'Agendamentos por hora · todas as atendentes · ' + _periodoLabel());
+  set('pp-ct', PP_SEL ? idx[PP_SEL].nome + ' por hora' : 'Pará inteiro por hora');
+  var chip = document.getElementById('pp-chip');
+  if(chip) chip.style.display = PP_SEL ? '' : 'none';
+}
+
+document.addEventListener('click', function(e){
+  if(!e.target.closest) return;
+  var b = e.target.closest('#pp-seg button');
+  if(b){
+    PP_PER = b.dataset.p;
+    [].forEach.call(b.parentNode.children, function(x){ x.classList.toggle('on', x === b); });
+    ppDesenha();
+    return;
+  }
+  var c = e.target.closest('#pp-cards .pp-u');
+  if(c) ppEscolhe(PP_SEL === c.dataset.k ? null : c.dataset.k);
+});
 // ══════════════ EXTRAIR DADOS (Análise Geral) ══════════════
 let extractData = null;
 function openExtract() {
