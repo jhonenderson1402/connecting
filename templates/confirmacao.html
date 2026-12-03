@@ -2142,14 +2142,14 @@ document.addEventListener('keydown', function(e){
   /* As unidades e os horarios de cada uma. Para mudar, mexa so nesta lista. */
   var CTRL_UNIDADES = [
     {nome:'PARÁ',          uf:'PA', manha:'7h às 12h', tarde:'13h às 21h'},
+    /* não é unidade: é o relatório por unidade do Pará (soma todas as atendentes) */
+    {nome:'PARÁ - UNIDADES', uf:'PA', manha:'7h às 12h', tarde:'13h às 21h', porUnidade:'PARÁ'},
     {nome:'MANAUS',        uf:'AM', manha:'7h às 12h', tarde:'13h às 21h'},
     {nome:'MANAUS CENTRO', uf:'AM', manha:'7h às 12h', tarde:'13h às 21h'},
     {nome:'MANOA',         uf:'AM', manha:'7h às 12h', tarde:'13h às 21h'},
     {nome:'SÃO LUÍS',      uf:'MA', manha:'7h às 12h', tarde:'13h às 21h'},
     {nome:'FORTALEZA',     uf:'CE', manha:'7h às 12h', tarde:'13h às 21h'},
-    {nome:'RONDÔNIA',      uf:'RO', manha:'7h às 12h', tarde:'13h às 21h'},
-    /* não é unidade: é o relatório por unidade do Pará (soma todas as atendentes) */
-    {nome:'PARÁ - UNIDADES', uf:'PA', manha:'7h às 12h', tarde:'13h às 21h', porUnidade:'PARÁ'}
+    {nome:'RONDÔNIA',      uf:'RO', manha:'7h às 12h', tarde:'13h às 21h'}
   ];
   var CTRL_DIAS = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira',
                    'Quinta-feira','Sexta-feira','Sábado'];
