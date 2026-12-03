@@ -1257,6 +1257,24 @@ def api_bulk_confirmacoes():
                 r['atendente'] = at
     db.bulk_insert_confirmacoes(rows)
     return jsonify({'ok': True, 'count': len(rows)}), 201
+@app.route('/api/confirmacoes/ordem', methods=['POST'])
+@login_required
+def api_ordem_confirmacoes():
+    """Grava a ordem das linhas do dia depois de arrastar uma linha na tela."""
+    if not _role_allowed('confirmacao'):
+        return _err('Sem permissão.', 403)
+    data = request.get_json(silent=True) or {}
+    ids = data.get('ids')
+    if not isinstance(ids, list) or not ids:
+        return _err('Informe a lista de ids.')
+    if len(ids) > 3000:
+        return _err('Lista grande demais.')
+    try:
+        ids = [int(x) for x in ids]
+    except (TypeError, ValueError):
+        return _err('ids inválidos.')
+    db.reordenar_confirmacoes(ids)
+    return jsonify({'ok': True})
 # ── Inclusões da Confirmação ────────────────────────────────────────────────
 # Cliente que a atendente lanca na mao: NAO veio da planilha e NAO entra na
 # tabela de confirmacoes. Mora na unidade reservada INCL::<ATENDENTE>, no mesmo
