@@ -3873,6 +3873,68 @@ document.addEventListener('keydown', function(e){
     if(selcBloco()) showToast(selcTam() + ' células de ' + ROTC[SELC.c] + ' marcadas.');
   });
 
+  /* ── rolar sozinho ao arrastar perto da borda ─────────────────────────
+     Arrastando a marcação até perto da borda de baixo (ou de cima), a tela
+     rola sozinha e a marcação continua crescendo — mesmo com o mouse parado
+     ou fora da janela. Mais perto da borda = mais rápido. Soltou, para. */
+  var _selRola = {x:0, y:0, y0:0, id:0};
+
+  /* quem rola: a caixa com rolagem em volta da tabela, ou a página inteira */
+  function _selRolador(){
+    var el = document.getElementById('conf-tbody');
+    while(el && el !== document.body && el !== document.documentElement){
+      var s = getComputedStyle(el).overflowY;
+      if((s === 'auto' || s === 'scroll') && el.scrollHeight > el.clientHeight + 1) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+  function _selFaixa(cx){
+    var h = window.innerHeight || 800;
+    if(!cx) return {top:0, bot:h};
+    var r = cx.getBoundingClientRect();
+    return {top:Math.max(0, r.top), bot:Math.min(h, r.bottom)};
+  }
+
+  /* marca até a célula que está embaixo do mouse (mouse fora: a da borda) */
+  function _selMarcaEm(x, y, fx){
+    var yy = Math.max(fx.top + 4, Math.min(fx.bot - 4, y));
+    var el = document.elementFromPoint ? document.elementFromPoint(x, yy) : null;
+    var td = el && el.closest ? el.closest('#conf-tbody td.cel') : null;
+    if(!td || td.dataset.c !== SELC.c) return;
+    var r = Number(td.dataset.r);
+    if(r === SELC.pt) return;
+    document.body.classList.add('selarrasta');
+    var at = document.activeElement; if(at && at.blur) at.blur();
+    SELC.pt = r;
+    selcPinta();
+  }
+
+  function _selRolaPasso(){
+    _selRola.id = 0;
+    if(!_selArrasta) return;
+    var cx = _selRolador(), fx = _selFaixa(cx), borda = 60, v = 0, y = _selRola.y;
+    if(y > fx.bot - borda)      v =  Math.min(40, Math.ceil((y - (fx.bot - borda)) / 3));
+    else if(y < fx.top + borda) v = -Math.min(40, Math.ceil((fx.top + borda - y) / 3));
+    if(!v) return;
+    if(cx) cx.scrollTop += v; else window.scrollBy(0, v);
+    _selMarcaEm(_selRola.x, y, fx);
+    _selRola.id = requestAnimationFrame(_selRolaPasso);
+  }
+
+  document.addEventListener('mousedown', function(e){
+    if(e.target.closest && e.target.closest('#conf-tbody td.cel')) _selRola.y0 = e.clientY;
+  });
+  document.addEventListener('mousemove', function(e){
+    if(!_selArrasta) return;
+    _selRola.x = e.clientX; _selRola.y = e.clientY;
+    /* só depois que o mouse andou de verdade: um clique simples numa linha
+       perto da borda não pode sair rolando a tela */
+    if(!document.body.classList.contains('selarrasta') &&
+       Math.abs(e.clientY - _selRola.y0) < 8) return;
+    if(!_selRola.id) _selRola.id = requestAnimationFrame(_selRolaPasso);
+  });
+
   /* ── teclado ──────────────────────────────────────────────────────────
      Em CAPTURA (o true no fim): o ouvinte do ligaEdicaoCelula mora no tbody e
      rodaria antes. Sem isto, o Enter do lote salvaria só a âncora. */
