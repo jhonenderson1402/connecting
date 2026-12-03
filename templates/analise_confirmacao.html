@@ -141,6 +141,127 @@
 .pp-sp div i{position:absolute;left:0;right:0;bottom:0;background:#4ade80;border-radius:2px}
 .pp-ax{display:flex;justify-content:space-between;font-size:9.5px;color:#52525b;margin-top:4px}
 @media(max-width:760px){ .pp-kpi{grid-template-columns:repeat(2,1fr)} }
+/* cartões das unidades em cima, gráfico embaixo */
+.pp-esq .pp-cards{margin-bottom:12px}
+.pp-esq .pp-box{margin-bottom:0}
+/* "N confirmados" grande: só aparece no modo TV */
+.pp-big.pp-cfb{display:none}
+/* ══════ Modo TV (tela cheia) — tudo em vh/vw, cresce junto com a TV ══════ */
+.pp-tvbt{width:32px;height:32px;border-radius:9px;border:1px solid #232327;background:#141416;
+  color:#a1a1aa;cursor:pointer;font-size:15px;line-height:1;font-family:inherit;transition:all .14s;flex:none}
+.pp-tvbt:hover{border-color:#fbbf24;color:#fbbf24}
+.pp-tvhead,.pp-at{display:none}
+@keyframes ppPulsa{0%,100%{opacity:1}50%{opacity:.25}}
+#pp-painel:fullscreen{background:#050506;border:none;border-radius:0;margin:0;width:100vw;height:100vh;
+  padding:2vh 1.6vw 1.6vh;overflow:hidden;display:flex;flex-direction:column;gap:1.4vh;box-sizing:border-box}
+#pp-painel:fullscreen .pp-top{display:none}
+/* topo: título + Ao vivo · logo · relógio e data */
+#pp-painel:fullscreen .pp-tvhead{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:2vw;
+  flex:none;padding-bottom:1.4vh;border-bottom:1px solid #1e1e23}
+.pp-tvhead .e{display:flex;align-items:center;gap:1.2vw;min-width:0}
+.pp-tvhead .d{display:flex;align-items:center;justify-content:flex-end;min-width:0}
+.pp-tvhead .c img{height:9vh;width:auto;display:block}
+.pp-tvhead .tit b{display:block;font-size:3.2vh;font-weight:800;letter-spacing:-.02em;color:#fafafa}
+.pp-tvhead .tit span{display:block;font-size:1.3vh;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
+  color:#6b6b75;margin-top:.5vh}
+.pp-tvhead .vivo{display:flex;align-items:center;gap:.6vw;height:3.6vh;padding:0 1.1vw;border-radius:2vh;
+  background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);flex:none}
+.pp-tvhead .vivo .pt{width:1vh;height:1vh;border-radius:50%;background:#22c55e;animation:ppPulsa 2s ease-in-out infinite}
+.pp-tvhead .vivo span{font-size:1.3vh;font-weight:750;letter-spacing:.14em;text-transform:uppercase;color:#22c55e}
+.pp-tvhead .rel{text-align:right}
+.pp-tvhead .rel b{display:block;font-size:4vh;font-weight:800;letter-spacing:-.03em;line-height:1;
+  color:#fafafa;font-variant-numeric:tabular-nums}
+.pp-tvhead .rel span{display:block;font-size:1.4vh;color:#6b6b75;margin-top:.6vh;text-transform:capitalize}
+/* corpo: esquerda (números, unidades, gráfico) e direita (atendentes) */
+#pp-painel:fullscreen .pp-corpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 26vw;gap:1.2vw}
+#pp-painel:fullscreen .pp-esq{display:flex;flex-direction:column;gap:1.2vh;min-height:0;overflow:hidden}
+#pp-painel:fullscreen .pp-kpi{margin:0;gap:.8vw}
+#pp-painel:fullscreen .pp-kpi>div{padding:1.4vh 1vw;gap:.8vw;border-radius:1.2vh}
+#pp-painel:fullscreen .pp-ki{width:4.4vh;height:4.4vh;font-size:2vh;border-radius:1vh}
+#pp-painel:fullscreen .pp-kpi span{font-size:1.4vh}
+#pp-painel:fullscreen .pp-kpi b{font-size:3.4vh}
+/* cartões das unidades: sem o mini gráfico, agendados e confirmados do mesmo tamanho */
+#pp-painel:fullscreen .pp-cards{margin:0;gap:.7vw;grid-template-columns:repeat(auto-fit,minmax(9vw,1fr))}
+#pp-painel:fullscreen .pp-u{padding:1.2vh .8vw;border-radius:1.2vh}
+#pp-painel:fullscreen .pp-uh{font-size:1.6vh;gap:.5vw}
+#pp-painel:fullscreen .pp-uh .d{width:1vh;height:1vh}
+#pp-painel:fullscreen .pp-uh .rk{font-size:1.2vh}
+#pp-painel:fullscreen .pp-un{margin:.9vh 0 0;gap:.6vw}
+#pp-painel:fullscreen .pp-ring{width:4.6vh;height:4.6vh}
+#pp-painel:fullscreen .pp-ring>div{width:3.5vh;height:3.5vh;font-size:1.2vh}
+#pp-painel:fullscreen .pp-big{gap:.3vw}
+#pp-painel:fullscreen .pp-big b{font-size:3.2vh;line-height:1.05}
+#pp-painel:fullscreen .pp-big em{font-size:1.3vh}
+#pp-painel:fullscreen .pp-big.pp-cfb{display:flex}
+#pp-painel:fullscreen .pp-big.pp-cfb b{color:#4ade80}
+#pp-painel:fullscreen .pp-un small,
+#pp-painel:fullscreen .pp-sp,
+#pp-painel:fullscreen .pp-ax{display:none}
+#pp-painel:fullscreen .pp-mais{font-size:1.3vh;margin-top:.9vh;padding-top:.7vh}
+#pp-painel:fullscreen .pp-subbox{padding:1.2vh .8vw;border-radius:1.2vh}
+#pp-painel:fullscreen .pp-subt{font-size:1.2vh;margin-bottom:1vh}
+/* gráfico por hora: ocupa o que sobrar embaixo */
+#pp-painel:fullscreen .pp-box{flex:1;min-height:18vh;display:flex;flex-direction:column;margin:0;
+  padding:1.4vh 1vw;border-radius:1.2vh}
+#pp-painel:fullscreen .pp-bh p{font-size:1.8vh}
+#pp-painel:fullscreen .pp-chip{font-size:1.3vh}
+#pp-painel:fullscreen .pp-lg{font-size:1.4vh;gap:1vw}
+#pp-painel:fullscreen .pp-lg i{width:1.2vh;height:1.2vh}
+#pp-painel:fullscreen .pp-graf{flex:1;min-height:0;padding-top:3vh;gap:.5vw}
+#pp-painel:fullscreen .pp-par{height:auto;flex:1;min-height:0}
+#pp-painel:fullscreen .pp-bar{max-width:3vw}
+#pp-painel:fullscreen .pp-bar span{font-size:1.8vh}
+#pp-painel:fullscreen .pp-hr{font-size:1.6vh;margin-top:.8vh}
+/* coluna ATENDENTES (só na tela cheia): todas cabem sem rolar */
+#pp-painel:fullscreen .pp-at{display:flex;flex-direction:column;min-height:0;background:#0c0c0e;
+  border:1px solid #1f1f1f;border-radius:1.4vh;overflow:hidden}
+.pp-at-h{display:flex;align-items:center;gap:.7vw;padding:1.2vh 1vw;border-bottom:1px solid #1a1a1d;flex:none;
+  background:linear-gradient(180deg,rgba(251,191,36,.07),transparent)}
+.pp-at-h .ic{width:3vh;height:3vh;border-radius:.8vh;background:rgba(251,191,36,.14);display:flex;
+  align-items:center;justify-content:center;font-size:1.6vh}
+.pp-at-h b{font-size:1.6vh;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#fafafa}
+.pp-at-h .qt{margin-left:auto;font-size:1.2vh;color:#71717a;background:#17171a;border:1px solid #232327;
+  border-radius:1vh;padding:.2vh .6vw}
+.pp-at-lg{display:flex;gap:1.2vw;padding:.8vh 1vw;border-bottom:1px solid #1a1a1d;font-size:1.2vh;color:#a1a1aa;flex:none}
+.pp-at-lg span{display:flex;align-items:center;gap:.4vw}
+.pp-at-lg i{width:1.4vw;height:1.2vh;border-radius:.3vh;background:#a78bfa;display:block}
+.pp-at-l{flex:1;min-height:0;display:flex;flex-direction:column;gap:.6vh;padding:.8vh .6vw;overflow:hidden}
+.pp-at-vz{font-size:1.5vh;color:#52525b;text-align:center;padding:3vh 0}
+.pp-p{background:#121215;border:1px solid #1c1c20;border-radius:1vh;padding:.8vh .7vw;flex:1 1 auto;
+  display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;min-height:0}
+.pp-p.top{border-color:rgba(251,191,36,.4);background:linear-gradient(135deg,rgba(251,191,36,.08),#121215 60%)}
+.pp-p.zero{flex:0 0 auto;padding:.5vh .7vw;opacity:.55}
+.pp-p-t{display:flex;align-items:center;gap:.6vw;min-width:0}
+.pp-av{width:3.2vh;height:3.2vh;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:1.2vh;font-weight:800;color:#0b0b0c;flex:none;position:relative}
+.pp-p.zero .pp-av{width:2.6vh;height:2.6vh;font-size:1vh}
+.pp-av .md{position:absolute;right:-.3vh;bottom:-.3vh;font-size:1.2vh;line-height:1}
+.pp-nm{min-width:0;flex:1}
+.pp-nm b{display:block;font-size:1.6vh;font-weight:700;color:#fafafa;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;line-height:1.2}
+.pp-nm span{display:block;font-size:1.05vh;color:#71717a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-p.zero .pp-nm b{font-size:1.4vh}
+.pp-nums{display:flex;gap:.3vw;flex:none}
+.pp-nums div{text-align:center;border-radius:.6vh;padding:.15vh .4vw;min-width:2.8vw}
+.pp-nums .a{background:rgba(251,191,36,.12)}
+.pp-nums .a b{color:#fbbf24}
+.pp-nums .c{background:rgba(74,222,128,.12)}
+.pp-nums .c b{color:#4ade80}
+.pp-nums b{display:block;font-size:1.7vh;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.pp-nums small{display:block;font-size:.85vh;letter-spacing:.06em;text-transform:uppercase;color:#71717a}
+.pp-p.zero .pp-nums b{font-size:1.3vh}
+.pp-p.zero .pp-nums small{display:none}
+/* barras por unidade: parte clara = agendados, parte forte = confirmados */
+.pp-ub{display:flex;flex-direction:column;gap:.35vh;margin-top:.7vh}
+.pp-ub-l{display:grid;grid-template-columns:8vw 1fr 2.6vw;align-items:center;gap:.4vw}
+.pp-ub-n{font-size:1.1vh;color:#b4b4bb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;line-height:1.3}
+.pp-ub-t{height:1.4vh;border-left:2px solid #6b6b75;position:relative}
+.pp-ub-t .ag{position:absolute;left:0;top:0;bottom:0;border-radius:0 .4vh .4vh 0;opacity:.32}
+.pp-ub-t .cf{position:absolute;left:0;top:0;bottom:0;border-radius:0 .4vh .4vh 0;display:flex;align-items:center;
+  justify-content:flex-end;padding-right:.25vw;font-size:1.05vh;font-weight:800;color:#0b0b0c;white-space:nowrap;box-sizing:border-box}
+.pp-ub-t .fora{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-left:.25vw;
+  font-size:1.05vh;font-weight:800;color:#4ade80;white-space:nowrap}
+.pp-ub-v{font-size:1.2vh;font-weight:700;color:#fafafa;font-variant-numeric:tabular-nums}
 </style>
 <div class="page-content">
   <div class="page-header">
@@ -193,7 +314,8 @@
         </select>
       </div>
     </div>
-  </div>  <!-- Painel Pará por hora -->
+  </div>  
+    <!-- Painel de unidades por hora -->
   <div class="analise-card" id="pp-painel">
     <div class="pp-top">
       <div class="pp-ic">📍</div>
@@ -206,24 +328,51 @@
         <button type="button" data-p="m">Manhã</button>
         <button type="button" data-p="t">Tarde</button>
       </div>
+      <button type="button" class="pp-tvbt" onclick="ppModoTV()" title="Modo TV — tela cheia (Esc sai)">⛶</button>
     </div>
-    <div class="pp-kpi">
-      <div><div class="pp-ki" style="background:rgba(251,191,36,.12)">📅</div><div><span>Agendados</span><b id="pp-k1">0</b></div></div>
-      <div><div class="pp-ki" style="background:rgba(74,222,128,.12)">✅</div><div><span>Confirmados</span><b id="pp-k2">0</b></div></div>
-      <div><div class="pp-ki" style="background:rgba(96,165,250,.12);color:#60a5fa;font-weight:700">%</div><div><span>Confirmação</span><b id="pp-k3">0%</b></div></div>
-      <div><div class="pp-ki" style="background:rgba(244,114,182,.12)">🕒</div><div><span>Hora de pico</span><b id="pp-k4">—</b></div></div>
-    </div>
-    <div class="pp-box">
-      <div class="pp-bh">
-        <p id="pp-ct">Todas as unidades por hora</p>
-        <span class="pp-chip" id="pp-chip" style="display:none" onclick="ppEscolhe(null)">Ver todas ✕</span>
-        <div class="pp-lg"><span><i style="background:#fbbf24"></i>Agendados</span><span><i style="background:#4ade80"></i>Confirmados</span></div>
+
+    <!-- topo do modo TV (só aparece em tela cheia) -->
+    <div class="pp-tvhead">
+      <div class="e">
+        <div class="tit">
+          <b>Painel de unidades</b>
+          <span id="pp-tvsub">Todas as atendentes</span>
+        </div>
+        <div class="vivo"><span class="pt"></span><span>Ao vivo</span></div>
       </div>
-      <div class="pp-graf" id="pp-graf"></div>
+      <div class="c"><img src="/static/logo.png" alt="Connecting"></div>
+      <div class="d">
+        <div class="rel"><b id="pp-hora">00:00:00</b><span id="pp-data">—</span></div>
+      </div>
     </div>
-    <div class="pp-cards" id="pp-cards"></div>
-  </div>
-  
+
+    <div class="pp-corpo">
+      <div class="pp-esq">
+        <div class="pp-kpi">
+          <div><div class="pp-ki" style="background:rgba(251,191,36,.12)">📅</div><div><span>Agendados</span><b id="pp-k1">0</b></div></div>
+          <div><div class="pp-ki" style="background:rgba(74,222,128,.12)">✅</div><div><span>Confirmados</span><b id="pp-k2">0</b></div></div>
+          <div><div class="pp-ki" style="background:rgba(96,165,250,.12);color:#60a5fa;font-weight:700">%</div><div><span>Confirmação</span><b id="pp-k3">0%</b></div></div>
+          <div><div class="pp-ki" style="background:rgba(244,114,182,.12)">🕒</div><div><span>Hora de pico</span><b id="pp-k4">—</b></div></div>
+        </div>
+        <div class="pp-cards" id="pp-cards"></div>
+        <div class="pp-box">
+          <div class="pp-bh">
+            <p id="pp-ct">Todas as unidades por hora</p>
+            <span class="pp-chip" id="pp-chip" style="display:none" onclick="ppEscolhe(null)">Ver todas ✕</span>
+            <div class="pp-lg"><span><i style="background:#fbbf24"></i>Agendados</span><span><i style="background:#4ade80"></i>Confirmados</span></div>
+          </div>
+          <div class="pp-graf" id="pp-graf"></div>
+        </div>
+      </div>
+
+      <!-- coluna das atendentes: só aparece em tela cheia -->
+      <div class="pp-at">
+        <div class="pp-at-h"><span class="ic">🎧</span><b>Atendentes</b><span class="qt" id="pp-at-qt">—</span></div>
+        <div class="pp-at-lg"><span><i style="opacity:.35"></i>Agendados</span><span><i></i>Confirmados</span></div>
+        <div class="pp-at-l" id="pp-at"></div>
+      </div>
+    </div>
+  </div>  
   <!-- Stats gerais -->
   <div style="display:flex;gap:10px;flex-wrap:wrap" id="analise-stats"></div>
   <!-- Resumo do dia -->
@@ -1253,7 +1402,8 @@ function ppDesenha(){
       '<span class="nm">' + esc(nome) + '</span>' + (rank ? '<span class="rk">#' + rank + '</span>' : '') + '</div>' +
       '<div class="pp-un"><div class="pp-ring" style="background:conic-gradient(#4ade80 ' + (pc * 3.6) + 'deg,#232327 0)">' +
       '<div>' + pc + '%</div></div><div><div class="pp-big"><b>' + a + '</b><em>agendado' + (a === 1 ? '' : 's') + '</em></div>' +
-      '<small>' + c + ' confirmado' + (c === 1 ? '' : 's') + '</small></div></div>' +
+      '<small>' + c + ' confirmado' + (c === 1 ? '' : 's') + '</small>' +
+      '<div class="pp-big pp-cfb"><b>' + c + '</b><em>confirmado' + (c === 1 ? '' : 's') + '</em></div></div></div>' +
       '<div class="pp-sp">' + sp + '</div>' +
       '<div class="pp-ax"><span>' + (hs.length ? hs[0] + 'h' : '') + '</span><span>' +
       (hs.length ? hs[hs.length - 1] + 'h' : '') + '</span></div>' + (extra || '') + '</div>';
@@ -1309,6 +1459,7 @@ function ppDesenha(){
   }
   var set = function(id, t){ var el = document.getElementById(id); if(el) el.textContent = t; };
   set('pp-k1', TA);
+  set('pp-tvsub', 'Todas as atendentes · ' + _periodoLabel());
   set('pp-k2', TC);
   set('pp-k3', (TA ? Math.round(TC * 100 / TA) : 0) + '%');
   set('pp-k4', pico === null ? '—' : pico + 'h · ' + porH[pico]);
@@ -1316,6 +1467,7 @@ function ppDesenha(){
   set('pp-ct', PP_SEL ? nomeSel + ' por hora' : 'Todas as unidades por hora');
   var chip = document.getElementById('pp-chip');
   if(chip) chip.style.display = PP_SEL ? '' : 'none';
+  ppDesenhaAtendentes(hs, bIdx);
 }
 
 document.addEventListener('click', function(e){
@@ -1351,7 +1503,146 @@ document.addEventListener('click', function(e){
   }
   ppEscolhe(PP_SEL === k ? null : k);
 });
-// ══════════════ EXTRAIR DADOS (Análise Geral) ══════════════
+/* ══════ Modo TV do painel (tela cheia) ═════════════════════════════════
+   Igual ao "Agendamentos do dia": o ⛶ põe só o painel na tela inteira, com
+   logo, relógio e a coluna das atendentes. Os tamanhos da tela cheia são
+   medidos pela própria tela (vh/vw), então tudo cresce junto na TV. Em tela
+   cheia os dados se atualizam a cada minuto. Esc sai. */
+function ppEmTV(){
+  var f = document.fullscreenElement || document.webkitFullscreenElement;
+  return !!f && f.id === 'pp-painel';
+}
+function ppModoTV(){
+  var card = document.getElementById('pp-painel');
+  if(!card) return;
+  if(ppEmTV()){
+    (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    return;
+  }
+  var f = card.requestFullscreen || card.webkitRequestFullscreen;
+  if(f) f.call(card);
+  else if(typeof showToast === 'function') showToast('Este navegador não permite tela cheia.', 'error');
+}
+function ppRelogio(){
+  var d = new Date();
+  var h = document.getElementById('pp-hora');
+  if(h) h.textContent = d.toLocaleTimeString('pt-BR');
+  var dt = document.getElementById('pp-data');
+  if(dt) dt.textContent = d.toLocaleDateString('pt-BR', {weekday:'long', day:'2-digit', month:'long'});
+}
+setInterval(function(){ if(ppEmTV()) ppRelogio(); }, 1000);
+/* ao vivo: em tela cheia, busca os dados de novo a cada 60 s */
+setInterval(function(){ if(ppEmTV() && typeof loadAnalise === 'function') loadAnalise(); }, 60000);
+['fullscreenchange', 'webkitfullscreenchange'].forEach(function(ev){
+  document.addEventListener(ev, function(){
+    if(ppEmTV()) ppRelogio();
+    /* a coluna das atendentes só tem tamanho em tela cheia: encaixa de novo */
+    setTimeout(ppAtEncaixa, 60);
+  });
+});
+
+/* Coluna ATENDENTES (só na tela cheia): TODAS as atendentes cadastradas,
+   quantos agendados e confirmados cada uma tem, e uma barra por unidade
+   (parte clara = agendados, parte forte = confirmados). Segue o Dia / Manhã /
+   Tarde do painel e o período do topo da tela. Quem não tem nada no período
+   fica numa linha fininha e apagada, no fim. Para caber todo mundo sem rolar,
+   cada atendente mostra até 3 barras; se não couber, 2, depois 1. */
+var PP_AV = ['#fbbf24', '#d4d4d8', '#d6a066'];                       /* ouro, prata, bronze */
+var PP_UB_COR = ['#4ade80', '#a78bfa', '#fbbf24', '#f87171', '#60a5fa'];
+var PP_AT = [];                                                      /* a lista pronta */
+
+function ppDesenhaAtendentes(hs, bIdx){
+  var ok = {};
+  hs.forEach(function(h){ ok[h] = true; });
+  var por = {};
+  function pega(nome){
+    return por[nome] || (por[nome] = {nome:nome, a:0, c:0, un:{}});
+  }
+  (typeof ATENDENTES !== 'undefined' ? ATENDENTES : []).forEach(function(n){
+    var k = String(n || '').trim().toUpperCase();
+    if(k) pega(k);
+  });
+  PP_DADOS.forEach(function(r){
+    var h = parseInt(String(r.horario || '').trim(), 10);
+    if(!ok[h]) return;
+    var p = pega(String(r.atendente || '').trim().toUpperCase() || 'SEM ATENDENTE');
+    var conf = r.flag === 'CONFIRMADO';
+    p.a++;
+    if(conf) p.c++;
+    var onde = _ppOnde(r.unidade, bIdx), u;
+    if(onde.b) u = {k:'B:' + onde.b, nome:bIdx[onde.b].nome};
+    else {
+      var rg = PP_REGIOES.find(function(x){ return x.k === onde.r; });
+      u = rg ? {k:'R:' + rg.k, nome:rg.nome} : {k:'O:' + onde.nome, nome:_ppTitulo(onde.nome)};
+    }
+    var x = p.un[u.k] || (p.un[u.k] = {nome:u.nome, n:0, c:0});
+    x.n++;
+    if(conf) x.c++;
+  });
+  PP_AT = Object.keys(por).map(function(k){
+    var p = por[k];
+    p.uns = Object.keys(p.un).map(function(j){ return p.un[j]; })
+      .sort(function(x, y){ return (y.n - x.n) || (y.c - x.c); });
+    return p;
+  }).sort(function(x, y){ return (y.a - x.a) || (y.c - x.c) || x.nome.localeCompare(y.nome); });
+  var qt = document.getElementById('pp-at-qt');
+  if(qt) qt.textContent = PP_AT.length + (PP_AT.length === 1 ? ' atendente' : ' atendentes');
+  ppAtEncaixa();
+}
+
+function ppAtMonta(maxB){
+  var lista = document.getElementById('pp-at');
+  var MD = ['🥇', '🥈', '🥉'];
+  lista.innerHTML = PP_AT.map(function(p, i){
+    var tem = p.a > 0, pc = tem ? Math.round(p.c * 100 / p.a) : 0;
+    var mo = p.uns.slice(0, maxB), resto = p.uns.length - mo.length;
+    var m = mo.length ? mo[0].n : 1;
+    var podio = tem && i < 3;
+    var av = podio ? 'background:' + PP_AV[i] : 'background:#3f3f46;color:#e4e4e7';
+    var sub = tem
+      ? pc + '% confirmado · ' + p.uns.length + (p.uns.length === 1 ? ' unidade' : ' unidades') +
+        (resto > 0 ? ' (+' + resto + ')' : '')
+      : 'Sem agendamentos no período';
+    var barras = mo.map(function(x, j){
+      var cor = PP_UB_COR[j % PP_UB_COR.length];
+      var w = Math.max(4, x.n / m * 100), wc = x.n ? w * x.c / x.n : 0, cabe = wc >= 16;
+      return '<div class="pp-ub-l"><span class="pp-ub-n">' + esc(x.nome) + '</span>' +
+        '<span class="pp-ub-t"><i class="ag" style="width:' + w + '%;background:' + cor + '"></i>' +
+        (x.c ? '<i class="cf" style="width:' + wc + '%;background:' + cor + '">' + (cabe ? x.c : '') + '</i>' : '') +
+        (x.c && !cabe ? '<span class="fora" style="left:' + wc + '%">' + x.c + '</span>' : '') +
+        '</span><span class="pp-ub-v">' + x.n + '</span></div>';
+    }).join('');
+    return '<div class="pp-p' + (i === 0 && tem ? ' top' : '') + (tem ? '' : ' zero') + '">' +
+      '<div class="pp-p-t">' +
+        '<div class="pp-av" style="' + av + '">' + esc(p.nome.slice(0, 2)) +
+          (podio ? '<span class="md">' + MD[i] + '</span>' : '') + '</div>' +
+        '<div class="pp-nm"><b>' + esc(p.nome) + '</b><span>' + sub + '</span></div>' +
+        '<div class="pp-nums"><div class="a"><b>' + p.a + '</b><small>agend.</small></div>' +
+          '<div class="c"><b>' + p.c + '</b><small>conf.</small></div></div>' +
+      '</div>' + (tem && barras ? '<div class="pp-ub">' + barras + '</div>' : '') + '</div>';
+  }).join('');
+}
+
+/* 3 barras por atendente; se não couber na coluna, 2, depois 1, depois só os números */
+function ppAtEncaixa(){
+  var lista = document.getElementById('pp-at');
+  if(!lista) return;
+  if(!PP_AT.length){
+    lista.innerHTML = '<div class="pp-at-vz">Nenhuma atendente no período.</div>';
+    return;
+  }
+  for(var b = 3; b >= 0; b--){
+    ppAtMonta(b);
+    if(lista.scrollHeight <= lista.clientHeight + 1) return;
+  }
+}
+/* mudou o tamanho da coluna (entrou na TV, girou a tela): encaixa de novo */
+function ppAtObserva(){
+  var l = document.getElementById('pp-at');
+  if(l && window.ResizeObserver) new ResizeObserver(function(){ ppAtEncaixa(); }).observe(l);
+}
+if(document.getElementById('pp-at')) ppAtObserva();
+else document.addEventListener('DOMContentLoaded', ppAtObserva);
 let extractData = null;
 function openExtract() {
   document.getElementById('extract-modal').classList.add('show');
