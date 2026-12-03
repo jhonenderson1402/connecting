@@ -478,6 +478,12 @@
   body.selarrasta .conf-table tbody td.ed:hover{ box-shadow:none; }
   .fdd-lote{ font-size:10px; font-weight:800; letter-spacing:.06em; color:#fbbf24;
     padding:5px 7px 3px; }
+  /* ══════ Mover linha: arrastar pelo número ══════ */
+  .conf-table tbody td.td-num{ cursor:grab; }
+  body.mv-arrasta, body.mv-arrasta *{ cursor:grabbing !important; user-select:none; }
+  .conf-table tbody tr.mv-pega td{ opacity:.45; }
+  .conf-table tbody tr.mv-antes td{ box-shadow:inset 0 3px 0 0 #fbbf24; }
+  .conf-table tbody tr.mv-depois td{ box-shadow:inset 0 -3px 0 0 #fbbf24; }
   </style>
   <div class="page-content">
     <div class="page-header">
@@ -1367,7 +1373,7 @@
     const ed = (campo, val, extra) =>
       `<td class="ed cel" contenteditable="true" spellcheck="false" data-c="${campo}" data-id="${r.id}" data-r="${i}"${extra||''}>${esc(val||'')}</td>`;
     return `<tr data-id="${r.id}">
-      <td class="td-num">${i+1}</td>
+      <td class="td-num" title="Arraste para mudar a linha de lugar">${i+1}</td>
       ${ed('mes', r.mes)}
       ${ed('data_str', r.data_str)}
       ${ed('cliente', r.cliente, ` title="${esc(r.cliente)}"`)}
@@ -1644,6 +1650,15 @@ async function desfaz(){
 
   /* lote: dezenas de linhas voltam com um Ctrl+Z só */
   if(it.tipo === 'lote'){ await desfazLote(it); return; }
+
+  /* linha arrastada: volta a ordem de antes */
+  if(it.tipo === 'ordem'){
+    if(!(await salvaOrdem(it.ids))){ showToast('Não consegui desfazer.', 'error'); return; }
+    ordenaPorIds(it.ids);
+    applyFilter();
+    showToast('A ordem das linhas voltou.');
+    return;
+  }
 
   var campo = it.tipo === 'flag' ? 'flag' : (it.tipo === 'obs' ? 'observacao' : it.campo);
   var corpo2 = {};
@@ -3649,6 +3664,113 @@ document.addEventListener('keydown', function(e){
   ligaEdicaoCelula();     // MÊS até HORÁRIO editam na própria célula
   carregaUnidadesPadrao();// grafia oficial das unidades, direto do cadastro
   });
+    /* ══════ Mover linha: arrastar pelo número ════════════════════════════════
+     Pega a linha pelo número (a coluna cinza da esquerda), arrasta e solta
+     onde quiser — a linha dourada mostra onde ela vai cair. A ordem é gravada
+     no banco e continua igual depois de recarregar. Com filtro ligado não
+     arrasta: mexer vendo só parte das linhas embaralharia as escondidas.
+     Ctrl+Z desfaz, como o resto da tela. */
+  var _mv = null;   /* {de, alvo, tr, trs} enquanto arrasta */
+
+  function _mvAlvo(trs, y){
+    for(var i = 0; i < trs.length; i++){
+      var r = trs[i].getBoundingClientRect();
+      if(y < r.top + r.height / 2) return i;
+    }
+    return trs.length;                       /* depois da última */
+  }
+  function _mvPinta(trs, alvo){
+    trs.forEach(function(tr, i){
+      tr.classList.toggle('mv-antes', i === alvo);
+      tr.classList.toggle('mv-depois', alvo === trs.length && i === trs.length - 1);
+    });
+  }
+  function _mvSolta(){
+    if(!_mv) return null;
+    var m = _mv;
+    m.tr.classList.remove('mv-pega');
+    _mvPinta(m.trs, -1);
+    document.body.classList.remove('mv-arrasta');
+    _mv = null;
+    return m;
+  }
+
+  document.addEventListener('mousedown', function(e){
+    var td = e.target.closest ? e.target.closest('#conf-tbody td.td-num') : null;
+    if(!td || e.button !== 0) return;
+    e.preventDefault();
+    if(filtered.length !== allConf.length){
+      showToast('Limpe os filtros para mudar as linhas de lugar.', 'error');
+      return;
+    }
+    var trs = [].slice.call(document.querySelectorAll('#conf-tbody tr[data-id]'));
+    var tr  = td.closest('tr');
+    var de  = trs.indexOf(tr);
+    if(de < 0) return;
+    _mv = {de:de, alvo:de, tr:tr, trs:trs};
+    tr.classList.add('mv-pega');
+    document.body.classList.add('mv-arrasta');
+  });
+
+  document.addEventListener('mousemove', function(e){
+    if(!_mv) return;
+    _mv.alvo = _mvAlvo(_mv.trs, e.clientY);
+    _mvPinta(_mv.trs, _mv.alvo);
+    /* perto da borda da janela, a página rola junto */
+    var h = window.innerHeight || 800;
+    if(e.clientY < 60) window.scrollBy(0, -14);
+    else if(e.clientY > h - 60) window.scrollBy(0, 14);
+  });
+
+  document.addEventListener('mouseup', function(){
+    var m = _mvSolta();
+    if(!m) return;
+    var para = m.alvo > m.de ? m.alvo - 1 : m.alvo;   /* tirar a linha sobe as de baixo */
+    if(para !== m.de) moveLinha(m.de, para);
+  });
+
+  /* Esc no meio do arrasto: desiste, nada muda */
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && _mv){ e.preventDefault(); _mvSolta(); }
+  }, true);
+
+  async function moveLinha(de, para){
+    var antes = allConf.map(function(r){ return r.id; });
+    var item = allConf.splice(de, 1)[0];
+    allConf.splice(para, 0, item);
+    applyFilter();
+    if(!(await salvaOrdem(allConf.map(function(r){ return r.id; })))){
+      ordenaPorIds(antes);
+      applyFilter();
+      showToast('Não consegui salvar a nova ordem. A linha voltou ao lugar.', 'error');
+      return;
+    }
+    empilha({tipo:'ordem', ids:antes});
+    var tr = document.querySelector('#conf-tbody tr[data-id="' + item.id + '"]');
+    if(tr) tr.classList.add('voltou');     /* pisca amarelo onde caiu */
+    showToast('Linha movida para a posição ' + (para + 1) + '.');
+  }
+
+  async function salvaOrdem(ids){
+    try{
+      var r = await fetch('/api/confirmacoes/ordem', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ids: ids})
+      });
+      return r.ok;
+    }catch(e){ return false; }
+  }
+
+  /* põe o allConf na sequência de ids informada (usada pelo desfazer) */
+  function ordenaPorIds(ids){
+    var pos = {};
+    ids.forEach(function(id, i){ pos[id] = i; });
+    allConf.sort(function(a, b){
+      var pa = pos[a.id] === undefined ? 1e9 : pos[a.id];
+      var pb = pos[b.id] === undefined ? 1e9 : pos[b.id];
+      return pa - pb;
+    });
+  }
   /* ══════ Selecionar várias células da mesma coluna ═══════════════════════
      Igual à planilha: clica e arrasta, ou clica na primeira e Shift+clica na
      última. Com o bloco marcado dá para preencher tudo de uma vez, copiar,
