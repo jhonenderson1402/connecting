@@ -182,22 +182,28 @@
 #pp-painel:fullscreen .pp-kpi b{font-size:3.4vh}
 /* cartões das unidades: sem o mini gráfico, agendados e confirmados do mesmo tamanho */
 #pp-painel:fullscreen .pp-cards{margin:0;gap:.7vw;grid-template-columns:repeat(auto-fit,minmax(9vw,1fr))}
-#pp-painel:fullscreen .pp-u{padding:1.2vh .8vw;border-radius:1.2vh}
-#pp-painel:fullscreen .pp-uh{font-size:1.6vh;gap:.5vw}
+/* cartão em grade: nome + anel de % na 1ª linha, agendados e confirmados embaixo.
+   container-type: o que está dentro do cartão se mede pela largura DELE (cqw),
+   então com 6, 7 ou 8 cartões, em qualquer TV, nada vaza para o vizinho. */
+#pp-painel:fullscreen .pp-u{padding:1.2vh .8vw;border-radius:1.2vh;container-type:inline-size;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:.5vw;row-gap:.5vh}
+#pp-painel:fullscreen .pp-un,
+#pp-painel:fullscreen .pp-un > div:not(.pp-ring){display:contents}
+#pp-painel:fullscreen .pp-uh{font-size:min(1.6vh,9cqw);gap:.5vw;min-width:0}
+#pp-painel:fullscreen .pp-uh .nm{min-width:0}
 #pp-painel:fullscreen .pp-uh .d{width:1vh;height:1vh}
-#pp-painel:fullscreen .pp-uh .rk{font-size:1.2vh}
-#pp-painel:fullscreen .pp-un{margin:.9vh 0 0;gap:.6vw}
-#pp-painel:fullscreen .pp-ring{width:4.6vh;height:4.6vh}
-#pp-painel:fullscreen .pp-ring>div{width:3.5vh;height:3.5vh;font-size:1.2vh}
-#pp-painel:fullscreen .pp-big{gap:.3vw}
-#pp-painel:fullscreen .pp-big b{font-size:3.2vh;line-height:1.05}
-#pp-painel:fullscreen .pp-big em{font-size:1.3vh}
+#pp-painel:fullscreen .pp-uh .rk{font-size:min(1.2vh,7cqw)}
+#pp-painel:fullscreen .pp-ring{width:min(3.6vh,22cqw);height:min(3.6vh,22cqw)}
+#pp-painel:fullscreen .pp-ring>div{width:76%;height:76%;font-size:min(1.1vh,6.5cqw)}
+#pp-painel:fullscreen .pp-big{grid-column:1/-1;gap:2.5cqw;min-width:0;white-space:nowrap;overflow:hidden}
+#pp-painel:fullscreen .pp-big b{font-size:min(3.2vh,17cqw);line-height:1.05}
+#pp-painel:fullscreen .pp-big em{font-size:min(1.3vh,7.5cqw);overflow:hidden;text-overflow:ellipsis}
 #pp-painel:fullscreen .pp-big.pp-cfb{display:flex}
 #pp-painel:fullscreen .pp-big.pp-cfb b{color:#4ade80}
 #pp-painel:fullscreen .pp-un small,
 #pp-painel:fullscreen .pp-sp,
 #pp-painel:fullscreen .pp-ax{display:none}
-#pp-painel:fullscreen .pp-mais{font-size:1.3vh;margin-top:.9vh;padding-top:.7vh}
+#pp-painel:fullscreen .pp-mais{grid-column:1/-1;font-size:min(1.3vh,8cqw);margin-top:.4vh;padding-top:.7vh}
 #pp-painel:fullscreen .pp-subbox{padding:1.2vh .8vw;border-radius:1.2vh}
 #pp-painel:fullscreen .pp-subt{font-size:1.2vh;margin-bottom:1vh}
 /* gráfico por hora: ocupa o que sobrar embaixo */
