@@ -99,9 +99,10 @@ class Confirmacao(Base):
     flag      = Column(String(100), default='')
     observacao = Column(Text, default='')
     created_at = Column(String(40), default=lambda: datetime.utcnow().isoformat())
+    # posicao escolhida a mao na tela (arrastar a linha). Vazio = ordem por horario.
+    ordem     = Column(Integer, nullable=True)
     __table_args__ = (
-        Index('idx_conf_mes', 'mes'),
-        Index('idx_conf_data', 'data_str'),
+        Index('idx_conf_mes', 'mes'),        Index('idx_conf_data', 'data_str'),
         Index('idx_conf_atendente', 'atendente'),
     )
 class Meta(Base):
@@ -310,6 +311,13 @@ def _run_migrations():
             conn.execute(text("ALTER TABLE confirmacoes ADD COLUMN atendente VARCHAR(200) DEFAULT ''"))
             conn.commit()
             print("[migration] Coluna 'atendente' adicionada à tabela confirmacoes.")
+        except Exception:
+            conn.rollback()  # Coluna já existe, ignora
+        # Migração: posicao manual das linhas da confirmacao (so acrescenta, nao mexe em nada)
+        try:
+            conn.execute(text("ALTER TABLE confirmacoes ADD COLUMN ordem INTEGER"))
+            conn.commit()
+            print("[migration] Coluna 'ordem' adicionada à tabela confirmacoes.")
         except Exception:
             conn.rollback()  # Coluna já existe, ignora
         # Migração: adiciona coluna 'funcao' na tabela employees se não existir
@@ -1657,7 +1665,12 @@ def _conf_to_dict(c):
     }
 def get_confirmacoes(mes=None, data_str=None, tmk=None, atendente=None):
     with SessionLocal() as s:
-        q = select(Confirmacao).order_by(Confirmacao.data_str, Confirmacao.horario, Confirmacao.id)
+        # Linhas com posicao escolhida vem primeiro, nessa posicao; as que nunca
+        # foram arrastadas (ordem vazia) seguem por horario, como sempre foi.
+        q = select(Confirmacao).order_by(
+            Confirmacao.data_str,
+            Confirmacao.ordem.is_(None), Confirmacao.ordem,
+            Confirmacao.horario, Confirmacao.id)
         if atendente:
             q = q.where(Confirmacao.atendente == atendente)
         if mes:
@@ -1686,6 +1699,13 @@ def update_confirmacao(cid, data):
 def delete_confirmacao(cid):
     with SessionLocal() as s:
         s.execute(delete(Confirmacao).where(Confirmacao.id == cid))
+        s.commit()
+def reordenar_confirmacoes(ids):
+    """Grava a posicao das linhas na sequencia recebida (1, 2, 3...).
+    So muda a ordem de exibicao — nenhum dado da confirmacao e tocado."""
+    with SessionLocal() as s:
+        for i, cid in enumerate(ids, start=1):
+            s.execute(update(Confirmacao).where(Confirmacao.id == cid).values(ordem=i))
         s.commit()
 def bulk_insert_confirmacoes(rows):
     with SessionLocal() as s:
