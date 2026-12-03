@@ -230,13 +230,14 @@
   border-radius:1vh;padding:.2vh .6vw}
 .pp-at-lg{display:flex;gap:1.2vw;padding:.8vh 1vw;border-bottom:1px solid #1a1a1d;font-size:1.2vh;color:#a1a1aa;flex:none}
 .pp-at-lg span{display:flex;align-items:center;gap:.4vw}
-.pp-at-lg i{width:1.4vw;height:1.2vh;border-radius:.3vh;background:#a78bfa;display:block}
+.pp-at-lg i{width:1.4vw;height:1.2vh;border-radius:.3vh;display:block}
 .pp-at-l{flex:1;min-height:0;display:flex;flex-direction:column;gap:.6vh;padding:.8vh .6vw;overflow:hidden}
 .pp-at-vz{font-size:1.5vh;color:#52525b;text-align:center;padding:3vh 0}
-.pp-p{background:#121215;border:1px solid #1c1c20;border-radius:1vh;padding:.8vh .7vw;flex:1 1 auto;
-  display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;min-height:0}
-.pp-p.top{border-color:rgba(251,191,36,.4);background:linear-gradient(135deg,rgba(251,191,36,.08),#121215 60%)}
-.pp-p.zero{flex:0 0 auto;padding:.5vh .7vw;opacity:.55}
+/* todas do mesmo tamanho: dividem a coluna por igual, até 13vh cada */
+.pp-p{background:#121215;border:1px solid #1c1c20;border-radius:1vh;padding:.8vh .7vw;flex:1 1 0;max-height:13vh;
+  display:flex;flex-direction:column;justify-content:center;gap:.7vh;box-sizing:border-box;min-height:0;overflow:hidden}
+.pp-p.top{border-color:rgba(251,191,36,.45)}
+.pp-p.zero{flex:0 0 auto;max-height:none;padding:.5vh .7vw;opacity:.55}
 .pp-p-t{display:flex;align-items:center;gap:.6vw;min-width:0}
 .pp-av{width:3.2vh;height:3.2vh;border-radius:50%;display:flex;align-items:center;justify-content:center;
   font-size:1.2vh;font-weight:800;color:#0b0b0c;flex:none;position:relative}
@@ -258,16 +259,16 @@
 .pp-p.zero .pp-nums b{font-size:1.3vh}
 .pp-p.zero .pp-nums small{display:none}
 /* barras por unidade: parte clara = agendados, parte forte = confirmados */
-.pp-ub{display:flex;flex-direction:column;gap:.35vh;margin-top:.7vh}
-.pp-ub-l{display:grid;grid-template-columns:8vw 1fr 2.6vw;align-items:center;gap:.4vw}
-.pp-ub-n{font-size:1.1vh;color:#b4b4bb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;line-height:1.3}
-.pp-ub-t{height:1.4vh;border-left:2px solid #6b6b75;position:relative}
-.pp-ub-t .ag{position:absolute;left:0;top:0;bottom:0;border-radius:0 .4vh .4vh 0;opacity:.32}
-.pp-ub-t .cf{position:absolute;left:0;top:0;bottom:0;border-radius:0 .4vh .4vh 0;display:flex;align-items:center;
-  justify-content:flex-end;padding-right:.25vw;font-size:1.05vh;font-weight:800;color:#0b0b0c;white-space:nowrap;box-sizing:border-box}
-.pp-ub-t .fora{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-left:.25vw;
-  font-size:1.05vh;font-weight:800;color:#4ade80;white-space:nowrap}
-.pp-ub-v{font-size:1.2vh;font-weight:700;color:#fafafa;font-variant-numeric:tabular-nums}
+.pp-ub{display:flex;flex-direction:column;gap:.4vh}
+/* colunas fixas: unidade | barra | agendados · confirmados */
+.pp-ub-l{display:grid;grid-template-columns:7.5vw minmax(0,1fr) 3.8vw;align-items:center;gap:.5vw;height:1.3vh}
+.pp-ub-n{font-size:1.15vh;color:#b4b4bb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3vh}
+.pp-ub-t{height:.9vh;background:#1a1a1e;border-radius:.3vh;position:relative;overflow:hidden}
+.pp-ub-t .ag{position:absolute;left:0;top:0;bottom:0;background:rgba(251,191,36,.38);border-radius:.3vh}
+.pp-ub-t .cf{position:absolute;left:0;top:0;bottom:0;background:#4ade80;border-radius:.3vh}
+.pp-ub-v{font-size:1.15vh;font-weight:700;color:#fbbf24;text-align:right;white-space:nowrap;
+  font-variant-numeric:tabular-nums;line-height:1.3vh}
+.pp-ub-v em{font-style:normal;color:#4ade80}
 </style>
 <div class="page-content">
   <div class="page-header">
@@ -374,7 +375,7 @@
       <!-- coluna das atendentes: só aparece em tela cheia -->
       <div class="pp-at">
         <div class="pp-at-h"><span class="ic">🎧</span><b>Atendentes</b><span class="qt" id="pp-at-qt">—</span></div>
-        <div class="pp-at-lg"><span><i style="opacity:.35"></i>Agendados</span><span><i></i>Confirmados</span></div>
+        <div class="pp-at-lg"><span><i style="background:rgba(251,191,36,.38)"></i>Agendados</span><span><i style="background:#4ade80"></i>Confirmados</span></div>
         <div class="pp-at-l" id="pp-at"></div>
       </div>
     </div>
@@ -1599,25 +1600,29 @@ function ppDesenhaAtendentes(hs, bIdx){
 function ppAtMonta(maxB){
   var lista = document.getElementById('pp-at');
   var MD = ['🥇', '🥈', '🥉'];
+  /* a mesma régua para todas: a maior unidade da coluna inteira enche a barra */
+  var mx = 1;
+  PP_AT.forEach(function(p){ if(p.uns.length) mx = Math.max(mx, p.uns[0].n); });
   lista.innerHTML = PP_AT.map(function(p, i){
     var tem = p.a > 0, pc = tem ? Math.round(p.c * 100 / p.a) : 0;
     var mo = p.uns.slice(0, maxB), resto = p.uns.length - mo.length;
-    var m = mo.length ? mo[0].n : 1;
     var podio = tem && i < 3;
     var av = podio ? 'background:' + PP_AV[i] : 'background:#3f3f46;color:#e4e4e7';
     var sub = tem
       ? pc + '% confirmado · ' + p.uns.length + (p.uns.length === 1 ? ' unidade' : ' unidades') +
         (resto > 0 ? ' (+' + resto + ')' : '')
       : 'Sem agendamentos no período';
-    var barras = mo.map(function(x, j){
-      var cor = PP_UB_COR[j % PP_UB_COR.length];
-      var w = Math.max(4, x.n / m * 100), wc = x.n ? w * x.c / x.n : 0, cabe = wc >= 16;
-      return '<div class="pp-ub-l"><span class="pp-ub-n">' + esc(x.nome) + '</span>' +
-        '<span class="pp-ub-t"><i class="ag" style="width:' + w + '%;background:' + cor + '"></i>' +
-        (x.c ? '<i class="cf" style="width:' + wc + '%;background:' + cor + '">' + (cabe ? x.c : '') + '</i>' : '') +
-        (x.c && !cabe ? '<span class="fora" style="left:' + wc + '%">' + x.c + '</span>' : '') +
-        '</span><span class="pp-ub-v">' + x.n + '</span></div>';
-    }).join('');
+    /* sempre maxB linhas: quem tem menos unidades fica com linha vazia, e
+       todos os cartões ficam do mesmo tamanho e alinhados */
+    var barras = '';
+    for(var j = 0; j < maxB; j++){
+      var x = mo[j];
+      if(!x){ barras += '<div class="pp-ub-l"></div>'; continue; }
+      barras += '<div class="pp-ub-l"><span class="pp-ub-n">' + esc(x.nome) + '</span>' +
+        '<span class="pp-ub-t"><i class="ag" style="width:' + (x.n / mx * 100) + '%"></i>' +
+        (x.c ? '<i class="cf" style="width:' + (x.c / mx * 100) + '%"></i>' : '') + '</span>' +
+        '<span class="pp-ub-v">' + x.n + (x.c ? ' · <em>' + x.c + '</em>' : '') + '</span></div>';
+    }
     return '<div class="pp-p' + (i === 0 && tem ? ' top' : '') + (tem ? '' : ' zero') + '">' +
       '<div class="pp-p-t">' +
         '<div class="pp-av" style="' + av + '">' + esc(p.nome.slice(0, 2)) +
@@ -1639,7 +1644,12 @@ function ppAtEncaixa(){
   }
   for(var b = 3; b >= 0; b--){
     ppAtMonta(b);
-    if(lista.scrollHeight <= lista.clientHeight + 1) return;
+    if(lista.scrollHeight > lista.clientHeight + 1) continue;
+    /* e nenhum cartão pode cortar o que tem dentro */
+    var cabe = [].every.call(lista.querySelectorAll('.pp-p'), function(c){
+      return c.scrollHeight <= c.clientHeight + 1;
+    });
+    if(cabe) return;
   }
 }
 /* mudou o tamanho da coluna (entrou na TV, girou a tela): encaixa de novo */
