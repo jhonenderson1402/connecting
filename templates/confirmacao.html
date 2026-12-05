@@ -227,6 +227,14 @@
     color:#a1a1aa; font-family:inherit; }
   .ffd-pe button:hover { color:#e4e4e7; border-color:#3f3f46; }
   .ffd-pe .ok { background:rgba(34,197,94,.13); border-color:rgba(34,197,94,.45); color:#4ade80; }
+  /* ordenar de A a Z / Z a A, no topo do funil */
+  .ffd-ord { padding:2px 0 4px; margin-bottom:4px; border-bottom:1px solid #2a2a2a; }
+  .ffd-o { padding:7px 9px; font-size:12px; color:#d4d4d8; border-radius:6px; cursor:pointer;
+    display:flex; align-items:center; gap:9px; }
+  .ffd-o:hover { background:#2a2a2a; }
+  .ffd-o.on { color:#fbbf24; font-weight:700; }
+  .ffd-o b { width:14px; text-align:center; font-weight:800; }
+  .conf-table thead th .ord-seta { font-size:12px; font-weight:900; color:#18181b; margin-left:2px; }
     /* O funil tambem na previa da importacao. O .funil e o .ffd ja sao globais;
      so o .cab e o "filtrando" estavam presos a .conf-table. */
   #paste-preview-table thead th .cab { display:flex; align-items:center; gap:6px; }
@@ -1000,6 +1008,7 @@
     selcLimpa();   /* a tabela vai ser redesenhada: a marcação não sobrevive */
     renderTable();
     renderStats();
+    pintaOrd();    /* setinha ↑/↓ da coluna ordenada */
   }
   // ── Renderizar tabela ──────────────────────────────────────────────────────
   function getFlagCls(flag) {
@@ -1240,7 +1249,12 @@
     var sel  = (FCOL[c] || []).slice();
     var m = document.createElement('div');
     m.className = 'ffd';
+    var oA = ORD && ORD.c === c && ORD.d === 'asc', oZ = ORD && ORD.c === c && ORD.d === 'desc';
     m.innerHTML =
+      '<div class="ffd-ord">' +
+        '<div class="ffd-o' + (oA ? ' on' : '') + '" data-d="asc"><b>↑</b>Ordenar de A a Z</div>' +
+        '<div class="ffd-o' + (oZ ? ' on' : '') + '" data-d="desc"><b>↓</b>Ordenar de Z a A</div>' +
+      '</div>' +
       '<div class="ffd-busca"><input type="text" placeholder="DIGITE PARA BUSCAR"></div>' +
       '<div class="ffd-ops"></div>' +
       '<div class="ffd-pe"><button type="button" class="lim">Limpar</button>' +
@@ -1294,6 +1308,9 @@
   
     m.addEventListener('click', function(e){ e.stopPropagation(); });
     m.querySelector('.ok').onclick  = function(){ aplicaFcol(c); };
+    m.querySelectorAll('.ffd-o').forEach(function(o){
+      o.onclick = function(){ fechaFcol(); ordenaColuna(c, o.dataset.d); };
+    });
     m.querySelector('.lim').onclick = function(){
       todos.checked = true;
       linhas().forEach(function(l){
@@ -3771,6 +3788,97 @@ document.addEventListener('keydown', function(e){
       return pa - pb;
     });
   }
+  /* ══════ Ordenar a tabela de A a Z / Z a A (pelo funil da coluna) ═══════
+     Igual ao Excel: a nova ordem é GRAVADA (a mesma do "arrastar linha"), vale
+     depois de recarregar, e um Ctrl+Z volta a ordem de antes. Cada coluna
+     ordena do jeito dela: DATA pela data, HORÁRIO pela hora (9:00 antes de
+     10:00), CONTATO pelo número, MÊS pela ordem do ano, FLAG pelo nome, o resto
+     em ordem alfabética sem ligar para acento e maiúscula. Vazio vai pro fim. */
+  var ORD = null;    /* {c, d} — por onde a tabela está ordenada agora */
+  var _MESES_ORD = ['JANEIRO','FEVEREIRO','MARCO','ABRIL','MAIO','JUNHO','JULHO',
+                    'AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+
+  function _ordValor(r, c){
+    var v = String(r && r[c] != null ? r[c] : '').trim();
+    if(v === '') return null;
+    if(c === 'horario'){
+      var h = v.match(/(\d{1,2})\s*[:hH]\s*(\d{2})?/);
+      return h ? Number(h[1]) * 60 + Number(h[2] || 0) : _csvChave(v);
+    }
+    if(c === 'data_str'){
+      var d = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      return d ? Number(d[3]) * 10000 + Number(d[2]) * 100 + Number(d[1]) : _csvChave(v);
+    }
+    if(c === 'contato'){
+      var n = v.replace(/\D/g, '');
+      return n ? Number(n) : _csvChave(v);
+    }
+    if(c === 'mes'){
+      var i = _MESES_ORD.indexOf(_csvChave(v));
+      return i >= 0 ? i : _csvChave(v);
+    }
+    if(c === 'flag') return _csvChave(rotuloFlag(v));
+    return _csvChave(v);
+  }
+  /* compara dois registros pela coluna c (crescente); vazio sempre no fim */
+  function _ordCompara(a, b, c, d){
+    var x = _ordValor(a, c), y = _ordValor(b, c);
+    if(x === null || y === null) return x === y ? 0 : (x === null ? 1 : -1);
+    var r;
+    if(typeof x === 'number' && typeof y === 'number') r = x - y;
+    else r = String(x).localeCompare(String(y), 'pt-BR', {numeric:true});
+    return d === 'desc' ? -r : r;
+  }
+
+  async function ordenaColuna(c, d){
+    if(!allConf || allConf.length < 2) return;
+    var antes = allConf.map(function(r){ return r.id; });
+    var pos = {};
+    antes.forEach(function(id, i){ pos[id] = i; });
+    allConf.sort(function(a, b){
+      return _ordCompara(a, b, c, d) || (pos[a.id] - pos[b.id]);   /* empate: mantém */
+    });
+    var depois = allConf.map(function(r){ return r.id; });
+    if(depois.join(',') === antes.join(',')){
+      ORD = {c:c, d:d}; pintaOrd();
+      showToast('A tabela já estava nessa ordem.');
+      return;
+    }
+    if(!(await salvaOrdem(depois))){
+      ordenaPorIds(antes);
+      applyFilter();
+      showToast('Não consegui salvar a nova ordem. A tabela voltou como estava.', 'error');
+      return;
+    }
+    empilha({tipo:'ordem', ids:antes});
+    ORD = {c:c, d:d};
+    applyFilter();
+    var nome = (COLS_FILTRO.find(function(x){ return x.c === c; }) || {}).rot || c;
+    showToast('Ordenado por ' + nome + (d === 'asc' ? ' de A a Z' : ' de Z a A') +
+              '. Ctrl+Z volta a ordem de antes.');
+  }
+
+  /* setinha ↑/↓ no cabeçalho da coluna ordenada. Se a tabela saiu dessa ordem
+     (arrastou linha, trocou de dia, desfez), a setinha some sozinha. */
+  function pintaOrd(){
+    if(ORD){
+      for(var i = 1; i < allConf.length; i++){
+        if(_ordCompara(allConf[i - 1], allConf[i], ORD.c, ORD.d) > 0){ ORD = null; break; }
+      }
+    }
+    document.querySelectorAll('.conf-table thead .ord-seta').forEach(function(s){ s.remove(); });
+    if(!ORD) return;
+    var th  = document.querySelector('.conf-table thead th[data-fcol="' + ORD.c + '"]');
+    var cab = th ? th.querySelector('.cab') : null;
+    var fu  = cab ? cab.querySelector('.funil') : null;
+    if(!cab) return;
+    var s = document.createElement('span');
+    s.className = 'ord-seta';
+    s.textContent = ORD.d === 'asc' ? '↑' : '↓';
+    s.title = ORD.d === 'asc' ? 'Ordenado de A a Z' : 'Ordenado de Z a A';
+    cab.insertBefore(s, fu);
+  }
+
   /* ══════ Selecionar um bloco de células (linhas e colunas) ════════════════
      Igual à planilha: clica e arrasta (para baixo, para o lado ou na
      diagonal), ou clica na primeira e Shift+clica na última. Com o bloco
