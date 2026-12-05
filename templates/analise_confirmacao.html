@@ -505,10 +505,10 @@ const ALL_FLAGS = [
 ];
 // Cores de cada flag (mesmas do seletor de flags)
 const FLAG_COLORS = {
-  'CONFIRMADO':'#86efac','SEM RETORNO':'#ca8a04','CANCELADO':'#dc2626',
+  'CONFIRMADO':'#15803d','SEM RETORNO':'#ca8a04','CANCELADO':'#dc2626',
   'DUPLICADO':'#db2777','NÚMERO INVÁLIDO':'#71717a','NÃO AGENDADO':'#7c3aed',
   'UNIDADE ERRADA':'#2563eb','HORÁRIO ERRADO':'#3b82f6','MÚLTIPLOS AGEND.':'#ea580c',
-  'REAGENDOU':'#9333ea','EXAME REALIZADO':'#15803d','NÃO PODE REALIZAR':'#166534',
+  'REAGENDOU':'#9333ea','EXAME REALIZADO':'#86efac','NÃO PODE REALIZAR':'#166534',
   'PATOLOGIA':'#991b1b','DESISTÊNCIA':'#b91c1c','ERRO DO CONSULTOR':'#0d9488',
   'EM ATENDIMENTO RAIOL':'#facc15'
 };
@@ -747,7 +747,7 @@ function _fallbackCopyWA(txt, ok) {
 // ── Rank Confirmação (por atendente, com seletor de colunas) ──
 const RANK_COLS = [
   {key:'total',             label:'TOTAL',      color:'#fbbf24'},
-  {key:'CONFIRMADO',        label:'CONFIRM.',   color:'#86efac'},
+  {key:'CONFIRMADO',        label:'CONFIRM.',   color:'#15803d'},
   {key:'SEM RETORNO',       label:'S.RET',      color:'#ca8a04'},
   {key:'CANCELADO',         label:'CANCEL.',    color:'#dc2626'},
   {key:'DUPLICADO',         label:'DUPLIC.',    color:'#db2777'},
@@ -757,7 +757,7 @@ const RANK_COLS = [
   {key:'HORÁRIO ERRADO',    label:'HOR.ERR.',   color:'#3b82f6'},
   {key:'MÚLTIPLOS AGEND.',  label:'MÚLT.',      color:'#ea580c'},
   {key:'REAGENDOU',         label:'REAG.',      color:'#9333ea'},
-  {key:'EXAME REALIZADO',   label:'EXAME',      color:'#15803d'},
+  {key:'EXAME REALIZADO',   label:'EXAME',      color:'#86efac'},
   {key:'EM ATENDIMENTO RAIOL', label:'ATEND.RAIOL', color:'#facc15'},
   {key:'NÃO PODE REALIZAR', label:'N.PODE',     color:'#166534'},
   {key:'PATOLOGIA',         label:'PATOL.',     color:'#991b1b'},
@@ -1057,9 +1057,9 @@ document.addEventListener('click', function(e) {
 const UNID_COLS = [
   {key:'total',             label:'CONTATOS',   color:'#fbbf24'},
   {key:'pctcont',           label:'% CONT.',    color:'#f59e0b'},
-  {key:'CONFIRMADO',        label:'CONFIRM.',   color:'#86efac'},
+  {key:'CONFIRMADO',        label:'CONFIRM.',   color:'#15803d'},
   {key:'conv',              label:'% CONF.',    color:'#22c55e'},
-  {key:'EXAME REALIZADO',   label:'EXAME',      color:'#15803d'},
+  {key:'EXAME REALIZADO',   label:'EXAME',      color:'#86efac'},
   {key:'pctexame',          label:'% EXAME',    color:'#4ade80'},
   {key:'EM ATENDIMENTO RAIOL', label:'ATEND.RAIOL', color:'#facc15'},
   {key:'SEM RETORNO',       label:'S.RET',      color:'#ca8a04'},
