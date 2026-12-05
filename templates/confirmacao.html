@@ -2216,6 +2216,40 @@ document.addEventListener('keydown', function(e){
   var ctrlManhaFeita = false;
   var ctrlLigado = false;
   
+  /* ══════ Controle: conta só a unidade escolhida ══════════════════════════
+     Escolheu MANAUS, os campos manhã e tarde contam só as linhas de Manaus —
+     MANAUS CENTRO é outra unidade e fica de fora. O nome é comparado sem
+     acento e sem o "- MA" / "- AM" do fim: "SAO LUIS - MA" é São Luís. O Pará
+     não vem escrito na planilha: conta pelos bairros dele no cadastro. */
+  var CTRL_PARA = null, _ctrlParaBusca = false;
+  function _ctrlUniChave(v){
+    var k = _csvChave(_csvLimpa(v, true)).replace(/\s*-\s*[A-Z]{2}$/, '');
+    return k === 'SAO LUIZ' ? 'SAO LUIS' : k;
+  }
+  function ctrlDaUnidade(r){
+    var u = ctrlUni();
+    var alvo = _ctrlUniChave(u.porUnidade || u.nome);
+    var k = _ctrlUniChave(r.unidade);
+    if(alvo !== 'PARA') return k === alvo;
+    if(k === 'PARA') return true;
+    if(!CTRL_PARA){
+      if(!_ctrlParaBusca){
+        _ctrlParaBusca = true;
+        fetch('/api/bairros/mapa')
+          .then(function(x){ return x.ok ? x.json() : {}; })
+          .catch(function(){ return {}; })
+          .then(function(mapa){
+            var ch = Object.keys(mapa || {}).find(function(c){ return _csvChave(c) === 'PARA'; });
+            CTRL_PARA = {};
+            (ch ? (mapa[ch] || []) : []).forEach(function(b){ if(b) CTRL_PARA[_csvChave(b)] = 1; });
+            if(window.ctrlRecontar) ctrlRecontar();
+          });
+      }
+      return false;
+    }
+    return !!(CTRL_PARA[k] || CTRL_PARA[_csvChave(padronizaUnidade(k))]);
+  }
+
   function openCtrlModal(){
     var sel = document.getElementById('ctrl-uni');
     if(sel && !sel.options.length){
@@ -2267,6 +2301,7 @@ document.addEventListener('keydown', function(e){
         var am = 0, tr = 0, sem = 0, ult = '', ultN = -1;
         (linhas || (typeof allConf !== 'undefined' ? allConf : [])).forEach(function(r){
           if(br && String(r.data_str || '').trim() !== br) return;
+          if(!ctrlDaUnidade(r)) return;          /* só a unidade escolhida */
           var txt = String(r.horario || '').trim();
           var par = txt.split(':');
           var h   = parseInt(par[0], 10);
@@ -2312,6 +2347,7 @@ document.addEventListener('keydown', function(e){
       }
       window.ctrlRecontar = ctrlConta;   /* o seletor de UNIDADE e a DATA chamam por aqui */
       ctrlConta();
+      window.ctrlRecontar = ctrlConta;     /* trocar a UNIDADE recalcula */
       var dd = document.getElementById('ctrl-dia');
       if(dd && !dd.dataset.conta){
         dd.dataset.conta = '1';
