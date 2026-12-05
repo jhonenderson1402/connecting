@@ -484,6 +484,8 @@
   .conf-table tbody tr td.cel.copiada{ outline:2px dashed #107c41; outline-offset:-2px; }
   body.selarrasta{ user-select:none; cursor:cell; }
   body.selarrasta .conf-table tbody td.ed:hover{ box-shadow:none; }
+  /* OBSERVAÇÃO marcada: a caixinha fica cinza junto com a célula */
+  .conf-table tbody tr td.cel.sel:not(.selanc) input.obs-edit{ background:#e5e5e5 !important; }
   .fdd-lote{ font-size:10px; font-weight:800; letter-spacing:.06em; color:#fbbf24;
     padding:5px 7px 3px; }
   /* ══════ Mover linha: arrastar pelo número ══════ */
@@ -1405,8 +1407,7 @@
             ${opts}
           </select>
         </td>
-        <td class="td-obs"><input type="text" value="${esc(r.observacao||'')}" placeholder="Anotação..." onchange="saveObs(${r.id}, this.value)" style="width:100%;min-width:150px;border:1px solid #d1d5db;border-radius:5px;padding:4px 6px;font-size:11px;background:#fff;color:#111"/></td>
-        <td class="td-lix">
+        <td class="td-obs cel" data-c="observacao" data-id="${r.id}" data-r="${i}"><input type="text" class="obs-edit" value="${esc(r.observacao||'')}" placeholder="Anotação..." onchange="saveObs(${r.id}, this.value, this)" style="width:100%;min-width:150px;border:1px solid #d1d5db;border-radius:5px;padding:4px 6px;font-size:11px;background:#fff;color:#111"/></td>        <td class="td-lix">
           <button type="button" class="lix" title="Excluir esta linha" onclick="apagaLinha(${r.id})">
             <svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.5 7v12.3A1.7 1.7 0 0 0 8.2 21h7.6a1.7 1.7 0 0 0 1.7-1.7V7"/><path d="M10.5 11v6M13.5 11v6"/></svg>
           </button>
@@ -1708,7 +1709,9 @@ document.addEventListener('keydown', function(e){
   desfaz();
 });
 // ── Salvar observação ──────────────────────────────────────────────────────
-  function saveObs(id, val){
+  function saveObs(id, val, el){
+    /* no meio do preenchimento em lote quem grava é o lote, não a caixinha */
+    if(el && el === _selLoteInp) return;
     const ant = allConf.find(r=>r.id===id);
     if(ant && String(ant.observacao||'') !== String(val||''))
       empilha({tipo:'obs', id:id, antes:String(ant.observacao||'')});
@@ -3890,9 +3893,11 @@ document.addEventListener('keydown', function(e){
   var COPIA = null;             /* {cols,ini,fim} — o que esta na area de transferencia */
   var _selArrasta = false, _selLote = false, _selAntes = '';
   var ROTC = {mes:'MÊS', data_str:'DATA', cliente:'CLIENTE', tmk:'TMK',
-              unidade:'UNIDADE', horario:'HORÁRIO', contato:'CONTATO', flag:'FLAG'};
+              unidade:'UNIDADE', horario:'HORÁRIO', contato:'CONTATO', flag:'FLAG',
+              observacao:'OBSERVAÇÃO'};
   /* a ordem das colunas na tela, da esquerda para a direita */
-  var SELC_COLS = ['mes', 'data_str', 'cliente', 'tmk', 'unidade', 'horario', 'contato', 'flag'];
+  var SELC_COLS = ['mes', 'data_str', 'cliente', 'tmk', 'unidade', 'horario', 'contato', 'flag',
+                   'observacao'];
 
   function selcAtiva(){ return SELC.c !== null; }
   function selcIni(){ return Math.min(SELC.anc, SELC.pt); }
@@ -4136,9 +4141,9 @@ document.addEventListener('keydown', function(e){
         }
         return;
       }
-      /* CONTATO: digita dentro da caixinha dele */
-      if(SELC.c === 'contato'){
-        var ci = selcCel('contato', SELC.anc);
+      /* CONTATO e OBSERVAÇÃO: digita dentro da caixinha */
+      if(SELC.c === 'contato' || SELC.c === 'observacao'){
+        var ci = selcCel(SELC.c, SELC.anc);
         ci = ci ? ci.querySelector('input') : null;
         if(!ci) return;
         ci.focus();              /* focar ANTES: guarda o valor original */
@@ -4473,6 +4478,34 @@ document.addEventListener('keydown', function(e){
               (sobra ? ' · ' + sobra + ' sobraram (acabaram as linhas)' : '') +
               '. Ctrl+Z desfaz tudo.', falhou ? 'error' : undefined);
   }
+
+  /* OBSERVAÇÃO: colar uma lista (várias linhas) numa observação desce a partir
+     dali, uma por linha. Linha em branco da lista não apaga o que já está lá.
+     Um Ctrl+Z desfaz a colagem inteira. Um texto só: cola normal na caixinha. */
+  document.addEventListener('paste', function(e){
+    var inp = e.target && e.target.closest ? e.target.closest('#conf-tbody input.obs-edit') : null;
+    if(!inp) return;
+    var t = (e.clipboardData || window.clipboardData).getData('text');
+    var vals = String(t || '').replace(/\r/g, '').split('\n');
+    while(vals.length && vals[vals.length - 1].trim() === '') vals.pop();
+    if(vals.length < 2) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var td  = inp.closest('td.cel');
+    var ini = td ? Number(td.dataset.r) : -1;
+    if(ini < 0) return;
+    inp.blur();                          /* o valor dela não mudou: não grava nada */
+    var cels = [];
+    vals.forEach(function(v, k){
+      v = v.split('\t')[0];             /* veio mais de uma coluna: fica a primeira */
+      if(v.trim() !== '') cels.push({r:ini + k, c:'observacao', v:v});
+    });
+    var sobra = Math.max(0, ini + vals.length - filtered.length);
+    aplicaLote(cels, true);
+    if(sobra) setTimeout(function(){
+      showToast(sobra + ' observação(ões) sobraram — acabaram as linhas.', 'error');
+    }, 1800);
+  }, true);
 
   /* ══════ Colar do Excel sem perder dígito do telefone ═══════════════════
      O Excel copia o que MOSTRA: telefone em coluna "Geral" vira "5,59199E+12"
