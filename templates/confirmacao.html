@@ -1472,7 +1472,7 @@
         <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
         Desfazer <span class="n"></span>
       </button>
-      <button type="button" class="conf-stat-chip stat-dup" id="bt-dup" onclick="alternaDup()" style="display:none" title="Linhas com o mesmo CLIENTE ou o mesmo CONTATO"></button>
+      <button type="button" class="conf-stat-chip stat-dup" id="bt-dup" onclick="alternaDup()" style="display:none" title="Linhas com o mesmo CLIENTE e o mesmo CONTATO"></button>
       <button type="button" class="conf-stat-chip stat-cfg" onclick="abreFlagPick(event)" title="Escolher quais flags aparecem nesta linha">⚙ FLAGS</button>`;
     pintaDesfazer();   /* o botao e refeito a cada render: reaplica o estado */
     pintaChipDup(); 
@@ -3822,27 +3822,24 @@ document.addEventListener('keydown', function(e){
   var SO_DUP = false;  /* true = a tabela mostra só as duplicadas */
 
   function calcDup(){
-    var porN = {}, porC = {};
+    /* duplicada = MESMO CLIENTE E MESMO CONTATO. Só o nome igual, ou só o
+       telefone igual (irmãos, mesma família), não conta. Sem contato, nunca. */
+    var grupos = {};
     (allConf || []).forEach(function(r){
       var n = _csvChave(r.cliente);
       var c = String(r.contato == null ? '' : r.contato).replace(/\D/g, '');
-      if(n) (porN[n] = porN[n] || []).push(r.id);
-      if(c.length >= 8) (porC[c] = porC[c] || []).push(r.id);
+      if(!n || c.length < 8) return;
+      var k = n + '|' + c;
+      (grupos[k] = grupos[k] || []).push(r.id);
     });
     DUP = {};
-    function junta(grupos, tipo){
-      for(var k in grupos){
-        var ids = grupos[k];
-        if(ids.length < 2) continue;
-        ids.forEach(function(id){
-          var d = DUP[id] || (DUP[id] = {n:false, c:false, com:[]});
-          d[tipo] = true;
-          ids.forEach(function(o){ if(o !== id && d.com.indexOf(o) < 0) d.com.push(o); });
-        });
-      }
+    for(var k in grupos){
+      var ids = grupos[k];
+      if(ids.length < 2) continue;
+      ids.forEach(function(id){
+        DUP[id] = {n:true, c:true, com:ids.filter(function(o){ return o !== id; })};
+      });
     }
-    junta(porN, 'n');
-    junta(porC, 'c');
   }
 
   function marcaDup(){
