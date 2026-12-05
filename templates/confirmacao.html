@@ -3862,6 +3862,8 @@ document.addEventListener('keydown', function(e){
     (allConf || []).forEach(function(r){
       var n = _csvChave(r.cliente);
       var c = String(r.contato == null ? '' : r.contato).replace(/\D/g, '');
+      /* +55 na frente não muda o telefone: "5585998295735" = "85998295735" */
+      if(c.length >= 12 && c.slice(0, 2) === '55') c = c.slice(2);
       if(!n || c.length < 8) return;
       var k = n + '|' + c;
       (grupos[k] = grupos[k] || []).push(r.id);
