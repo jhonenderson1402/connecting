@@ -466,6 +466,22 @@
     .incl-bt-cont{ background:rgba(255,187,0,.18); color:var(--primary);
     border-radius:20px; padding:1px 7px; font-size:9.5px; font-weight:700; }
 
+  /* ══════ Linha duplicada: mesmo CLIENTE ou mesmo CONTATO no dia ══════
+     Pisca em vermelho o tempo todo. A cor anima numa variável (--dup-bg)
+     porque o número, a flag e a observação têm fundo com !important, que uma
+     animação comum não vence. Fica ANTES do bloco "Marcar várias células":
+     a marcação cinza continua aparecendo por cima do vermelho. */
+  @property --dup-bg { syntax:'<color>'; inherits:true; initial-value:#fee2e2; }
+  @keyframes dupPisca { 0%, 100% { --dup-bg:#fee2e2; } 50% { --dup-bg:#fca5a5; } }
+  .conf-table tbody tr.dup{ animation:dupPisca 1.2s ease-in-out infinite; }
+  .conf-table tbody tr.dup.dup td{ background:var(--dup-bg) !important; }
+  .conf-table tbody tr.dup.dup td.td-num{ color:#b91c1c; box-shadow:inset 3px 0 0 #dc2626; }
+  .conf-table tbody tr.dup td.dup-igual{ color:#b91c1c; font-weight:800; }
+  .stat-dup{ background:rgba(220,38,38,.15); border:1px solid rgba(248,113,113,.5);
+    color:#f87171; cursor:pointer; font-family:inherit; }
+  .stat-dup:hover{ background:rgba(220,38,38,.25); }
+  .stat-dup.on{ background:#dc2626; border-color:#dc2626; color:#fff; }
+
   /* ══════ Marcar várias células da mesma coluna ══════
      Fica no FIM do <style> de propósito: as regras de hover da tabela têm o
      mesmo peso destas, então quem vem depois é quem vale. Mudar de lugar
@@ -1002,10 +1018,11 @@
   function applyFilter() {
     const search = document.getElementById('filter-search').value.toLowerCase();
     const flag   = document.getElementById('filter-flag').value;
+    calcDup();     /* quem está repetido no dia */
     filtered = allConf.filter(r => {
       const matchS = !search || [r.cliente,r.tmk,r.unidade,r.contato].some(v=>(v||'').toLowerCase().includes(search));
       const matchF = !flag || r.flag === flag;
-      return matchS && matchF && passaFiltroCol(r);
+      return matchS && matchF && passaFiltroCol(r) && (!SO_DUP || DUP[r.id]);
     });
     selcLimpa();   /* a tabela vai ser redesenhada: a marcação não sobrevive */
     renderTable();
@@ -1414,6 +1431,7 @@
         </td>
       </tr>`;
     }).join('');
+    marcaDup();   /* pinta de vermelho as linhas repetidas */
   }
   // ── Linha de estatisticas: quais flags aparecem ────────────────────────────
   // A escolha e de quem usa a tela, nao do sistema: fica guardada no navegador,
@@ -1454,8 +1472,10 @@
         <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
         Desfazer <span class="n"></span>
       </button>
+      <button type="button" class="conf-stat-chip stat-dup" id="bt-dup" onclick="alternaDup()" style="display:none" title="Linhas com o mesmo CLIENTE ou o mesmo CONTATO"></button>
       <button type="button" class="conf-stat-chip stat-cfg" onclick="abreFlagPick(event)" title="Escolher quais flags aparecem nesta linha">⚙ FLAGS</button>`;
     pintaDesfazer();   /* o botao e refeito a cada render: reaplica o estado */
+    pintaChipDup(); 
   }
   function abreFlagPick(ev){
     ev.stopPropagation();
@@ -1585,6 +1605,7 @@ async function salvaCelula(td, antes){
     return;
   }
 
+  if(c === 'cliente') marcaDup();   /* o nome mudou: pode ter deixado de repetir */
   td.classList.add('ed-salvo');
   setTimeout(function(){ td.classList.remove('ed-salvo'); }, 1100);
   showToast('Alteração salva.');
@@ -3791,6 +3812,82 @@ document.addEventListener('keydown', function(e){
       return pa - pb;
     });
   }
+  /* ══════ Linhas duplicadas: mesmo CLIENTE ou mesmo CONTATO ═════════════
+     Olha o dia inteiro (allConf), não só o que o filtro mostra. CLIENTE é
+     comparado sem acento, sem maiúscula e sem espaço sobrando ("João" =
+     "JOAO"); CONTATO só pelos números ("+55 91..." = "5591..."), e só conta
+     a partir de 8 dígitos. Não apaga nem muda nada: só avisa. O número da
+     linha mostra, ao parar o mouse, com qual linha ela se repete. */
+  var DUP = {};        /* id -> {n: mesmo nome, c: mesmo contato, com: [ids]} */
+  var SO_DUP = false;  /* true = a tabela mostra só as duplicadas */
+
+  function calcDup(){
+    var porN = {}, porC = {};
+    (allConf || []).forEach(function(r){
+      var n = _csvChave(r.cliente);
+      var c = String(r.contato == null ? '' : r.contato).replace(/\D/g, '');
+      if(n) (porN[n] = porN[n] || []).push(r.id);
+      if(c.length >= 8) (porC[c] = porC[c] || []).push(r.id);
+    });
+    DUP = {};
+    function junta(grupos, tipo){
+      for(var k in grupos){
+        var ids = grupos[k];
+        if(ids.length < 2) continue;
+        ids.forEach(function(id){
+          var d = DUP[id] || (DUP[id] = {n:false, c:false, com:[]});
+          d[tipo] = true;
+          ids.forEach(function(o){ if(o !== id && d.com.indexOf(o) < 0) d.com.push(o); });
+        });
+      }
+    }
+    junta(porN, 'n');
+    junta(porC, 'c');
+  }
+
+  function marcaDup(){
+    calcDup();
+    var pos = {};
+    filtered.forEach(function(r, i){ pos[r.id] = i + 1; });
+    document.querySelectorAll('#conf-tbody tr[data-id]').forEach(function(tr){
+      var d  = DUP[Number(tr.dataset.id)];
+      var tn = tr.querySelector('td[data-c="cliente"]');
+      var tc = tr.querySelector('td[data-c="contato"]');
+      var nu = tr.querySelector('td.td-num');
+      tr.classList.toggle('dup', !!d);
+      if(tn) tn.classList.toggle('dup-igual', !!(d && d.n));
+      if(tc) tc.classList.toggle('dup-igual', !!(d && d.c));
+      if(nu) nu.title = d
+        ? 'Duplicada (' + [d.n ? 'mesmo CLIENTE' : '', d.c ? 'mesmo CONTATO' : '']
+            .filter(Boolean).join(' e ') + ') com a linha ' +
+          d.com.map(function(id){ return pos[id] || '(escondida pelo filtro)'; }).join(', ')
+        : 'Arraste para mudar a linha de lugar';
+    });
+    pintaChipDup();
+  }
+
+  function pintaChipDup(){
+    var b = document.getElementById('bt-dup');
+    if(!b) return;
+    var n = Object.keys(DUP).length;
+    b.style.display = (n || SO_DUP) ? '' : 'none';
+    b.classList.toggle('on', SO_DUP);
+    b.textContent = SO_DUP ? '✕ Mostrar todas as linhas'
+      : '⚠ ' + n + (n === 1 ? ' duplicada' : ' duplicadas') + ' · ver só elas';
+  }
+
+  function alternaDup(){
+    SO_DUP = !SO_DUP;
+    applyFilter();
+  }
+
+  /* o CONTATO é salvo pela caixinha dele, que não redesenha a tabela:
+     saiu da caixinha, confere de novo */
+  document.addEventListener('focusout', function(e){
+    var t = e.target;
+    if(t && t.classList && t.classList.contains('contato-main-edit')) setTimeout(marcaDup, 0);
+  });
+
   /* ══════ Ordenar a tabela de A a Z / Z a A (pelo funil da coluna) ═══════
      Igual ao Excel: a nova ordem é GRAVADA (a mesma do "arrastar linha"), vale
      depois de recarregar, e um Ctrl+Z volta a ordem de antes. Cada coluna
