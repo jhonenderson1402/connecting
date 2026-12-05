@@ -1097,7 +1097,7 @@
     }
     var tdf = bt.closest('td.cel');
     var rf  = tdf ? Number(tdf.dataset.r) : -1;
-    var emLote = selcBloco() && SELC.c === 'flag' && rf >= selcIni() && rf <= selcFim();
+    var emLote = selcBloco() && SELC.c === 'flag' && !selcMulti() && rf >= selcIni() && rf <= selcFim();
     avl.textContent = emLote ? 'APLICAR A ' + selcTam() + ' LINHAS' : '';
     avl.style.display = emLote ? '' : 'none';
     var r   = bt.getBoundingClientRect();
@@ -1119,7 +1119,7 @@
     fechaFlag();
     /* bloco de flags marcado e a etiqueta clicada está dentro dele: a escolha
        vale para o bloco inteiro, num lote só */
-    if(selcBloco() && SELC.c === 'flag'){
+    if(selcBloco() && SELC.c === 'flag' && !selcMulti()){
       var tdl = sel ? sel.closest('td.cel') : null;
       var rl  = tdl ? Number(tdl.dataset.r) : -1;
       if(rl >= selcIni() && rl <= selcFim()){ preencheLote(v); return; }
@@ -3771,48 +3771,75 @@ document.addEventListener('keydown', function(e){
       return pa - pb;
     });
   }
-  /* ══════ Selecionar várias células da mesma coluna ═══════════════════════
-     Igual à planilha: clica e arrasta, ou clica na primeira e Shift+clica na
-     última. Com o bloco marcado dá para preencher tudo de uma vez, copiar,
-     colar e apagar — e UM Ctrl+Z desfaz o lote inteiro, não linha por linha.
-     Vale nas colunas editáveis (MÊS até HORÁRIO) e na FLAG. O CONTATO fica de
-     fora porque quem manda nele é o bloco CONF-EDITMAIN la do topo: dois
-     códigos escrevendo na mesma célula é problema garantido. */
-  var SELC  = {c:null, anc:0, pt:0};
-  var COPIA = null;             /* {c,ini,fim} — o que esta na area de transferencia */
+  /* ══════ Selecionar um bloco de células (linhas e colunas) ════════════════
+     Igual à planilha: clica e arrasta (para baixo, para o lado ou na
+     diagonal), ou clica na primeira e Shift+clica na última. Com o bloco
+     marcado: Ctrl+C copia linhas e colunas (no Excel cada valor cai na sua
+     célula), Ctrl+V cola um bloco a partir da célula marcada, Delete apaga, e
+     UM Ctrl+Z desfaz tudo. Digitar + Enter (preencher em lote) vale quando o
+     bloco tem uma coluna só. Colunas: MÊS até HORÁRIO, CONTATO e FLAG. */
+  var SELC  = {c:null, c2:null, anc:0, pt:0};   /* c = coluna da âncora, c2 = da ponta */
+  var COPIA = null;             /* {cols,ini,fim} — o que esta na area de transferencia */
   var _selArrasta = false, _selLote = false, _selAntes = '';
   var ROTC = {mes:'MÊS', data_str:'DATA', cliente:'CLIENTE', tmk:'TMK',
-              unidade:'UNIDADE', horario:'HORÁRIO', flag:'FLAG'};
+              unidade:'UNIDADE', horario:'HORÁRIO', contato:'CONTATO', flag:'FLAG'};
+  /* a ordem das colunas na tela, da esquerda para a direita */
+  var SELC_COLS = ['mes', 'data_str', 'cliente', 'tmk', 'unidade', 'horario', 'contato', 'flag'];
 
   function selcAtiva(){ return SELC.c !== null; }
   function selcIni(){ return Math.min(SELC.anc, SELC.pt); }
   function selcFim(){ return Math.max(SELC.anc, SELC.pt); }
   function selcTam(){ return selcAtiva() ? selcFim() - selcIni() + 1 : 0; }
-  function selcBloco(){ return selcAtiva() && selcTam() > 1; }
+  /* as colunas do bloco, na ordem da tela */
+  function selcCols(){
+    if(!selcAtiva()) return [];
+    var a = SELC_COLS.indexOf(SELC.c), b = SELC_COLS.indexOf(SELC.c2 || SELC.c);
+    if(a < 0 || b < 0) return [SELC.c];
+    return SELC_COLS.slice(Math.min(a, b), Math.max(a, b) + 1);
+  }
+  function selcMulti(){ return selcCols().length > 1; }
+  function selcBloco(){ return selcAtiva() && (selcTam() > 1 || selcMulti()); }
   function selcCel(c, r){
     return document.querySelector('#conf-tbody td.cel[data-c="' + c + '"][data-r="' + r + '"]');
   }
-  function selcLimpa(){ SELC = {c:null, anc:0, pt:0}; _selLote = false; selcPinta(); }
+  function selcLimpa(){ SELC = {c:null, c2:null, anc:0, pt:0}; _selLote = false; selcPinta(); }
 
+  /* Contorno verde só na borda de fora do bloco: cada célula recebe as linhas
+     dos lados que encostam na borda. */
+  var _SEL_VERDE = '#107c41';
+  function _selBorda(t, b, l, r){
+    var s = [];
+    if(t) s.push('inset 0 1px 0 ' + _SEL_VERDE);
+    if(b) s.push('inset 0 -1px 0 ' + _SEL_VERDE);
+    if(l) s.push('inset 1px 0 0 ' + _SEL_VERDE);
+    if(r) s.push('inset -1px 0 0 ' + _SEL_VERDE);
+    return s.length ? s.join(',') : 'none';
+  }
   function selcPinta(){
     document.querySelectorAll('#conf-tbody td.cel').forEach(function(td){
       td.classList.remove('sel','selt','selb','selanc','copiada');
+      td.style.boxShadow = '';
     });
     if(COPIA){
       for(var q = COPIA.ini; q <= COPIA.fim; q++){
-        var tc = selcCel(COPIA.c, q);
-        if(tc) tc.classList.add('copiada');
+        COPIA.cols.forEach(function(c){
+          var tc = selcCel(c, q);
+          if(tc) tc.classList.add('copiada');
+        });
       }
     }
     if(!selcBloco()) return;
-    var a = selcIni(), z = selcFim();
+    var a = selcIni(), z = selcFim(), cols = selcCols();
     for(var i = a; i <= z; i++){
-      var td = selcCel(SELC.c, i);
-      if(!td) continue;
-      td.classList.add('sel');
-      if(i === a) td.classList.add('selt');
-      if(i === z) td.classList.add('selb');
-      if(i === SELC.anc) td.classList.add('selanc');
+      cols.forEach(function(c, k){
+        var td = selcCel(c, i);
+        if(!td) return;
+        td.classList.add('sel');
+        if(i === a) td.classList.add('selt');
+        if(i === z) td.classList.add('selb');
+        if(i === SELC.anc && c === SELC.c) td.classList.add('selanc');
+        td.style.boxShadow = _selBorda(i === a, i === z, k === 0, k === cols.length - 1);
+      });
     }
   }
 
@@ -3822,6 +3849,17 @@ document.addEventListener('keydown', function(e){
     if(k === '' || k === '-' || k === '—') return '';
     for(var i = 0; i < FLAGS.length; i++) if(_csvChave(FLAGS[i].key) === k) return FLAGS[i].key;
     return null;
+  }
+
+  /* leva a ponta do bloco até esta célula (qualquer coluna). true = mudou */
+  function _selPonta(td){
+    if(!td) return false;
+    var r = Number(td.dataset.r), c = td.dataset.c;
+    if(SELC_COLS.indexOf(c) < 0) return false;
+    if(r === SELC.pt && c === (SELC.c2 || SELC.c)) return false;
+    SELC.pt = r;
+    SELC.c2 = c;
+    return true;
   }
 
   /* ── mouse ───────────────────────────────────────────────────────────── */
@@ -3837,32 +3875,30 @@ document.addEventListener('keydown', function(e){
     /* no meio do preenchimento em lote, clicar na propria caixa so mexe o cursor */
     if(_selLote && td === selcCel(SELC.c, SELC.anc)) return;
     var c = td.dataset.c, r = Number(td.dataset.r);
-    if(e.shiftKey && selcAtiva() && SELC.c === c){
+    if(e.shiftKey && selcAtiva()){
       e.preventDefault();        /* senão o navegador marca o texto da página */
       var at0 = document.activeElement; if(at0 && at0.blur) at0.blur();
-      SELC.pt = r;
+      _selPonta(td);
       selcPinta();
       return;
     }
     /* clique normal: guarda a âncora mas NÃO marca nada ainda. O bloco só nasce
-       se o mouse andar para outra linha — assim o clique simples continua
+       se o mouse andar para outra célula — assim o clique simples continua
        fazendo o que faz hoje (entrar na edição, ou abrir a lista da flag). */
-    SELC = {c:c, anc:r, pt:r};
+    SELC = {c:c, c2:c, anc:r, pt:r};
     _selLote = false; _selArrasta = true;
     selcPinta();
   });
 
   /* mousemove + elementFromPoint: arrastando a partir da caixinha do CONTATO o
-     navegador prende o mouse nela, e o mouseover das outras linhas não chega */
+     navegador prende o mouse nela, e o mouseover das outras células não chega */
   document.addEventListener('mousemove', function(e){
     if(!_selArrasta) return;
     var el = (document.elementFromPoint && document.elementFromPoint(e.clientX, e.clientY)) || e.target;
-    var td = el && el.closest ? el.closest('#conf-tbody td.cel') : null;    if(!td || td.dataset.c !== SELC.c) return;   /* arrastar de lado não vale */
-    var r = Number(td.dataset.r);
-    if(r === SELC.pt) return;
+    var td = el && el.closest ? el.closest('#conf-tbody td.cel') : null;
+    if(!_selPonta(td)) return;
     document.body.classList.add('selarrasta');
     var at = document.activeElement; if(at && at.blur) at.blur();
-    SELC.pt = r;
     selcPinta();
   });
 
@@ -3870,7 +3906,11 @@ document.addEventListener('keydown', function(e){
     if(!_selArrasta) return;
     _selArrasta = false;
     document.body.classList.remove('selarrasta');
-    if(selcBloco()) showToast(selcTam() + ' células de ' + ROTC[SELC.c] + ' marcadas.');
+    if(!selcBloco()) return;
+    var nc = selcCols().length;
+    showToast(nc > 1
+      ? selcTam() + (selcTam() === 1 ? ' linha' : ' linhas') + ' × ' + nc + ' colunas marcadas.'
+      : selcTam() + ' células de ' + ROTC[SELC.c] + ' marcadas.');
   });
 
   /* ── rolar sozinho ao arrastar perto da borda ─────────────────────────
@@ -3901,12 +3941,9 @@ document.addEventListener('keydown', function(e){
     var yy = Math.max(fx.top + 4, Math.min(fx.bot - 4, y));
     var el = document.elementFromPoint ? document.elementFromPoint(x, yy) : null;
     var td = el && el.closest ? el.closest('#conf-tbody td.cel') : null;
-    if(!td || td.dataset.c !== SELC.c) return;
-    var r = Number(td.dataset.r);
-    if(r === SELC.pt) return;
+    if(!_selPonta(td)) return;
     document.body.classList.add('selarrasta');
     var at = document.activeElement; if(at && at.blur) at.blur();
-    SELC.pt = r;
     selcPinta();
   }
 
@@ -3974,6 +4011,11 @@ document.addEventListener('keydown', function(e){
 
     if(e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey){
       e.preventDefault();
+      /* bloco com várias colunas: o mesmo texto em CLIENTE e HORÁRIO não faz sentido */
+      if(selcMulti()){
+        showToast('Para digitar em lote, marque uma coluna só.', 'error');
+        return;
+      }
       /* na FLAG não existe texto livre: a letra abre a lista já buscando por ela */
       if(SELC.c === 'flag'){
         var bt = selcCel('flag', SELC.anc);
@@ -4038,26 +4080,33 @@ document.addEventListener('keydown', function(e){
 
   /* ── copiar e colar ───────────────────────────────────────────────────
      Copiar vale a partir de UMA caixa. Se houver texto marcado dentro da
-     célula, o Ctrl+C é o normal do navegador — só assumo sem marcação nenhuma. */
-    document.addEventListener('copy', function(e){
+     célula, o Ctrl+C é o normal do navegador — só assumo sem marcação nenhuma.
+     O que vai para a área de transferência é uma tabela: linhas separadas por
+     Enter, colunas por TAB — o formato que o Excel e o Google Planilhas usam. */
+  document.addEventListener('copy', function(e){
     if(!selcAtiva()) return;
     var atc = document.activeElement;   /* trecho marcado dentro da caixinha: copia normal */
     if(atc && atc.tagName === 'INPUT' && atc.selectionStart !== atc.selectionEnd) return;
     var marcado = String(window.getSelection ? window.getSelection().toString() : '').trim();
     if(marcado) return;
-    var txt = [];
+    var cols = selcCols(), linhas = [];
     for(var i = selcIni(); i <= selcFim(); i++){
       var reg = filtered[i];
-      txt.push(reg ? String(reg[SELC.c] == null ? '' : reg[SELC.c]) : '');
+      linhas.push(cols.map(function(c){
+        return reg ? String(reg[c] == null ? '' : reg[c]).replace(/[\t\r\n]+/g, ' ') : '';
+      }).join('\t'));
     }
-    e.clipboardData.setData('text/plain', txt.join('\n'));
+    e.clipboardData.setData('text/plain', linhas.join('\n'));
     e.preventDefault();
-    COPIA = {c:SELC.c, ini:selcIni(), fim:selcFim()};
+    COPIA = {cols:cols, ini:selcIni(), fim:selcFim()};
     if(typeof fechaFlag === 'function') fechaFlag();
     selcPinta();
-    showToast(txt.length === 1
-      ? '"' + (txt[0] || 'vazio') + '" copiado — marque as linhas e tecle Ctrl+V.'
-      : txt.length + ' valores de ' + ROTC[SELC.c] + ' copiados.');
+    var n = linhas.length;
+    showToast(cols.length > 1
+      ? n + (n === 1 ? ' linha' : ' linhas') + ' × ' + cols.length + ' colunas copiadas.'
+      : (n === 1
+        ? '"' + (linhas[0] || 'vazio') + '" copiado — marque as linhas e tecle Ctrl+V.'
+        : n + ' valores de ' + ROTC[cols[0]] + ' copiados.'));
   });
 
   document.addEventListener('paste', function(e){
@@ -4069,33 +4118,40 @@ document.addEventListener('keydown', function(e){
     if(!t) return;
     e.preventDefault();
     e.stopImmediatePropagation();  /* não deixa abrir o "Colar da Planilha" */
-    var vals = String(t).split(/\r?\n/).map(function(v){
-      return v.replace(/\t[\s\S]*$/,'').replace(/\s+/g,' ').trim();
+    var mat = String(t).replace(/\r/g, '').split('\n').map(function(l){
+      return l.split('\t').map(function(v){ return v.replace(/\s+/g,' ').trim(); });
     });
-    while(vals.length && vals[vals.length - 1] === '') vals.pop();
-    if(!vals.length) return;
+    while(mat.length && mat[mat.length - 1].join('') === '') mat.pop();
+    if(!mat.length) return;
 
-    var alvo = [], i;
-    if(vals.length === 1){
+    var cols = selcCols(), r0 = selcIni(), cels = [], i, j;
+    var c0 = SELC_COLS.indexOf(cols[0]);
+    if(mat.length === 1 && mat[0].length === 1){
       /* um valor só: repete em tudo que estiver marcado, como na planilha */
-      for(i = selcIni(); i <= selcFim(); i++) alvo.push(i);
-      var v = vals[0];
-      vals = alvo.map(function(){ return v; });
-    } else if(selcTam() === 1){
-      /* lista maior que a marcação: desce a partir da célula ativa */
-      var ate = Math.min(selcIni() + vals.length, filtered.length);
-      for(i = selcIni(); i < ate; i++) alvo.push(i);
+      for(i = r0; i <= selcFim(); i++)
+        cols.forEach(function(c){ cels.push({r:i, c:c, v:mat[0][0]}); });
     } else {
-      for(i = selcIni(); i <= selcFim(); i++) alvo.push(i);
+      /* uma tabela: cai a partir do canto de cima à esquerda do bloco. Bloco de
+         uma linha só desce o quanto a tabela pedir; bloco maior limita. Mesma
+         coisa com as colunas. */
+      var nLin = selcTam() > 1 ? Math.min(mat.length, selcTam()) : mat.length;
+      var nCol = cols.length > 1 ? cols.length : SELC_COLS.length - c0;
+      for(i = 0; i < nLin && r0 + i < filtered.length; i++){
+        for(j = 0; j < mat[i].length && j < nCol; j++){
+          var c = SELC_COLS[c0 + j];
+          if(c) cels.push({r:r0 + i, c:c, v:mat[i][j]});
+        }
+      }
     }
-    aplicaLote(vals, true, alvo);
+    aplicaLote(cels, true);
   });
 
   /* ── escrever no bloco ────────────────────────────────────────────────── */
   function preencheLote(v){
-    var n = selcTam(), vals = [];
-    for(var i = 0; i < n; i++) vals.push(v);
-    return aplicaLote(vals, false, null);
+    var cels = [], cols = selcCols();
+    for(var i = selcIni(); i <= selcFim(); i++)
+      cols.forEach(function(c){ cels.push({r:i, c:c, v:v}); });
+    return aplicaLote(cels, false);
   }
 
   function selcGrava(id, c, novo){
@@ -4103,33 +4159,28 @@ document.addEventListener('keydown', function(e){
     var f = filtered.find(function(x){ return x.id === id; }); if(f) f[c] = novo;
   }
 
-  async function aplicaLote(vals, colando, alvo){
-    var c = SELC.c;
-    if(!c) return;
-    if(!alvo){
-      alvo = [];
-      for(var q = selcIni(); q <= selcFim(); q++) alvo.push(q);
-    }
-    var muda = [], recusados = [], k = 0;
-    for(var x = 0; x < alvo.length; x++){
-      var reg = filtered[alvo[x]];
-      if(!reg) continue;
-      if(colando && k >= vals.length) break;   /* lista menor que o bloco: para */
-      var novo = String(vals[k] == null ? '' : vals[k]);
-      k++;
-      if(c === 'flag'){
+  /* cels = [{r: linha na tela, c: coluna, v: valor novo}] */
+  async function aplicaLote(cels, colando){
+    if(!cels || !cels.length) return;
+    var muda = [], recusados = [], colsUsadas = {};
+    cels.forEach(function(x){
+      var reg = filtered[x.r];
+      if(!reg) return;
+      var novo = String(x.v == null ? '' : x.v);
+      if(x.c === 'flag'){
         /* a flag não aceita texto livre: só o que existe na lista entra */
         var ok = flagDoTexto(novo);
-        if(ok === null){ recusados.push(novo); continue; }
+        if(ok === null){ recusados.push(novo); return; }
         novo = ok;
       } else {
         novo = novo.replace(/\s+/g,' ').trim();
-        if(c === 'contato') novo = _contatoLimpo(novo);   /* tira =+55... do Excel */
+        if(x.c === 'contato') novo = _contatoLimpo(novo);   /* tira =+55... do Excel */
       }
-      var antes = String(reg[c] == null ? '' : reg[c]);
-      if(novo === antes) continue;             /* já era esse valor */
-      muda.push({id:reg.id, novo:novo, antes:antes});
-    }
+      var antes = String(reg[x.c] == null ? '' : reg[x.c]);
+      if(novo === antes) return;               /* já era esse valor */
+      colsUsadas[x.c] = true;
+      muda.push({id:reg.id, campo:x.c, novo:novo, antes:antes});
+    });
 
     if(recusados.length){
       var lis = recusados.slice(0,3).map(function(v){ return '"' + (v || 'vazio') + '"'; }).join(', ');
@@ -4147,29 +4198,31 @@ document.addEventListener('keydown', function(e){
     for(var p = 0; p < muda.length; p += 6){
       var parte = muda.slice(p, p + 6);
       var res = await Promise.all(parte.map(function(m){
-        var corpo = {}; corpo[c] = m.novo;
+        var corpo = {}; corpo[m.campo] = m.novo;
         return fetch('/api/confirmacoes/' + m.id, {
           method:'PUT', headers:{'Content-Type':'application/json'},
           body: JSON.stringify(corpo)
         }).then(function(r){ return r.ok; }).catch(function(){ return false; });
       }));
       parte.forEach(function(m, j){
-        if(res[j]) selcGrava(m.id, c, m.novo); else { m.falhou = true; falhou++; }
+        if(res[j]) selcGrava(m.id, m.campo, m.novo); else { m.falhou = true; falhou++; }
       });
     }
     var bons = muda.filter(function(m){ return !m.falhou; });
-    if(bons.length) empilha({tipo:'lote', campo:c,
-      itens: bons.map(function(m){ return {id:m.id, antes:m.antes}; })});
+    var cs = Object.keys(colsUsadas);
+    if(bons.length) empilha({tipo:'lote', campo:cs.length === 1 ? cs[0] : '',
+      itens: bons.map(function(m){ return {id:m.id, campo:m.campo, antes:m.antes}; })});
 
     /* MÊS e DATA mandam as linhas para outro dia: elas somem desta tela */
-    if((c === 'data_str' || c === 'mes') && bons.length){
+    var mudouDia = bons.some(function(m){ return m.campo === 'data_str' || m.campo === 'mes'; });
+    if(mudouDia){
       selcLimpa();
-      showToast(bons.length + ' linha(s) movida(s) — saíram deste dia.');
+      showToast(bons.length + ' célula(s) alterada(s) — linhas com outra data saíram deste dia.');
       await loadDay();
       return;
     }
     renderTable(); renderStats(); selcPinta();
-    showToast(bons.length + ' célula(s) de ' + ROTC[c] +
+    showToast(bons.length + ' célula(s)' + (cs.length === 1 ? ' de ' + ROTC[cs[0]] : '') +
               (colando ? ' coladas' : ' preenchidas') +
               (falhou ? ' · ' + falhou + ' não salvaram' : '') + '. Ctrl+Z desfaz tudo.',
               falhou ? 'error' : undefined);
@@ -4177,27 +4230,30 @@ document.addEventListener('keydown', function(e){
 
   /* ── desfazer o lote inteiro ──────────────────────────────────────────── */
   async function desfazLote(it){
-    var c = it.campo, falhou = 0;
+    var falhou = 0;
     for(var p = 0; p < it.itens.length; p += 6){
       var parte = it.itens.slice(p, p + 6);
       var res = await Promise.all(parte.map(function(m){
-        var corpo = {}; corpo[c] = m.antes;
+        var corpo = {}; corpo[m.campo || it.campo] = m.antes;
         return fetch('/api/confirmacoes/' + m.id, {
           method:'PUT', headers:{'Content-Type':'application/json'},
           body: JSON.stringify(corpo)
         }).then(function(r){ return r.ok; }).catch(function(){ return false; });
       }));
       parte.forEach(function(m, j){
-        if(res[j]) selcGrava(m.id, c, m.antes); else falhou++;
+        if(res[j]) selcGrava(m.id, m.campo || it.campo, m.antes); else falhou++;
       });
     }
-    if(c === 'data_str' || c === 'mes'){ await loadDay(); }
+    var mudouDia = it.itens.some(function(m){
+      var c = m.campo || it.campo;
+      return c === 'data_str' || c === 'mes';
+    });
+    if(mudouDia){ await loadDay(); }
     else { applyFilter(); }
-    showToast((it.itens.length - falhou) + ' célula(s) de ' + ROTC[c] +
+    showToast((it.itens.length - falhou) + ' célula(s)' + (it.campo ? ' de ' + ROTC[it.campo] : '') +
               ' voltaram ao valor anterior' + (falhou ? ' · ' + falhou + ' falharam' : '') + '.',
               falhou ? 'error' : undefined);
   }
-
   /* ══════ Coluna CONTATO: copiar a coluna inteira e colar vários ══════════
      · botão no cabeçalho: copia os contatos que estão na tela, na ordem, um
        por linha. Contato vazio vira linha em branco — colado no Excel ao lado
