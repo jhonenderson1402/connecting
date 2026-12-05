@@ -2405,7 +2405,8 @@ document.addEventListener('keydown', function(e){
 
   function ctrlGerar(qual){
     var u = ctrlUni();
-    if(u.porUnidade){ ctrlGeraPorUnidade(qual, u); return; }
+    /* PARÁ - UNIDADES: manhã e tarde saem por unidade; o parcial sai no modelo de sempre */
+    if(u.porUnidade && qual !== 'p'){ ctrlGeraPorUnidade(qual, u); return; }
     var am = ctrlNum('ctrl-am'), at = ctrlNum('ctrl-at');
     var ex = ctrlNum('ctrl-ex'), pat = ctrlNum('ctrl-pat'), esp = ctrlNum('ctrl-esp');
     var cab = '📍 ' + u.nome + ' – ' + u.uf + '\n🗓 ' + ctrlDataBR() + '\n';
@@ -2427,7 +2428,7 @@ document.addEventListener('keydown', function(e){
     } else if(qual === 'p'){
       /* Parcial: o resultado da manhã até agora, sobre os agendamentos da manhã */
       var vis = ex + pat;
-      txt = '📍 PARCIAL ' + u.nome + '\n\n' +
+      txt = '📍 PARCIAL ' + (u.porUnidade || u.nome) + '\n\n' +
             'Agendamentos: ' + ctrlFmt(am) + '\n' +
             'Exames Realizados: ' + ctrlFmt(ex) + ' (' + ctrlPc(ex, am) + ')\n' +
             'Patologias: ' + ctrlFmt(pat) + ' (' + ctrlPc(pat, am) + ')\n' +
