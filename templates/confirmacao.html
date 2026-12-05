@@ -134,7 +134,7 @@
     text-transform:uppercase; letter-spacing:0.03em;
   }
   .flag-select:focus { outline:none; box-shadow:0 0 0 2px rgba(0,0,0,0.2); }
-  .flag-CONFIRMADO      { background:#16a34a; color:#fff; }
+  .flag-CONFIRMADO      { background:#86efac; color:#052e16; }
   .flag-SEM-RETORNO     { background:#ca8a04; color:#fff; }
   .flag-CANCELADO       { background:#dc2626; color:#fff; }
   .flag-DUPLICADO       { background:#db2777; color:#fff; }
@@ -922,7 +922,7 @@
   // Sufixo de query string com a atendente atual (vazio na tela "Análise Geral")
   const AT_QS = ATENDENTE ? `&atendente=${encodeURIComponent(ATENDENTE)}` : '';
   const FLAGS = [
-    {key:'CONFIRMADO',       label:'CONFIRMADO',          cls:'flag-CONFIRMADO',       bg:'#16a34a', color:'#fff'},
+    {key:'CONFIRMADO',       label:'CONFIRMADO',          cls:'flag-CONFIRMADO',       bg:'#86efac', color:'#052e16'},
     {key:'SEM RETORNO',      label:'SEM RETORNO',          cls:'flag-SEM-RETORNO',      bg:'#ca8a04', color:'#fff'},
     {key:'CANCELADO',        label:'CANCELADO',            cls:'flag-CANCELADO',        bg:'#dc2626', color:'#fff'},
     {key:'DUPLICADO',        label:'DUPLICADO',            cls:'flag-DUPLICADO',        bg:'#db2777', color:'#fff'},
