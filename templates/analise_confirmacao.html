@@ -501,7 +501,7 @@ const ALL_FLAGS = [
   'CONFIRMADO','SEM RETORNO','CANCELADO','DUPLICADO','NÚMERO INVÁLIDO',
   'NÃO AGENDADO','UNIDADE ERRADA','HORÁRIO ERRADO','MÚLTIPLOS AGEND.',
   'REAGENDOU','EXAME REALIZADO','NÃO PODE REALIZAR','PATOLOGIA','DESISTÊNCIA',
-  'ERRO DO CONSULTOR'
+  'ERRO DO CONSULTOR','EM ATENDIMENTO RAIOL'
 ];
 // Cores de cada flag (mesmas do seletor de flags)
 const FLAG_COLORS = {
@@ -509,7 +509,8 @@ const FLAG_COLORS = {
   'DUPLICADO':'#db2777','NÚMERO INVÁLIDO':'#71717a','NÃO AGENDADO':'#7c3aed',
   'UNIDADE ERRADA':'#2563eb','HORÁRIO ERRADO':'#3b82f6','MÚLTIPLOS AGEND.':'#ea580c',
   'REAGENDOU':'#9333ea','EXAME REALIZADO':'#15803d','NÃO PODE REALIZAR':'#166534',
-  'PATOLOGIA':'#991b1b','DESISTÊNCIA':'#b91c1c','ERRO DO CONSULTOR':'#0d9488'
+  'PATOLOGIA':'#991b1b','DESISTÊNCIA':'#b91c1c','ERRO DO CONSULTOR':'#0d9488',
+  'EM ATENDIMENTO RAIOL':'#facc15'
 };
 let analiseData = [];
 document.addEventListener('DOMContentLoaded', () => {
@@ -757,6 +758,7 @@ const RANK_COLS = [
   {key:'MÚLTIPLOS AGEND.',  label:'MÚLT.',      color:'#ea580c'},
   {key:'REAGENDOU',         label:'REAG.',      color:'#9333ea'},
   {key:'EXAME REALIZADO',   label:'EXAME',      color:'#15803d'},
+  {key:'EM ATENDIMENTO RAIOL', label:'ATEND.RAIOL', color:'#facc15'},
   {key:'NÃO PODE REALIZAR', label:'N.PODE',     color:'#166534'},
   {key:'PATOLOGIA',         label:'PATOL.',     color:'#991b1b'},
   {key:'DESISTÊNCIA',       label:'DESIST.',    color:'#b91c1c'},
@@ -1059,6 +1061,7 @@ const UNID_COLS = [
   {key:'conv',              label:'% CONF.',    color:'#22c55e'},
   {key:'EXAME REALIZADO',   label:'EXAME',      color:'#15803d'},
   {key:'pctexame',          label:'% EXAME',    color:'#4ade80'},
+  {key:'EM ATENDIMENTO RAIOL', label:'ATEND.RAIOL', color:'#facc15'},
   {key:'SEM RETORNO',       label:'S.RET',      color:'#ca8a04'},
   {key:'CANCELADO',         label:'CANCEL.',    color:'#dc2626'},
   {key:'DUPLICADO',         label:'DUPLIC.',    color:'#db2777'},
