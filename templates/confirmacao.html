@@ -145,6 +145,7 @@
   .flag-MULTIPLOS       { background:#ea580c; color:#fff; }
   .flag-REAGENDOU       { background:#9333ea; color:#fff; }
   .flag-EXAME-REALIZADO { background:#15803d; color:#fff; }
+  .flag-EM-ATENDIMENTO  { background:#facc15; color:#422006; }
   .flag-NAO-PODE        { background:#166534; color:#fff; }
   .flag-PATOLOGIA       { background:#991b1b; color:#fff; }
   .flag-DESISTENCIA     { background:#b91c1c; color:#fff; }
@@ -932,6 +933,7 @@
     {key:'MÚLTIPLOS AGEND.', label:'MÚLTIPLOS AGEND.',     cls:'flag-MULTIPLOS',        bg:'#ea580c', color:'#fff'},
     {key:'REAGENDOU',        label:'REAGENDOU',            cls:'flag-REAGENDOU',        bg:'#9333ea', color:'#fff'},
     {key:'EXAME REALIZADO',  label:'EXAME REALIZADO',      cls:'flag-EXAME-REALIZADO',  bg:'#15803d', color:'#fff'},
+    {key:'EM ATENDIMENTO RAIOL', label:'EM ATENDIMENTO RAIOL', cls:'flag-EM-ATENDIMENTO', bg:'#facc15', color:'#422006'},
     {key:'NÃO PODE REALIZAR',label:'NÃO PODE REALIZAR',   cls:'flag-NAO-PODE',         bg:'#166534', color:'#fff'},
     {key:'PATOLOGIA',        label:'PATOLOGIA',            cls:'flag-PATOLOGIA',        bg:'#991b1b', color:'#fff'},
     {key:'DESISTÊNCIA',      label:'DESISTÊNCIA',          cls:'flag-DESISTENCIA',      bg:'#b91c1c', color:'#fff'},
@@ -1805,13 +1807,14 @@ document.addEventListener('keydown', function(e){
       'DUPLICADO':'#db2777','NÚMERO INVÁLIDO':'#71717a','NÃO AGENDADO':'#7c3aed',
       'UNIDADE ERRADA':'#2563eb','HORÁRIO ERRADO':'#3b82f6','MÚLTIPLOS AGEND.':'#ea580c',
       'REAGENDOU':'#9333ea','EXAME REALIZADO':'#15803d','NÃO PODE REALIZAR':'#166534',
-      'PATOLOGIA':'#991b1b','DESISTÊNCIA':'#b91c1c'
+      'PATOLOGIA':'#991b1b','DESISTÊNCIA':'#b91c1c','EM ATENDIMENTO RAIOL':'#facc15'
     };
     const flagEmojis = {
       'CONFIRMADO':'🟢','SEM RETORNO':'🟡','CANCELADO':'🔴','DUPLICADO':'🟣',
       'NÚMERO INVÁLIDO':'⚪','NÃO AGENDADO':'🟣','UNIDADE ERRADA':'🔵',
       'HORÁRIO ERRADO':'🔵','MÚLTIPLOS AGEND.':'🟠','REAGENDOU':'🟣',
-      'EXAME REALIZADO':'🟢','NÃO PODE REALIZAR':'🟢','PATOLOGIA':'🔴','DESISTÊNCIA':'🔴'
+      'EXAME REALIZADO':'🟢','NÃO PODE REALIZAR':'🟢','PATOLOGIA':'🔴','DESISTÊNCIA':'🔴',
+      'EM ATENDIMENTO RAIOL':'🟡'
     };
     const html = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' + FLAGS.map(f => {
       const cnt = flagCount[f.key]||0;
