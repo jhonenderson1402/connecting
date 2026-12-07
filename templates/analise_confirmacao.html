@@ -233,6 +233,56 @@
 .pp-at-lg i{width:1.4vw;height:1.2vh;border-radius:.3vh;display:block}
 .pp-at-l{flex:1;min-height:0;display:flex;flex-direction:column;gap:.6vh;padding:.8vh .6vw;overflow:hidden}
 .pp-at-vz{font-size:1.5vh;color:#52525b;text-align:center;padding:3vh 0}
+/* ══════ Tabela por hora (no lugar do gráfico) ══════ */
+.pp-tab{overflow-x:auto;border:1px solid #1f1f1f;border-radius:10px;margin-top:8px}
+.pp-t{border-collapse:separate;border-spacing:0;font-size:11.5px;font-variant-numeric:tabular-nums;color:#d4d4d8;min-width:100%}
+.pp-t th,.pp-t td{padding:6px 7px;text-align:center;min-width:30px;font-weight:400;border-bottom:1px solid #1a1a1a;white-space:nowrap}
+.pp-t thead th,.pp-t th.hc{background:#141414}
+.pp-t .l{border-left:1px solid #1f1f1f}
+.pp-t .hc{position:sticky;left:0;z-index:2;background:#101010;text-align:left;padding-left:12px;color:#71717a;min-width:62px;border-right:1px solid #1f1f1f}
+.pp-tgrp th{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#71717a;text-align:left;font-weight:600;padding:7px}
+.pp-tun th{font-size:11.5px;color:#e4e4e7;font-weight:600}
+.pp-tun th[data-k]{cursor:pointer}
+.pp-tun th[data-k]:hover{color:#fbbf24}
+.pp-tun .d{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.pp-tsub th{font-size:9.5px;letter-spacing:.08em;font-weight:600}
+.pp-t th.a{background:rgba(251,191,36,.12);color:#fbbf24}
+.pp-t th.c{background:rgba(74,222,128,.12);color:#4ade80}
+.pp-t th.s{background:rgba(161,161,170,.12);color:#d4d4d8}
+.pp-t th.m{background:rgba(56,189,248,.12);color:#38bdf8}
+.pp-t th.vv{background:rgba(192,132,252,.12);color:#c084fc}
+.pp-t td.a{background:rgba(251,191,36,.04);color:#fbbf24}
+.pp-t td.c{background:rgba(74,222,128,.04);color:#4ade80}
+.pp-t td.s{background:rgba(161,161,170,.04);color:#e4e4e7}
+.pp-t td.m{background:rgba(56,189,248,.05);color:#38bdf8}
+.pp-t td.vv{background:rgba(192,132,252,.04)}
+.pp-tsec td{background:#0d0d0d;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#fbbf24;text-align:left;padding:7px 12px;font-weight:600}
+.pp-tsec td.hc{background:#0d0d0d;color:#fbbf24}
+.pp-tsec .leg{display:inline-flex;flex-wrap:wrap;gap:12px;letter-spacing:0;text-transform:none;color:#71717a;font-size:10.5px;font-weight:400}
+.pp-tsec .leg i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
+.pp-t .z{color:#3f3f46}
+.pp-t tr.pt td{border-top:1px solid #2a2a2e;border-bottom:1px solid #2a2a2e;font-weight:700}
+.pp-t tr.pt td.a{background:rgba(251,191,36,.16)}
+.pp-t tr.pt td.c{background:rgba(74,222,128,.16)}
+.pp-t tr.pt td.hc{background:#141414;color:#fafafa;font-size:10px;letter-spacing:.12em}
+.pp-t tr.sum td{font-weight:600}
+.pp-t tr.tot td{font-weight:700;border-top:1px solid #2a2a2e}
+.pp-t tr.tot td.hc{background:#141414;color:#fafafa}
+.pp-t tr.tot td.s{background:rgba(161,161,170,.12)}
+.pp-t tr.tot td.m{background:rgba(56,189,248,.14)}
+.pp-t tr.tot td.vv{background:rgba(192,132,252,.1)}
+.pp-t .pl{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:20px}
+.pp-t .pl.ok{color:#4ade80;background:rgba(74,222,128,.14)}
+.pp-t .pl.md{color:#fbbf24;background:rgba(251,191,36,.14)}
+.pp-t .pl.rr{color:#f87171;background:rgba(248,113,113,.14)}
+.pp-t .pl.zz{color:#52525b;background:#1a1a1a}
+.pp-t .sel{box-shadow:inset 0 0 0 999px rgba(255,255,255,.05)}
+.pp-t .tt.l{box-shadow:inset 2px 0 0 #fbbf24}
+.pp-t .sel.tt.l{box-shadow:inset 2px 0 0 #fbbf24,inset 0 0 0 999px rgba(255,255,255,.05)}
+.pp-tvz{padding:24px;text-align:center;font-size:12px;color:#52525b}
+#pp-painel:fullscreen .pp-tab{flex:1;min-height:0;overflow:auto;margin-top:1vh}
+#pp-painel:fullscreen .pp-t{font-size:1.4vh}
+#pp-painel:fullscreen .pp-t th,#pp-painel:fullscreen .pp-t td{padding:.45vh .4vw}
 /* todas do mesmo tamanho: dividem a coluna por igual, até 13vh cada */
 .pp-p{background:#121215;border:1px solid #1c1c20;border-radius:1vh;padding:.8vh .7vw;flex:1 1 0;max-height:13vh;
   display:flex;flex-direction:column;justify-content:center;gap:.7vh;box-sizing:border-box;min-height:0;overflow:hidden}
@@ -364,11 +414,11 @@
         <div class="pp-cards" id="pp-cards"></div>
         <div class="pp-box">
           <div class="pp-bh">
-            <p id="pp-ct">Todas as unidades por hora</p>
+             <p id="pp-ct">Todas as unidades por hora</p>
             <span class="pp-chip" id="pp-chip" style="display:none" onclick="ppEscolhe(null)">Ver todas ✕</span>
-            <div class="pp-lg"><span><i style="background:#fbbf24"></i>Agendados</span><span><i style="background:#4ade80"></i>Confirmados</span></div>
+            <div class="pp-lg"><span><i style="background:#fbbf24"></i>AGD · Agendados</span><span><i style="background:#4ade80"></i>CONF · Confirmados</span></div>
           </div>
-          <div class="pp-graf" id="pp-graf"></div>
+          <div class="pp-tab" id="pp-graf"></div>
         </div>
       </div>
 
@@ -1370,7 +1420,7 @@ function ppDesenha(){
   PP_BAIRROS.forEach(function(b){ bIdx[b.k] = b; });
 
   /* conta por chave: "R:MANAUS" (unidade) e "B:AUGUSTO" (bairro do Pará) */
-  var ag = {}, cf = {}, hMin = 8, hMax = 18, outrasNomes = {};
+  var ag = {}, cf = {}, cm = {}, hMin = 8, hMax = 18, outrasNomes = {};
   function soma(o, key, h){ (o[key] = o[key] || {})[h] = (o[key][h] || 0) + 1; }
   PP_DADOS.forEach(function(r){
     var h = parseInt(String(r.horario || '').trim(), 10);
@@ -1382,6 +1432,13 @@ function ppDesenha(){
     var conf = r.flag === 'CONFIRMADO';
     soma(ag, 'R:' + onde.r, h); if(conf) soma(cf, 'R:' + onde.r, h);
     if(onde.b){ soma(ag, 'B:' + onde.b, h); if(conf) soma(cf, 'B:' + onde.b, h); }
+    /* tabela: a coluna da linha ("X:PARA" = Pará sem bairro do cadastro) e o comparecimento */
+    var tk = onde.b ? 'B:' + onde.b : (onde.r === 'PARA' ? 'X:PARA' : 'R:' + onde.r);
+    if(tk === 'X:PARA'){ soma(ag, tk, h); if(conf) soma(cf, tk, h); }
+    if(r.flag === 'EXAME REALIZADO' || r.flag === 'PATOLOGIA'){
+      soma(cm, 'R:' + onde.r, h);
+      if(tk.charAt(0) !== 'R') soma(cm, tk, h);
+    }
   });
   var hs = [];
   for(var h = hMin; h <= hMax; h++){
@@ -1438,20 +1495,95 @@ function ppDesenha(){
   if(_ppAnima === 'abre') ppAnimaAbre();
   _ppAnima = null;
 
-  /* gráfico: tudo, ou só o cartão clicado */
-  var keys = PP_SEL ? [PP_SEL] : regs.map(function(r){ return 'R:' + r.k; });
-  var aH = hs.map(function(h){ return keys.reduce(function(s, k){ return s + v(ag, k, h); }, 0); });
-  var cH = hs.map(function(h){ return keys.reduce(function(s, k){ return s + v(cf, k, h); }, 0); });
-  var mxG = Math.max.apply(null, [1].concat(aH));
-  function barra(n, cor, txt){
-    return '<div class="pp-bar" style="height:' + (n ? Math.max(2, n / mxG * 100) : 0) + '%;background:' + cor + '">' +
-           (n ? '<span style="color:' + txt + '">' + n + '</span>' : '') + '</div>';
+  /* tabela por hora (no lugar do gráfico): AGD | CONF por hora, TOTAL de cada
+     período, Resumo e Comparecimento (AGS | CMP | CV%).
+     CMP = flag EXAME REALIZADO + PATOLOGIA. Clicar no nome destaca a coluna. */
+  var tCols = PP_BAIRROS.map(function(b){ return {k:'B:' + b.k, nome:b.nome, cor:b.cor, g:'P'}; });
+  if(tot(ag, 'X:PARA')) tCols.push({k:'X:PARA', nome:'Pará (sem unidade)', cor:'#fbbf24', g:'P'});
+  regs.forEach(function(r){
+    if(r.k !== 'PARA') tCols.push({k:'R:' + r.k, nome:r.nome, cor:r.cor, g:'D', dica:r.dica});
+  });
+  tCols.push({k:'TOTAL', nome:'Total', cor:'#fbbf24', g:'T'});
+  function tv(o, c, h){
+    if(c.k !== 'TOTAL') return v(o, c.k, h);
+    return regs.reduce(function(s, r){ return s + v(o, 'R:' + r.k, h); }, 0);
   }
-  document.getElementById('pp-graf').innerHTML = hs.map(function(h, i){
-    return '<div class="pp-col" title="' + h + 'h · ' + aH[i] + ' agendado(s) · ' + cH[i] + ' confirmado(s)">' +
-           '<div class="pp-par">' + barra(aH[i], 'rgba(251,191,36,.85)', '#fbbf24') +
-           barra(cH[i], '#4ade80', '#4ade80') + '</div><div class="pp-hr">' + h + 'h</div></div>';
-  }).join('');
+  function ts(o, c, lista){ return lista.reduce(function(s, h){ return s + tv(o, c, h); }, 0); }
+  function tc(c){
+    var sel = PP_SEL && (PP_SEL === c.k || (PP_SEL === 'R:PARA' && c.g === 'P'));
+    return (sel ? ' sel' : '') + (c.g === 'T' ? ' tt' : '');
+  }
+  function z(n){ return n ? n : '<span class="z">·</span>'; }
+  var hM = hs.filter(function(h){ return h < 13; });
+  var hT = hs.filter(function(h){ return h >= 13; });
+  function tSec(t, extra){
+    return '<tr class="pp-tsec"><td class="hc">' + t + '</td><td colspan="' + (tCols.length * 3) + '">' +
+           (extra || '') + '</td></tr>';
+  }
+  function tSub(rot){
+    return '<tr class="pp-tsub"><th class="hc">' + (rot || '') + '</th>' + tCols.map(function(c){
+      return '<th class="a l' + tc(c) + '">AGD</th><th colspan="2" class="c' + tc(c) + '">CONF</th>';
+    }).join('') + '</tr>';
+  }
+  function tLinha(rot, cls, lista){
+    return '<tr class="' + cls + '"><td class="hc">' + rot + '</td>' + tCols.map(function(c){
+      return '<td class="a l' + tc(c) + '">' + z(ts(ag, c, lista)) + '</td>' +
+             '<td colspan="2" class="c' + tc(c) + '">' + z(ts(cf, c, lista)) + '</td>';
+    }).join('') + '</tr>';
+  }
+  function tBloco(nome, lista){
+    if(!lista.length) return '';
+    var s = tSec(nome + ' · ' + lista[0] + 'h às ' + lista[lista.length - 1] + 'h');
+    lista.forEach(function(h){ s += tLinha(h + 'h', '', [h]); });
+    return s + tLinha('TOTAL', 'pt', lista);
+  }
+  var gP = tCols.filter(function(c){ return c.g === 'P'; }).length;
+  var gD = tCols.filter(function(c){ return c.g === 'D'; }).length;
+  var t = '<table class="pp-t"><thead><tr class="pp-tgrp"><th class="hc"></th>' +
+    (gP ? '<th class="l" colspan="' + (gP * 3) + '">Pará</th>' : '') +
+    (gD ? '<th class="l" colspan="' + (gD * 3) + '">Demais unidades</th>' : '') +
+    '<th class="l" colspan="3"></th></tr><tr class="pp-tun"><th class="hc">Unidade</th>' +
+    tCols.map(function(c){
+      return '<th colspan="3" class="l' + tc(c) + '"' + (c.g === 'T' ? '' : ' data-k="' + esc(c.k) + '"') +
+             (c.dica ? ' title="' + esc(c.dica) + '"' : '') + '><span class="d" style="background:' + c.cor +
+             '"></span>' + esc(c.nome) + '</th>';
+    }).join('') + '</tr>' + tSub('Hora') + '</thead><tbody>';
+  t += tBloco('Manhã', hM) + tBloco('Tarde', hT);
+  var per = [];
+  if(hM.length) per.push(['Manhã', hM]);
+  if(hT.length) per.push(['Tarde', hT]);
+  if(hM.length && hT.length) per.push(['Total', hs]);
+  t += tSec('Resumo') + tSub();
+  per.forEach(function(p){ t += tLinha(p[0], p[0] === 'Total' ? 'tot' : 'sum', p[1]); });
+  t += tSec('Comparecimento', '<span class="leg">' +
+    '<span><i style="background:#d4d4d8"></i>AGS · agendados</span>' +
+    '<span><i style="background:#38bdf8"></i>CMP · exame realizado + patologia</span>' +
+    '<span><i style="background:#c084fc"></i>CV% · CMP ÷ AGS</span>' +
+    '<span><i style="background:#4ade80"></i>50%+</span>' +
+    '<span><i style="background:#fbbf24"></i>25–49%</span>' +
+    '<span><i style="background:#f87171"></i>abaixo de 25%</span></span>');
+  t += '<tr class="pp-tsub"><th class="hc"></th>' + tCols.map(function(c){
+    return '<th class="s l' + tc(c) + '">AGS</th><th class="m' + tc(c) + '">CMP</th><th class="vv' + tc(c) + '">CV%</th>';
+  }).join('') + '</tr>';
+  per.forEach(function(p){
+    t += '<tr class="' + (p[0] === 'Total' ? 'tot' : 'sum') + '"><td class="hc">' + p[0] + '</td>' +
+      tCols.map(function(c){
+        var a = ts(ag, c, p[1]), m = ts(cm, c, p[1]), pc = a ? Math.round(m * 100 / a) : 0;
+        var k = !a ? 'zz' : pc >= 50 ? 'ok' : pc >= 25 ? 'md' : 'rr';
+        return '<td class="s l' + tc(c) + '">' + a + '</td><td class="m' + tc(c) + '">' + m + '</td>' +
+               '<td class="vv' + tc(c) + '"><span class="pl ' + k + '">' + pc + '%</span></td>';
+      }).join('') + '</tr>';
+  });
+  t += '</tbody></table>';
+  var gr = document.getElementById('pp-graf');
+  var sx = gr.scrollLeft;
+  gr.innerHTML = hs.length ? t : '<div class="pp-tvz">Sem agendamentos com horário no período.</div>';
+  gr.scrollLeft = sx;                                   /* atualizou: não volta para o início */
+  if(PP_SEL !== ppDesenha._sel){                        /* clicou numa unidade: rola até ela */
+    var thSel = gr.querySelector('.pp-tun th.sel');
+    if(thSel) gr.scrollLeft = Math.max(0, thSel.offsetLeft - 70);
+  }
+  ppDesenha._sel = PP_SEL;
 
   /* indicadores do topo: sempre todas as unidades */
   var TA = 0, TC = 0, porH = {}, pico = null;
@@ -1489,6 +1621,8 @@ document.addEventListener('click', function(e){
     ppDesenha();
     return;
   }
+  var th = e.target.closest('#pp-graf th[data-k]');
+  if(th){ ppEscolhe(PP_SEL === th.dataset.k ? null : th.dataset.k); return; }
   var c = e.target.closest('#pp-cards .pp-u');
   if(!c) return;
   var k = c.dataset.k;
