@@ -1474,7 +1474,7 @@
         <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
         Desfazer <span class="n"></span>
       </button>
-      <button type="button" class="conf-stat-chip stat-dup" id="bt-dup" onclick="alternaDup()" style="display:none" title="Linhas com o mesmo CLIENTE e o mesmo CONTATO"></button>
+      <button type="button" class="conf-stat-chip stat-dup" id="bt-dup" onclick="alternaDup()" style="display:none" title="Linhas com o mesmo CLIENTE (nome)"></button>
       <button type="button" class="conf-stat-chip stat-cfg" onclick="abreFlagPick(event)" title="Escolher quais flags aparecem nesta linha">⚙ FLAGS</button>`;
     pintaDesfazer();   /* o botao e refeito a cada render: reaplica o estado */
     pintaChipDup(); 
@@ -3897,24 +3897,27 @@ document.addEventListener('keydown', function(e){
   var SO_DUP = false;  /* true = a tabela mostra só as duplicadas */
 
   function calcDup(){
-    /* duplicada = MESMO CLIENTE E MESMO CONTATO. Só o nome igual, ou só o
-       telefone igual (irmãos, mesma família), não conta. Sem contato, nunca. */
-    var grupos = {};
+    /* duplicada = MESMO CLIENTE (o nome), com qualquer telefone ou sem
+       telefone. O CONTATO fica vermelho junto só quando o telefone também é
+       igual ("+55" na frente não conta). */
+    var grupos = {}, tels = {};
     (allConf || []).forEach(function(r){
       var n = _csvChave(r.cliente);
+      if(!n) return;
       var c = String(r.contato == null ? '' : r.contato).replace(/\D/g, '');
-      /* +55 na frente não muda o telefone: "5585998295735" = "85998295735" */
       if(c.length >= 12 && c.slice(0, 2) === '55') c = c.slice(2);
-      if(!n || c.length < 8) return;
-      var k = n + '|' + c;
-      (grupos[k] = grupos[k] || []).push(r.id);
+      (grupos[n] = grupos[n] || []).push(r.id);
+      tels[r.id] = c;
     });
     DUP = {};
     for(var k in grupos){
       var ids = grupos[k];
       if(ids.length < 2) continue;
       ids.forEach(function(id){
-        DUP[id] = {n:true, c:true, com:ids.filter(function(o){ return o !== id; })};
+        var com = ids.filter(function(o){ return o !== id; });
+        var mesmoTel = tels[id].length >= 8 &&
+                       com.some(function(o){ return tels[o] === tels[id]; });
+        DUP[id] = {n:true, c:mesmoTel, com:com};
       });
     }
   }
