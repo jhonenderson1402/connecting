@@ -535,7 +535,7 @@
     font:600 12px Inter,sans-serif; border:1px solid #2a2a2a; background:#1c1c1c; color:#d4d4d8; }
   .lsel-barra .cp{ background:rgba(34,197,94,.13); border-color:rgba(34,197,94,.45); color:#4ade80; }
   .lsel-barra .x{ width:30px; padding:0; color:#71717a; }
-  </style
+  </style>
   <div class="page-content">
     <div class="page-header">
       <div>
@@ -3954,7 +3954,10 @@ document.addEventListener('keydown', function(e){
         showToast('Limpe os filtros para mudar as linhas de lugar.', 'error');
         return;
       }
-      _mv = {ids:LSEL.slice(), alvo:-1, trs:trs};
+      /* igual ao Sheets: o bloco anda o mesmo tanto que o mouse andou a
+         partir da linha onde foi pego */
+      var ini = trs.findIndex(function(t){ return LSEL.indexOf(Number(t.dataset.id)) >= 0; });
+      _mv = {ids:LSEL.slice(), trs:trs, pega:i, ini:ini, n:LSEL.length, para:ini};
       trs.forEach(function(t){
         if(LSEL.indexOf(Number(t.dataset.id)) >= 0) t.classList.add('mv-pega');
       });
@@ -3974,8 +3977,15 @@ document.addEventListener('keydown', function(e){
       var i = _lsLinhaEm(_lsTrs(), e.clientY);
       if(i !== _lsUlt){ _lsUlt = i; lselDe(_lsAnc, i); }
     } else {
-      _mv.alvo = _mvAlvo(_mv.trs, e.clientY);
-      _mvPinta(_mv.trs, _mv.alvo);
+      var lin = _lsLinhaEm(_mv.trs, e.clientY);
+      var para = Math.max(0, Math.min(_mv.trs.length - _mv.n, _mv.ini + (lin - _mv.pega)));
+      if(para !== _mv.para){
+        _mv.para = para;
+        _mvPinta(_mv.trs, -1);
+        /* linha azul onde o bloco vai cair: em cima (subindo) ou embaixo (descendo) */
+        if(para < _mv.ini) _mv.trs[para].classList.add('mv-antes');
+        else if(para > _mv.ini) _mv.trs[para + _mv.n - 1].classList.add('mv-depois');
+      }
     }
     /* perto da borda da janela, a página rola junto */
     var h = window.innerHeight || 800;
@@ -3990,8 +4000,8 @@ document.addEventListener('keydown', function(e){
       return;
     }
     var m = _mvSolta();
-    if(!m || m.alvo < 0) return;
-    moveBloco(m.ids, m.alvo);
+    if(!m || m.para === m.ini) return;          /* soltou no mesmo lugar */
+    moveBloco(m.ids, m.para);
   });
 
   /* Esc: no meio do arrasto desiste (nada muda); fora dele, desmarca */
@@ -4001,16 +4011,13 @@ document.addEventListener('keydown', function(e){
     if(LSEL.length && !_lsArr) lselLimpa();
   }, true);
 
-  /* alvo = o vão onde soltou (0 = antes da 1ª linha, n = depois da última) */
-  async function moveBloco(ids, alvo){
+  /* para = em que posição o bloco começa depois de mover (0 = no topo) */
+  async function moveBloco(ids, para){
     var tem = {};
     ids.forEach(function(id){ tem[id] = 1; });
     var antes = allConf.map(function(r){ return r.id; });
     var bloco = allConf.filter(function(r){ return tem[r.id]; });
     var resto = allConf.filter(function(r){ return !tem[r.id]; });
-    /* onde cai = quantas linhas NÃO marcadas ficam acima do ponto de soltar */
-    var para = 0;
-    for(var i = 0; i < alvo && i < allConf.length; i++) if(!tem[allConf[i].id]) para++;
     var nova = resto.slice(0, para).concat(bloco, resto.slice(para));
     var depois = nova.map(function(r){ return r.id; });
     if(depois.join(',') === antes.join(',')) return;      /* soltou no mesmo lugar */
