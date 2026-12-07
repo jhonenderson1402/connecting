@@ -85,6 +85,8 @@
     display:grid; place-items:center; font-size:9px; font-weight:700;
     background:var(--secondary); color:var(--p-dim); }
   .pu-page .nm{ overflow:hidden; text-overflow:ellipsis; }
+  .pu-page .org{ font-size:10px; color:var(--p-dim2); margin:2px 0 0 9px; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; max-width:170px; }
   .pu-page .dt{ background:transparent; border:1px solid transparent; color:var(--fg);
     border-radius:7px; height:27px; padding:0 6px; font-size:11.5px; font-family:inherit;
     color-scheme:dark; font-variant-numeric:tabular-nums; }
@@ -250,6 +252,8 @@
 {% block scripts %}
 <script>
 /* ══════════ Punições ══════════ */
+/* todas as unidades do cadastro: quem cuida das punicoes lanca de qualquer uma */
+var PU_UNIDADES = {{ (unidades or []) | tojson }};
 var MESES_PU = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
                 'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 var CORES_PU = ['#a78bfa','#fb923c','#f472b6','#60a5fa','#2dd4bf','#facc15','#f87171','#4ade80'];
@@ -294,7 +298,7 @@ function unidadesDe(nome){
   var u = [];
   EQUIPE.forEach(function(p){
     if((p.name || '').trim() === nome && p.unit && u.indexOf(p.unit) < 0 &&
-       (UNITS.indexOf(p.unit) >= 0)) u.push(p.unit);
+       (PU_UNIDADES.indexOf(p.unit) >= 0)) u.push(p.unit);
   });
   return u;
 }
@@ -459,7 +463,10 @@ function desenha(){
     var celTmk = '<button class="cel js-tmk' + (r.tmk ? '' : ' vz') + (t ? ' trava' : '') + '"' +
       (t ? '' : ' onclick="abreTmk(event,' + id + ')"') + '>' +
       (r.tmk ? '<span class="av">' + inicial(r.tmk) + '</span><span class="nm">' + esc(r.tmk) + '</span>'
-             : '＋ Selecionar colaborador') + '</button>';
+             : '＋ Selecionar colaborador') + '</button>' +
+      /* veio da Confirmacao: de qual atendente e o contato do cliente */
+      ((r.atendente || r.contato) ? '<div class="org">Conf. ' + esc(r.atendente || '—') +
+        (r.contato ? ' · ' + esc(r.contato) : '') + '</div>' : '');
     var celUni = '<button class="cel js-uni' + (r.unidade ? '' : ' vz') + (t ? ' trava' : '') + '"' +
       (t ? '' : ' onclick="abreUnidade(event,' + id + ')"') + '>' +
       (r.unidade ? esc(r.unidade) : '＋ Unidade') + '</button>';
@@ -600,7 +607,7 @@ function abreUnidade(ev, id){
   var r = acha(id);
   if(!r) return;
   var dela = r.tmk ? unidadesDe(r.tmk) : [];
-  var lista = dela.concat(UNITS.filter(function(u){ return dela.indexOf(u) < 0; }));
+  var lista = dela.concat(PU_UNIDADES.filter(function(u){ return dela.indexOf(u) < 0; }));
   menuLista(ev, lista.map(function(u){
     return {v:u, busca:u, html:esc(u) + (dela.indexOf(u) >= 0 ? '<span class="un2">do cadastro</span>' : '')};
   }), function(u){ mudaR(r, 'unidade', u); desenha(); },
