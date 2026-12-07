@@ -1852,55 +1852,111 @@ def _todas_unidades():
         return UNITS_FALLBACK
 
 
-def _resolve_tmk_conf(conf):
-    """Da linha da Confirmacao: o nome do TMK como esta no cadastro, a unidade
-    do Comparecimento (onde a punicao vai cair) e a lider dessa unidade.
-    O que nao der para descobrir volta vazio — a pessoa completa na aba
-    Punicoes. Nunca inventa."""
-    import re as _re
-    equipe = [e for e in (db.get_employees(active=True) or []) if (e.get('name') or '').strip()]
-    alvo = _sem_acento(conf.get('tmk'))
-    nome, unidades = (conf.get('tmk') or '').strip(), []
-    for e in equipe:
-        if _sem_acento(e['name']) == alvo:
-            nome = e['name'].strip()
-            if e.get('unit') and e['unit'] not in unidades:
-                unidades.append(e['unit'])
+def _pun_equipe():
+    """Todos os funcionarios ativos, um por unidade em que estao — so das
+    unidades que existem no cadastro."""
     validas = _todas_unidades()
-    unidades = [u for u in unidades if u in validas]
+    out = []
+    for e in (db.get_employees(active=True) or []):
+        nome = ' '.join(str(e.get('name') or '').split())
+        if nome and e.get('unit') in validas:
+            out.append({'nome': nome, 'unidade': e['unit'],
+                        'lider': (e.get('funcao') or '') == 'LIDER'})
+    out.sort(key=lambda x: (_sem_acento(x['nome']), x['unidade']))
+    return out
 
-    # a unidade da planilha ("RONDÔNIA - PV", "Marabá"...) traduzida para a do sistema
+
+def _pun_lider_da(unidade, equipe):
+    for e in equipe:
+        if e['unidade'] == unidade and e['lider']:
+            return e['nome'].upper()
+    return ''
+
+
+def _pun_unidade_planilha(conf):
+    """A unidade da planilha ("RONDÔNIA - PV", "Marabá"...) traduzida para a
+    do sistema. '' quando nao da para saber."""
+    import re as _re
+    validas = _todas_unidades()
+
     def _chave(t):
         k = _re.sub(r'\s*-\s*[A-Z]{2,3}$', '', _sem_acento(t))
         return k.replace('SAO LUIZ', 'SAO LUIS')
     k = _chave(conf.get('unidade'))
-    da_planilha = ''
+    if not k:
+        return ''
     for u in validas:
         if _chave(u) == k:
-            da_planilha = u
-    if not da_planilha and k:
-        try:
-            for uni, bairros in (db.get_bairros_por_unidade() or {}).items():
-                if uni in validas and any(_chave(b) == k for b in (bairros or [])):
-                    da_planilha = uni
-                    break
-        except Exception:
-            pass
+            return u
+    try:
+        for uni, bairros in (db.get_bairros_por_unidade() or {}).items():
+            if uni in validas and any(_chave(b) == k for b in (bairros or [])):
+                return uni
+    except Exception:
+        pass
+    return ''
 
+
+def _pun_escolhe_unidade(unidades, preferida):
+    """Em qual unidade a punicao cai, entre as que a pessoa esta no cadastro."""
+    if preferida and preferida in unidades:
+        return preferida
     if len(unidades) == 1:
-        unidade = unidades[0]
-    elif da_planilha and (not unidades or da_planilha in unidades):
-        unidade = da_planilha
-    else:
-        unidade = ''          # em mais de uma unidade: ela escolhe na aba Punicoes
+        return unidades[0]
+    return ''              # em mais de uma unidade: escolhe na aba Punicoes
 
-    lider = ''
-    if unidade:
-        for e in equipe:
-            if e.get('unit') == unidade and (e.get('funcao') or '') == 'LIDER':
-                lider = e['name'].strip()
-                break
-    return nome, unidade, lider
+
+def _resolve_tmk_conf(conf):
+    """Da linha da Confirmacao, quem e o TMK NO CADASTRO.
+
+    1) nome igual ao do cadastro (sem ligar para acento e maiuscula);
+    2) senao, o primeiro nome, dentro da unidade da planilha — e so se for
+       UMA pessoa so ("ANDRE DA SILVA" em RONDONIA -> o unico Andre de la).
+    Nao achou: achou=False e tmk vazio. Nunca grava o nome da planilha como
+    TMK — ele nao existe no Comparecimento e a punicao sumiria."""
+    equipe = _pun_equipe()
+    da_planilha = _pun_unidade_planilha(conf)
+    alvo = _sem_acento(conf.get('tmk'))
+    nome = ''
+    if alvo:
+        iguais = {e['nome'] for e in equipe if _sem_acento(e['nome']) == alvo}
+        if len(iguais) == 1:
+            nome = iguais.pop()
+        elif da_planilha:
+            primeiro = alvo.split()[0]
+            nomes = {e['nome'] for e in equipe
+                     if e['unidade'] == da_planilha
+                     and _sem_acento(e['nome']).split()[0] == primeiro}
+            if len(nomes) == 1:
+                nome = nomes.pop()
+    if nome:
+        unidades = [e['unidade'] for e in equipe if e['nome'] == nome]
+        unidade = _pun_escolhe_unidade(unidades, da_planilha)
+    else:
+        unidade = da_planilha
+    return {'achou': bool(nome), 'tmk': nome, 'unidade': unidade,
+            'lider': _pun_lider_da(unidade, equipe) if unidade else '',
+            'planilha': (conf.get('tmk') or '').strip(), 'equipe': equipe}
+
+
+@app.route('/api/punicoes/conf_tmk/<int:cid>', methods=['GET'])
+@login_required
+def api_punicoes_conf_tmk(cid):
+    """Ao abrir o "+": quem o sistema achou no cadastro. Se nao achou, manda
+    a lista de todos os funcionarios para ela procurar e escolher."""
+    if not _ve_mais_punicao():
+        return _err('Sem permissao.', 403)
+    conf = db.get_confirmacao(cid)
+    if not conf:
+        return _err('Essa linha nao existe mais na Confirmacao.', 404)
+    r = _resolve_tmk_conf(conf)
+    if r['achou']:
+        r.pop('equipe')
+    else:
+        r['equipe'] = [{'nome': e['nome'], 'unidade': e['unidade'],
+                        'lider': _pun_lider_da(e['unidade'], r['equipe'])}
+                       for e in r['equipe']]
+    return jsonify(r)
 
 
 @app.route('/api/punicoes/da_confirmacao', methods=['POST'])
@@ -1919,7 +1975,21 @@ def api_punicao_da_confirmacao():
     conf = db.get_confirmacao(cid)
     if not conf:
         return _err('Essa linha nao existe mais na Confirmacao.', 404)
-    nome, unidade, lider = _resolve_tmk_conf(conf)
+    r = _resolve_tmk_conf(conf)
+    escolhido = ' '.join(str(d.get('tmk') or '').split())
+    if escolhido:
+        # ela escolheu na busca: tem que ser alguem do cadastro
+        unidades = [e['unidade'] for e in r['equipe'] if e['nome'] == escolhido]
+        if not unidades:
+            return _err('"%s" nao esta no cadastro de funcionarios.' % escolhido)
+        pedida = str(d.get('unidade') or '').strip()
+        unidade = _pun_escolhe_unidade(unidades, pedida if pedida in unidades
+                                       else r['unidade'])
+        nome, lider = escolhido, _pun_lider_da(unidade, r['equipe']) if unidade else ''
+    elif r['achou']:
+        nome, unidade, lider = r['tmk'], r['unidade'], r['lider']
+    else:
+        return _err('Nao achei "%s" no cadastro. Escolha o TMK.' % (r['planilha'] or 'o TMK'))
     try:
         pedido, ja = db.cria_punicao_da_conf(cid, data, {
             'tmk': nome, 'unidade': unidade, 'lider': lider,
