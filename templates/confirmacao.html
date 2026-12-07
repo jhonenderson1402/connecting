@@ -566,6 +566,20 @@
   .pun-pop .cn{ background:#1c1c1f; border:1px solid #2a2a2a; color:#a1a1aa; }
   .pun-pop .en{ background:#7c3aed; border:none; color:#fff; }
   .pun-pop .en:disabled{ opacity:.6; cursor:wait; }
+  .pun-pop{ width:330px; }
+  .pun-pop .ln span.v{ font-weight:600; text-align:right; }
+  .pun-pop .pun-carr{ color:#71717a; font-weight:500; }
+  .pun-pop .ln .v .pun-ok{ display:inline-block; margin-left:6px; font-size:10px; font-weight:700;
+    letter-spacing:0; color:#4ade80; background:rgba(34,197,94,.12); border-radius:5px; padding:1px 6px; }
+  .pun-pop .ln .v .pun-orig{ display:block; font-size:10.5px; font-weight:500; letter-spacing:0;
+    color:#71717a; margin-top:3px; }
+  .pun-pop .ln .v .pun-orig b{ color:#a1a1aa; font-weight:600; }
+  .pun-pop .ln .v .pun-aviso{ color:#fbbf24; }
+  /* sem achar no cadastro: o TMK vira a busca, ocupando a linha inteira */
+  .pun-pop .ln.pun-busca{ display:block; }
+  .pun-pop .ln.pun-busca > span:first-child{ display:block; margin-bottom:6px; }
+  .pun-pop .ln.pun-busca span.v{ display:block; text-align:left; }
+  .pun-pop .cdd, .pun-pop .cdd-bt{ width:100%; }
   </style>
   <div class="page-content">
     <div class="page-header">
@@ -4991,9 +5005,13 @@ document.addEventListener('keydown', function(e){
     pintaPun();
   }
 
-  function fechaPun(){ if(_punPop){ _punPop.remove(); _punPop = null; } }
+  function fechaPun(){
+    if(!_punPop) return;
+    if(typeof fechaDropdowns === 'function') fechaDropdowns();   /* a lista do TMK, se aberta */
+    _punPop.remove(); _punPop = null;
+  }
   document.addEventListener('click', function(e){
-    if(_punPop && !e.target.closest('.pun-pop')) fechaPun();
+    if(_punPop && !e.target.closest('.pun-pop') && !e.target.closest('.cdd-menu')) fechaPun();
   });
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape') fechaPun(); });
 
@@ -5003,56 +5021,134 @@ document.addEventListener('keydown', function(e){
            String(d.getDate()).padStart(2,'0');
   }
 
+  /* o quadro mudou de altura (carregou o TMK): continua inteiro na tela */
+  function posPun(m, b){
+    var alt = m.offsetHeight || 360;
+    m.style.left = Math.min(b.right + 8, (window.innerWidth || 1200) - 340) + 'px';
+    m.style.top  = Math.max(8, Math.min(b.top - 10, (window.innerHeight || 800) - alt - 8)) + 'px';
+  }
+
+  function _punChave(s){
+    return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g,'')
+           .replace(/\s+/g,' ').trim().toUpperCase();
+  }
+
+  /* O TMK que vai para a Punição é SEMPRE alguém do cadastro — é esse nome que
+     o Comparecimento usa. Se o nome da planilha bateu com o cadastro, ele já
+     vem pronto. Se não bateu, aparece a busca com todos os funcionários e o
+     Enviar só libera depois de escolher. */
   function abrePun(ev, id){
     ev.stopPropagation();
     fechaPun();
     var r = (allConf || []).find(function(x){ return x.id === id; });
     if(!r) return;
     var e = PUN_ENV[id];
+    var b = ev.currentTarget.getBoundingClientRect();
     var st = {pendente:'AGUARDANDO APROVAÇÃO', aprovada:'APROVADA', recusada:'RECUSADA'};
     var m = document.createElement('div');
     m.className = 'pun-pop';
     m.innerHTML =
       '<h3>⚖ ' + (e ? 'Já enviada para Punições' : 'Enviar para Punições') + '</h3>' +
       '<div class="ln"><span>ATENDENTE</span><span>' + esc(r.atendente || ATENDENTE || '—') + '</span></div>' +
-      '<div class="ln"><span>TMK</span><span>' + esc(r.tmk || '—') + '</span></div>' +
-      '<div class="ln"><span>UNIDADE</span><span>' + esc(r.unidade || '—') + '</span></div>' +
+      '<div class="ln pun-tm"><span>TMK</span><span class="v">' +
+        (e ? esc(e.tmk || r.tmk || '—') : '<i class="pun-carr">procurando no cadastro…</i>') + '</span></div>' +
+      '<div class="ln"><span>UNIDADE</span><span class="v pun-uni">' + esc(e ? (e.unidade || '—') : '…') + '</span></div>' +
+      (e ? '' : '<div class="ln"><span>LÍDER</span><span class="v pun-lid">…</span></div>') +
       '<div class="ln"><span>CONTATO</span><span>' + esc(r.contato || '—') + '</span></div>' +
       (e ? '<div class="ln"><span>SITUAÇÃO</span><span>' + (st[e.status] || e.status) + '</span></div>' : '') +
       '<div class="lb">OBSERVAÇÃO (vai para a Punição)</div>' +
       '<textarea placeholder="Comente o motivo da punição..."' + (e ? ' disabled' : '') + '>' +
         esc(e ? e.obs : '') + '</textarea>' +
-      '<div class="info">' + (e
-        ? 'Para mudar alguma coisa, ajuste direto na aba Punições.'
-        : 'Chega na aba Punições como AGUARDANDO, com a data de hoje. Lá escolhem o motivo e quantos comparecimentos ela perde.') +
-      '</div>' +
+      '<div class="info">' + (e ? 'Para mudar alguma coisa, ajuste direto na aba Punições.' : '') + '</div>' +
       '<div class="bts"><button type="button" class="cn">' + (e ? 'Fechar' : 'Cancelar') + '</button>' +
-        (e ? '' : '<button type="button" class="en">Enviar</button>') + '</div>';
+        (e ? '' : '<button type="button" class="en" disabled>Enviar</button>') + '</div>';
     document.body.appendChild(m);
     _punPop = m;
-    var b = ev.currentTarget.getBoundingClientRect();
-    var alt = m.offsetHeight || 330;
-    m.style.left = Math.min(b.right + 8, (window.innerWidth || 1200) - 320) + 'px';
-    m.style.top  = Math.max(8, Math.min(b.top - 10, (window.innerHeight || 800) - alt - 8)) + 'px';
+    posPun(m, b);
     m.querySelector('.cn').onclick = fechaPun;
-    var ta = m.querySelector('textarea');
-    var en = m.querySelector('.en');
-    if(en){
-      en.onclick = function(){ enviaPun(id, ta.value, en); };
-      setTimeout(function(){ ta.focus(); }, 0);
-    }
+    if(e) return;
+
+    var ta = m.querySelector('textarea'), en = m.querySelector('.en');
+    var info = m.querySelector('.info');
+    var esc_ = {tmk:'', unidade:''};       /* o que ela escolheu na busca */
+    en.onclick = function(){ enviaPun(id, ta.value, en, esc_); };
+
+    fetch('/api/punicoes/conf_tmk/' + id).then(function(x){
+      return x.json().then(function(d){ return {ok:x.ok, d:d}; });
+    }).then(function(res){
+      if(_punPop !== m) return;            /* fechou ou abriu outra linha */
+      var d = res.d || {};
+      if(!res.ok){ info.textContent = d.error || 'Não consegui consultar o cadastro.'; return; }
+      var vTmk = m.querySelector('.pun-tm .v'), vUni = m.querySelector('.pun-uni'),
+          vLid = m.querySelector('.pun-lid');
+      var plan = d.planilha && _punChave(d.planilha) !== _punChave(d.tmk)
+        ? '<span class="pun-orig">na planilha: ' + esc(d.planilha) + '</span>' : '';
+
+      if(d.achou){
+        /* bateu com o cadastro: vem pronto, sem pedir nada */
+        vTmk.innerHTML = esc(d.tmk) + '<span class="pun-ok">✓ cadastro</span>' + plan;
+        vUni.textContent = d.unidade || '— escolher na aba Punições';
+        vLid.textContent = d.lider || '—';
+        info.textContent = 'Chega na aba Punições como AGUARDANDO, já no nome de ' + d.tmk +
+                           ', com a data de hoje. Lá escolhem o motivo e quantos comparecimentos ela perde.';
+        en.disabled = false;
+        posPun(m, b);
+        setTimeout(function(){ ta.focus(); }, 0);
+        return;
+      }
+
+      /* não bateu: busca com TODOS os funcionários do cadastro */
+      var eq = d.equipe || [];
+      m.querySelector('.pun-tm').classList.add('pun-busca');
+      vTmk.innerHTML = '<select id="pun-tmk"><option value="">— Escolher TMK do cadastro —</option>' +
+        eq.map(function(p, i){
+          return '<option value="' + i + '">' + esc(p.nome) + ' — ' + esc(p.unidade) + '</option>';
+        }).join('') + '</select>' +
+        '<span class="pun-orig">na planilha: <b>' + esc(d.planilha || '—') + '</b> · ' +
+        '<span class="pun-aviso">não achei no cadastro — procure e escolha</span></span>';
+      vUni.textContent = d.unidade || '—';
+      vLid.textContent = d.lider || '—';
+      info.textContent = 'Escolha o TMK para liberar o Enviar.';
+      var sel = document.getElementById('pun-tmk');
+      sel.addEventListener('change', function(){
+        var p = eq[Number(sel.value)];
+        if(sel.value === '' || !p){
+          esc_.tmk = ''; esc_.unidade = ''; en.disabled = true;
+          info.textContent = 'Escolha o TMK para liberar o Enviar.';
+          return;
+        }
+        esc_.tmk = p.nome; esc_.unidade = p.unidade;
+        vUni.textContent = p.unidade;      /* a punição cai na unidade dela */
+        vLid.textContent = p.lider || '—';
+        en.disabled = false;
+        info.textContent = 'Chega na aba Punições como AGUARDANDO, já no nome de ' + p.nome +
+                           ', com a data de hoje.';
+      });
+      ligaDropdown('pun-tmk', 'DIGITE O NOME DO TMK');
+      posPun(m, b);
+      /* já abre a busca */
+      setTimeout(function(){
+        var bt = m.querySelector('.cdd-bt');
+        if(bt && _punPop === m) bt.click();
+      }, 60);
+    }).catch(function(){
+      if(_punPop === m) info.textContent = 'Não consegui consultar o cadastro.';
+    });
   }
 
-  async function enviaPun(id, obs, bt){
+  async function enviaPun(id, obs, bt, escolha){
     bt.disabled = true;
+    var corpo = {conf_id:id, obs:String(obs || '').trim(), data:hojeIso()};
+    if(escolha && escolha.tmk){ corpo.tmk = escolha.tmk; corpo.unidade = escolha.unidade; }
     try{
       var res = await fetch('/api/punicoes/da_confirmacao', {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({conf_id:id, obs:String(obs || '').trim(), data:hojeIso()})
+        body: JSON.stringify(corpo)
       });
       var d = await res.json().catch(function(){ return {}; });
       if(!res.ok){ showToast(d.error || 'Não consegui enviar.', 'error'); bt.disabled = false; return; }
-      PUN_ENV[id] = {id:d.id, status:d.status, obs:d.obs, qtd:d.qtd, data:d.data};
+      PUN_ENV[id] = {id:d.id, status:d.status, obs:d.obs, qtd:d.qtd, data:d.data,
+                     tmk:d.tmk, unidade:d.unidade};
       fechaPun();
       pintaPun();
       showToast(d.ja_existia ? 'Essa linha já estava em Punições.'
