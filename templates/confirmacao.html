@@ -2268,7 +2268,9 @@ document.addEventListener('keydown', function(e){
       function ctrlConta(){
         var vez = ++_ctrlVez;
         var u = ctrlUni();
-        if(!u.porUnidade){ ctrlContaLinhas(null, ''); return; }
+        /* PARÁ também soma todas as atendentes e todas as unidades do Pará */
+        var grupo = u.porUnidade || (_ctrlUniChave(u.nome) === 'PARA' ? u.nome : '');
+        if(!grupo){ ctrlContaLinhas(null, ''); return; }
         var p = String(document.getElementById('ctrl-dia').value || '').split('-');
         if(p.length !== 3){ ctrlContaLinhas([], ''); return; }
         var br = p[2] + '/' + p[1] + '/' + p[0];
@@ -2280,12 +2282,13 @@ document.addEventListener('keydown', function(e){
           if(vez !== _ctrlVez) return;   /* trocou unidade ou data no meio: vale a última */
           var mapa = res[1] || {};
           var ch = Object.keys(mapa).find(function(k){
-            return _csvChave(k) === _csvChave(u.porUnidade);
+            return _csvChave(k) === _csvChave(grupo);
           });
           var ok = {};
           (ch ? (mapa[ch] || []) : []).forEach(function(b){ if(b) ok[_csvChave(b)] = true; });
           var linhas = (Array.isArray(res[0]) ? res[0] : []).filter(function(r){
-            return ok[_csvChave(padronizaUnidade(_csvLimpa(r.unidade, true)))];
+            var k = _csvChave(padronizaUnidade(_csvLimpa(r.unidade, true)));
+            return ok[k] || (!u.porUnidade && k === 'PARA');
           });
           ctrlContaLinhas(linhas, ' de todas as atendentes');
         }).catch(function(){ if(vez === _ctrlVez) ctrlContaLinhas([], ''); });
