@@ -323,6 +323,22 @@ def _casa_personalizado():
     return '/'      # nada liberado: o painel vazio, que nao redireciona
 
 
+def _casa_confirmacao():
+    """Para onde mandar quem foi barrado DENTRO da Confirmacao.
+
+    Fica na Confirmacao: Analise Geral se tiver, senao a primeira atendente
+    liberada que existe no cadastro. So se nao tiver nada da Confirmacao cai
+    na casa geral. Antes ia sempre para a casa geral, que testa primeiro as
+    telas do agendamento — quem tinha Troca CRM marcada era jogada para la.
+    """
+    if _perm_sessao().get('conf_geral'):
+        return '/confirmacao'
+    for nome in _atendentes():
+        if str(nome).strip():
+            return '/confirmacao/' + quote(str(nome).strip(), safe='')
+    return _casa_personalizado()
+
+
 def _guarda_personalizado(path):
     """Fecha as telas que esta pessoa nao marcou. None = pode passar.
 
@@ -357,7 +373,7 @@ def _guarda_personalizado(path):
                 return None
         if _wants_json():
             return _err('Sem permissao para esta tela.', 403)
-        return redirect(_casa_personalizado())
+        return redirect(_casa_confirmacao())
 
         return None
 
