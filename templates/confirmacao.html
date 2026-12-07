@@ -535,6 +535,37 @@
     font:600 12px Inter,sans-serif; border:1px solid #2a2a2a; background:#1c1c1c; color:#d4d4d8; }
   .lsel-barra .cp{ background:rgba(34,197,94,.13); border-color:rgba(34,197,94,.45); color:#4ade80; }
   .lsel-barra .x{ width:30px; padding:0; color:#71717a; }
+  /* ══════ Punições: o "+" ao lado do número (só para quem cuida delas) ══════
+     Mora DENTRO da célula do número, e não numa coluna nova: vários pedaços
+     da tela contam as colunas pela posição (o CONTATO é a 8ª), e uma coluna a
+     mais na frente faria todos apontarem para a célula errada. */
+  body.pode-punir .th-num, body.pode-punir .td-num{ width:76px; min-width:76px; }
+  .td-num .pun-mais{ float:left; width:22px; height:22px; margin:-2px 0 0 -1px;
+    border-radius:6px; border:1.5px solid #7c3aed; background:#fff; color:#7c3aed;
+    font:800 15px/1 Inter,sans-serif; cursor:pointer; display:inline-flex;
+    align-items:center; justify-content:center; padding:0; transition:all .12s; }
+  .td-num .pun-mais:hover{ background:#7c3aed; color:#fff; }
+  .td-num .pun-mais.ok{ background:#16a34a; border-color:#16a34a; color:#fff; font-size:12px; }
+  .td-num .pun-mais.ok.r{ background:#71717a; border-color:#71717a; }
+  .pun-pop{ position:fixed; z-index:2147483000; width:310px; background:#141416;
+    border:1px solid #7c3aed; border-radius:12px; padding:14px; color:#e4e4e7;
+    box-shadow:0 18px 40px rgba(0,0,0,.6); font-family:Inter,sans-serif; }
+  .pun-pop h3{ margin:0 0 10px; font-size:13px; color:#c4b5fd; }
+  .pun-pop .ln{ display:flex; justify-content:space-between; gap:10px; padding:5px 0;
+    border-bottom:1px dashed #27272a; font-size:12px; }
+  .pun-pop .ln span:first-child{ color:#71717a; font-size:10.5px; letter-spacing:.08em; font-weight:700; }
+  .pun-pop .ln span:last-child{ font-weight:600; text-align:right; }
+  .pun-pop .lb{ font-size:10px; color:#71717a; letter-spacing:.08em; font-weight:700; margin:10px 0 0; }
+  .pun-pop textarea{ width:100%; min-height:56px; margin-top:6px; background:#0f0f11;
+    border:1px solid #3b2a6b; border-radius:8px; color:#e4e4e7; font:12px Inter,sans-serif;
+    padding:7px 9px; resize:vertical; box-sizing:border-box; }
+  .pun-pop textarea:focus{ outline:none; border-color:#7c3aed; }
+  .pun-pop .info{ font-size:11px; color:#71717a; margin-top:8px; line-height:1.45; }
+  .pun-pop .bts{ display:flex; gap:8px; justify-content:flex-end; margin-top:10px; }
+  .pun-pop button{ height:32px; padding:0 14px; border-radius:8px; font:700 12px Inter,sans-serif; cursor:pointer; }
+  .pun-pop .cn{ background:#1c1c1f; border:1px solid #2a2a2a; color:#a1a1aa; }
+  .pun-pop .en{ background:#7c3aed; border:none; color:#fff; }
+  .pun-pop .en:disabled{ opacity:.6; cursor:wait; }
   </style>
   <div class="page-content">
     <div class="page-header">
@@ -943,6 +974,8 @@
   {% block scripts %}
   <script>
   const ATENDENTE = {{ atendente | tojson }};  // null ou 'VIVIANE' etc.
+  /* so quem tem a tela PUNICOES marcada no cadastro ve o "+" de cada linha */
+  const PODE_PUNIR = {{ (pode_punir or false) | tojson }};
   // Sufixo de query string com a atendente atual (vazio na tela "Análise Geral")
   const AT_QS = ATENDENTE ? `&atendente=${encodeURIComponent(ATENDENTE)}` : '';
   const FLAGS = [
@@ -1017,6 +1050,7 @@
     document.getElementById('btn-clear').style.display = allConf.length > 0 ? '' : 'none';
     marcarDiasComDados();
     carregaIncl();      /* a caixa INCLUSÕES sempre mostra o dia que está na tela */
+    carregaEnviadas();  /* o "+" verde das linhas que já foram para Punições */
   }
   // Pinta de verde, no seletor de DIA, os dias com registros (desta atendente) no mês/ano atual
   async function marcarDiasComDados() {
@@ -1437,7 +1471,7 @@
     const ed = (campo, val, extra) =>
       `<td class="ed cel" contenteditable="true" spellcheck="false" data-c="${campo}" data-id="${r.id}" data-r="${i}"${extra||''}>${esc(val||'')}</td>`;
     return `<tr data-id="${r.id}">
-      <td class="td-num" title="Arraste para mudar a linha de lugar">${i+1}</td>
+      <td class="td-num" title="Arraste para mudar a linha de lugar">${PODE_PUNIR ? botaoPun(r.id) : ''}${i+1}</td>
       ${ed('mes', r.mes)}
       ${ed('data_str', r.data_str)}
       ${ed('cliente', r.cliente, ` title="${esc(r.cliente)}"`)}
@@ -4916,7 +4950,120 @@ document.addEventListener('keydown', function(e){
       showToast(r.salvos + ' telefone(s) recuperado(s) do formato 5,59E+12.');
     }, 1800);
   }, true);
+  /* ══════ Enviar a linha para PUNIÇÕES (o "+" ao lado do número) ══════════
+     Só existe para quem tem a tela PUNIÇÕES marcada no cadastro (PODE_PUNIR);
+     o servidor confere de novo antes de gravar. O quadro mostra o que vai —
+     atendente, TMK, unidade e contato — e a observação digitada aqui vira a
+     OBSERVAÇÃO da punição. Linha já enviada fica com ✓ verde e, clicando,
+     mostra o que foi. */
+  var PUN_ENV = {};     /* id da linha -> o pedido criado em Punições */
+  var _punPop = null;
 
+  function botaoPun(id){
+    var e = PUN_ENV[id];
+    if(e) return '<button type="button" class="pun-mais ok' + (e.status === 'recusada' ? ' r' : '') +
+      '" title="Já enviada para Punições" onmousedown="event.stopPropagation()" ' +
+      'onclick="abrePun(event,' + id + ')">✓</button>';
+    return '<button type="button" class="pun-mais" title="Enviar para Punições" ' +
+      'onmousedown="event.stopPropagation()" onclick="abrePun(event,' + id + ')">+</button>';
+  }
+
+  /* troca só os botões: redesenhar a tabela inteira perderia a seleção */
+  function pintaPun(){
+    if(!PODE_PUNIR) return;
+    document.querySelectorAll('#conf-tbody tr[data-id]').forEach(function(tr){
+      var b = tr.querySelector('.pun-mais');
+      if(!b) return;
+      var tmp = document.createElement('span');
+      tmp.innerHTML = botaoPun(Number(tr.dataset.id));
+      b.replaceWith(tmp.firstChild);
+    });
+  }
+
+  async function carregaEnviadas(){
+    if(!PODE_PUNIR) return;
+    var ids = (allConf || []).map(function(r){ return r.id; });
+    if(!ids.length){ PUN_ENV = {}; return; }
+    try{
+      var r = await fetch('/api/punicoes/conf_enviadas?ids=' + ids.join(','));
+      PUN_ENV = r.ok ? await r.json() : {};
+    }catch(e){ PUN_ENV = {}; }
+    pintaPun();
+  }
+
+  function fechaPun(){ if(_punPop){ _punPop.remove(); _punPop = null; } }
+  document.addEventListener('click', function(e){
+    if(_punPop && !e.target.closest('.pun-pop')) fechaPun();
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') fechaPun(); });
+
+  function hojeIso(){
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,'0') + '-' +
+           String(d.getDate()).padStart(2,'0');
+  }
+
+  function abrePun(ev, id){
+    ev.stopPropagation();
+    fechaPun();
+    var r = (allConf || []).find(function(x){ return x.id === id; });
+    if(!r) return;
+    var e = PUN_ENV[id];
+    var st = {pendente:'AGUARDANDO APROVAÇÃO', aprovada:'APROVADA', recusada:'RECUSADA'};
+    var m = document.createElement('div');
+    m.className = 'pun-pop';
+    m.innerHTML =
+      '<h3>⚖ ' + (e ? 'Já enviada para Punições' : 'Enviar para Punições') + '</h3>' +
+      '<div class="ln"><span>ATENDENTE</span><span>' + esc(r.atendente || ATENDENTE || '—') + '</span></div>' +
+      '<div class="ln"><span>TMK</span><span>' + esc(r.tmk || '—') + '</span></div>' +
+      '<div class="ln"><span>UNIDADE</span><span>' + esc(r.unidade || '—') + '</span></div>' +
+      '<div class="ln"><span>CONTATO</span><span>' + esc(r.contato || '—') + '</span></div>' +
+      (e ? '<div class="ln"><span>SITUAÇÃO</span><span>' + (st[e.status] || e.status) + '</span></div>' : '') +
+      '<div class="lb">OBSERVAÇÃO (vai para a Punição)</div>' +
+      '<textarea placeholder="Comente o motivo da punição..."' + (e ? ' disabled' : '') + '>' +
+        esc(e ? e.obs : '') + '</textarea>' +
+      '<div class="info">' + (e
+        ? 'Para mudar alguma coisa, ajuste direto na aba Punições.'
+        : 'Chega na aba Punições como AGUARDANDO, com a data de hoje. Lá escolhem o motivo e quantos comparecimentos ela perde.') +
+      '</div>' +
+      '<div class="bts"><button type="button" class="cn">' + (e ? 'Fechar' : 'Cancelar') + '</button>' +
+        (e ? '' : '<button type="button" class="en">Enviar</button>') + '</div>';
+    document.body.appendChild(m);
+    _punPop = m;
+    var b = ev.currentTarget.getBoundingClientRect();
+    var alt = m.offsetHeight || 330;
+    m.style.left = Math.min(b.right + 8, (window.innerWidth || 1200) - 320) + 'px';
+    m.style.top  = Math.max(8, Math.min(b.top - 10, (window.innerHeight || 800) - alt - 8)) + 'px';
+    m.querySelector('.cn').onclick = fechaPun;
+    var ta = m.querySelector('textarea');
+    var en = m.querySelector('.en');
+    if(en){
+      en.onclick = function(){ enviaPun(id, ta.value, en); };
+      setTimeout(function(){ ta.focus(); }, 0);
+    }
+  }
+
+  async function enviaPun(id, obs, bt){
+    bt.disabled = true;
+    try{
+      var res = await fetch('/api/punicoes/da_confirmacao', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({conf_id:id, obs:String(obs || '').trim(), data:hojeIso()})
+      });
+      var d = await res.json().catch(function(){ return {}; });
+      if(!res.ok){ showToast(d.error || 'Não consegui enviar.', 'error'); bt.disabled = false; return; }
+      PUN_ENV[id] = {id:d.id, status:d.status, obs:d.obs, qtd:d.qtd, data:d.data};
+      fechaPun();
+      pintaPun();
+      showToast(d.ja_existia ? 'Essa linha já estava em Punições.'
+        : 'Enviada para Punições: ' + (d.tmk || 'TMK') +
+          (d.unidade ? ' · ' + d.unidade : ' · escolha a unidade lá') + '.');
+    }catch(e){ showToast('Não consegui enviar.', 'error'); bt.disabled = false; }
+  }
+
+  if(PODE_PUNIR) document.addEventListener('DOMContentLoaded', function(){
+    document.body.classList.add('pode-punir');
+  });
   // Detecta Ctrl+V na página e abre modal de paste
   document.addEventListener('paste', (e) => {
     const active = document.activeElement;
