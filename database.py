@@ -960,7 +960,7 @@ def count_users():
 # ---- Acesso personalizado ---------------------------------------------------
 # Guardado como JSON em users.permissoes. So vale quando role == 'personalizado'.
 # Lista vazia = nada liberado. Quem nao e 'personalizado' nao usa isto para nada.
-PERM_TELAS = ('resumo', 'acompanhamento', 'faltas', 'leads', 'leadshh',
+PERM_TELAS = ('resumo', 'acompanhamento', 'faltas', 'punicoes', 'leads', 'leadshh',
               'fechamento', 'crm', 'funcionarios', 'ajustes')
 
 
@@ -2789,3 +2789,65 @@ def _pun_dict_map(m):
             'aplicado_qtd': m['aplicado_qtd'] or 0,
             'atendente': m['atendente'] or '', 'contato': m['contato'] or '',
             'criado_por': m['criado_por'] or ''}
+
+# ---- Punicoes vindas da Confirmacao ----------------------------------------
+# Quem cuida das punicoes clica no "+" de uma linha da Confirmacao: a linha
+# vira um pedido AGUARDANDO na aba Punicoes, com atendente, TMK, unidade,
+# contato e o comentario dela. Uma linha da Confirmacao vira no maximo UM
+# pedido (conf_id) — clicar de novo mostra o que ja foi enviado.
+def get_confirmacao(cid):
+    with SessionLocal() as s:
+        c = s.get(Confirmacao, cid)
+        return _conf_to_dict(c) if c else None
+
+
+def punicoes_por_conf(ids):
+    """{conf_id: {'id','status','criado_em','obs','qtd'}} das linhas ja enviadas."""
+    ids = [int(x) for x in ids if str(x).isdigit()][:3000]
+    if not ids:
+        return {}
+    with SessionLocal() as s:
+        rows = s.scalars(select(PunicaoPedido)
+                         .where(PunicaoPedido.conf_id.in_(ids))).all()
+        return {r.conf_id: {'id': r.id, 'status': r.status or 'pendente',
+                            'criado_em': r.criado_em or '', 'obs': r.obs or '',
+                            'qtd': r.qtd or 0, 'data': r.data}
+                for r in rows}
+
+
+def cria_punicao_da_conf(conf_id, data, campos, quem=''):
+    """Cria o pedido a partir da linha da Confirmacao. Devolve (pedido, ja_existia).
+
+    'campos' vem pronto do app.py (tmk, unidade e lider ja resolvidos contra o
+    cadastro). A data e a do dia em que a pessoa enviou — e ela que vai para o
+    Comparecimento quando a punicao for aprovada.
+    """
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', str(data or '')):
+        raise ValueError("Data invalida.")
+    now = datetime.utcnow().isoformat()
+    with SessionLocal() as s:
+        ja = s.scalar(select(PunicaoPedido).where(PunicaoPedido.conf_id == conf_id))
+        if ja:
+            return _pun_dict(ja), True
+        p = PunicaoPedido(
+            data=data, status='pendente', qtd=1, motivo_id=0,
+            tmk=str(campos.get('tmk') or '')[:200],
+            lider=str(campos.get('lider') or '').upper()[:200],
+            unidade=str(campos.get('unidade') or '')[:100],
+            atendente=str(campos.get('atendente') or '')[:100],
+            contato=str(campos.get('contato') or '')[:100],
+            obs=str(campos.get('obs') or '')[:500],
+            conf_id=conf_id, criado_por=(quem or '')[:200], criado_em=now, updated_at=now)
+        s.add(p)
+        try:
+            s.commit()
+        except IntegrityError:
+            # dois cliques no mesmo instante: o indice unico do banco barra o
+            # segundo, e devolvemos o que ficou gravado
+            s.rollback()
+            ja = s.scalar(select(PunicaoPedido).where(PunicaoPedido.conf_id == conf_id))
+            if ja:
+                return _pun_dict(ja), True
+            raise
+        s.refresh(p)
+        return _pun_dict(p), False
