@@ -2479,3 +2479,313 @@ def delete_crm_token(user_id):
 def conta_crm_tokens():
     with SessionLocal() as s:
         return int(s.scalar(select(func.count(CrmToken.id))) or 0)
+
+# ---- Punicoes (pedido -> aprovacao -> Comparecimento) ---------------------
+# A lider lanca a punicao na aba Punicoes; outra (ou ela mesma) aprova. So a
+# APROVADA vai para a coluna PUNICOES do Comparecimento da unidade, no dia da
+# linha e no nome do TMK — e dali segue o caminho de sempre (rank geral,
+# Acompanhamento TMK, Power BI).
+#
+# O que foi somado fica anotado no proprio pedido (aplicado_*). Desfazer ou
+# recusar depois de aprovada tira EXATAMENTE aquilo, do mesmo lugar, mesmo que
+# alguem tenha mexido no numero na mao no Comparecimento depois.
+class PunicaoMotivo(Base):
+    __tablename__ = 'punicoes_motivos'
+    id    = Column(Integer, primary_key=True, autoincrement=True)
+    nome  = Column(String(80), nullable=False)
+    cor   = Column(String(16), default='#a78bfa')
+    ordem = Column(Integer, default=0)
+
+
+class PunicaoPedido(Base):
+    __tablename__ = 'punicoes_pedidos'
+    id         = Column(Integer, primary_key=True, autoincrement=True)
+    data       = Column(String(10), nullable=False)      # YYYY-MM-DD, vai para o Comparecimento
+    lider      = Column(String(200), default='')
+    tmk        = Column(String(200), default='')
+    unidade    = Column(String(100), default='')
+    motivo_id  = Column(Integer, default=0)
+    qtd        = Column(Integer, default=1)              # comparecimentos que perde
+    obs        = Column(Text, default='')
+    status     = Column(String(12), default='pendente')  # pendente | aprovada | recusada
+    decidido_por = Column(String(200), default='')
+    decidido_em  = Column(String(40), default='')
+    # o que foi somado no Comparecimento ao aprovar (para desfazer certo)
+    aplicado_unidade = Column(String(100), default='')
+    aplicado_data    = Column(String(10), default='')
+    aplicado_nome    = Column(String(200), default='')
+    aplicado_qtd     = Column(Integer, default=0)
+    # para quando a linha vier da Confirmacao (proxima etapa)
+    atendente  = Column(String(100), default='')
+    contato    = Column(String(100), default='')
+    conf_id    = Column(Integer, nullable=True)
+    criado_por = Column(String(200), default='')
+    criado_em  = Column(String(40), default='')
+    updated_at = Column(String(40), default='')
+    # preenchidos pelo gatilho do banco (tg_ids_punicoes_pedidos), igual Faltas
+    colaborador_id = Column(Integer, nullable=True)
+    lider_id       = Column(Integer, nullable=True)
+    __table_args__ = (
+        Index('idx_punped_data', 'data'),
+        Index('idx_punped_status', 'status'),
+    )
+
+
+PUN_STATUS = ('pendente', 'aprovada', 'recusada')
+
+
+def _pun_motivo_dict(m):
+    return {'id': m.id, 'nome': m.nome, 'cor': m.cor or '#a78bfa',
+            'ordem': m.ordem or 0}
+
+
+def get_punicoes_motivos():
+    with SessionLocal() as s:
+        rows = s.scalars(select(PunicaoMotivo)
+                         .order_by(PunicaoMotivo.ordem, PunicaoMotivo.id)).all()
+        return [_pun_motivo_dict(r) for r in rows]
+
+
+def create_punicao_motivo(nome, cor=''):
+    nome = ' '.join(str(nome or '').split()).upper()
+    if not nome:
+        raise ValueError("Digite o nome da flag.")
+    if len(nome) > 80:
+        raise ValueError("Nome muito longo.")
+    cor = str(cor or '').strip()
+    if not re.match(r'^#[0-9A-Fa-f]{6}$', cor):
+        cor = '#a78bfa'
+    with SessionLocal() as s:
+        if s.scalar(select(PunicaoMotivo).where(
+                func.upper(PunicaoMotivo.nome) == nome)):
+            raise ValueError("Ja existe uma flag com esse nome.")
+        prox = (s.scalar(select(func.max(PunicaoMotivo.ordem))) or 0) + 1
+        m = PunicaoMotivo(nome=nome, cor=cor, ordem=prox)
+        s.add(m)
+        s.commit()
+        s.refresh(m)
+        return _pun_motivo_dict(m)
+
+
+def _pun_dict(p):
+    return {'id': p.id, 'data': p.data, 'lider': p.lider or '', 'tmk': p.tmk or '',
+            'unidade': p.unidade or '', 'motivo_id': p.motivo_id or 0,
+            'qtd': p.qtd or 0, 'obs': p.obs or '',
+            'status': p.status or 'pendente',
+            'decidido_por': p.decidido_por or '', 'decidido_em': p.decidido_em or '',
+            'aplicado_qtd': p.aplicado_qtd or 0,
+            'atendente': p.atendente or '', 'contato': p.contato or '',
+            'criado_por': p.criado_por or ''}
+
+
+def get_punicoes_pedidos(ano=None, mes=None, dia=None):
+    if not ano:
+        ini, fim = '0000-01-01', '9999-12-31'
+    elif not mes:
+        ini, fim = '%04d-01-01' % ano, '%04d-12-31' % ano
+    elif dia:
+        ini = fim = '%04d-%02d-%02d' % (ano, mes, dia)
+    else:
+        ini, fim = '%04d-%02d-01' % (ano, mes), '%04d-%02d-31' % (ano, mes)
+    with SessionLocal() as s:
+        rows = s.scalars(
+            select(PunicaoPedido)
+            .where(and_(PunicaoPedido.data >= ini, PunicaoPedido.data <= fim))
+            .order_by(PunicaoPedido.data, PunicaoPedido.id)).all()
+        return [_pun_dict(r) for r in rows]
+
+
+def count_punicoes_pendentes():
+    with SessionLocal() as s:
+        return int(s.scalar(select(func.count(PunicaoPedido.id)).where(
+            PunicaoPedido.status == 'pendente')) or 0)
+
+
+def upsert_punicao_pedido(dados, quem=''):
+    """Cria (sem id) ou atualiza (com id). Linha APROVADA nao muda data, TMK,
+    unidade nem numero — senao o desconto no Comparecimento ficaria errado.
+    Lider, motivo e observacao continuam editaveis."""
+    now = datetime.utcnow().isoformat()
+    try:
+        pid = int(dados.get('id') or 0)
+    except (TypeError, ValueError):
+        pid = 0                      # id provisorio da tela ('n1'...) = novo
+    data = str(dados.get('data') or '').strip()
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', data):
+        raise ValueError("Data invalida. Use YYYY-MM-DD.")
+    tmk     = ' '.join(str(dados.get('tmk') or '').split())[:200]
+    lider   = ' '.join(str(dados.get('lider') or '').split()).upper()[:200]
+    unidade = str(dados.get('unidade') or '').strip()[:100]
+    obs     = str(dados.get('obs') or '')[:500]
+    try:
+        motivo_id = int(dados.get('motivo_id') or 0)
+    except (TypeError, ValueError):
+        motivo_id = 0
+    try:
+        qtd = int(float(dados.get('qtd') or 0))
+    except (TypeError, ValueError):
+        qtd = 0
+    if qtd < 0 or qtd > 99:
+        raise ValueError("A punicao vai de 0 a 99 comparecimentos.")
+
+    with SessionLocal() as s:
+        p = s.scalar(select(PunicaoPedido).where(PunicaoPedido.id == pid)) if pid else None
+        if p is None:
+            p = PunicaoPedido(data=data, status='pendente', criado_por=(quem or '')[:200],
+                              criado_em=now)
+            s.add(p)
+        elif p.status == 'aprovada' and (
+                p.data != data or (p.tmk or '') != tmk or
+                (p.unidade or '') != unidade or (p.qtd or 0) != qtd):
+            raise ValueError("Punicao aprovada: desfaca a aprovacao para mudar "
+                             "data, TMK, unidade ou numero.")
+        p.data = data
+        p.tmk = tmk
+        p.lider = lider
+        p.unidade = unidade
+        p.motivo_id = motivo_id
+        p.qtd = qtd
+        p.obs = obs
+        p.updated_at = now
+        s.commit()
+        s.refresh(p)
+        return _pun_dict(p)
+
+
+def delete_punicao_pedido(pid):
+    with SessionLocal() as s:
+        p = s.scalar(select(PunicaoPedido).where(PunicaoPedido.id == pid))
+        if not p:
+            return
+        if p.status == 'aprovada':
+            raise ValueError("Punicao aprovada: desfaca a aprovacao antes de excluir.")
+        s.delete(p)
+        s.commit()
+
+
+def _pun_soma(cd, nome, delta):
+    """Soma 'delta' em cd['__punicoes__'][nome] (nunca abaixo de 0). O nome e
+    procurado do mesmo jeito que o resto do sistema compara (_nome_chave).
+    Devolve (chave_usada, quanto_mudou_de_verdade)."""
+    pun = cd.get('__punicoes__')
+    if not isinstance(pun, dict):
+        pun = {}
+        cd['__punicoes__'] = pun
+    chave = None
+    for k in pun:
+        if _nome_chave(k) == _nome_chave(nome):
+            chave = k
+            break
+    if chave is None:
+        chave = nome
+    try:
+        atual = int(float(pun.get(chave) or 0))
+    except (TypeError, ValueError):
+        atual = 0
+    novo = max(0, atual + int(delta))
+    pun[chave] = novo
+    return chave, novo - atual
+
+
+def _pun_mexe_comparecimento(conn, unit, date, nome, delta):
+    """Muda a coluna PUNICOES do Comparecimento de um dia. Roda DENTRO da
+    transacao de quem chamou: se o resto falhar, isto tambem volta."""
+    if _eh_postgres():
+        # a mesma trava do gravar_comparecimento: ninguem grava o dia no meio
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"),
+                     {'k': 'dia|' + unit + '|' + date})
+        r = conn.execute(text(
+            "SELECT comparecimento_data FROM appt_periodo(NULL, NULL, :u, :d) LIMIT 1"),
+            {'u': unit, 'd': date}).first()
+        cd = r[0] if r else {}
+        if isinstance(cd, str):
+            cd = _safe_json_loads(cd, {})
+        if not isinstance(cd, dict):
+            cd = {}
+        chave, mudou = _pun_soma(cd, nome, delta)
+        conn.execute(text("SELECT gravar_comparecimento(:u, :d, :c)"),
+                     {'u': unit, 'd': date, 'c': json.dumps(cd, ensure_ascii=False)})
+        return chave, mudou
+    a = conn.execute(select(Appointment.id, Appointment.comparecimento_data).where(
+        and_(Appointment.unit == unit, Appointment.date == date))).first()
+    cd = _safe_json_loads(a[1], {}) if a else {}
+    if not isinstance(cd, dict):
+        cd = {}
+    chave, mudou = _pun_soma(cd, nome, delta)
+    payload = json.dumps(cd, ensure_ascii=False)
+    if a:
+        conn.execute(update(Appointment).where(Appointment.id == a[0])
+                     .values(comparecimento_data=payload))
+    else:
+        conn.execute(insert(Appointment).values(unit=unit, date=date, leader='',
+                                                rows='[]', comparecimento_data=payload))
+    return chave, mudou
+
+
+def decide_punicao(pid, status, quem):
+    """Aprova, recusa ou volta para pendente.
+
+    pendente/recusada -> aprovada : soma no Comparecimento e anota o que somou
+    aprovada -> pendente/recusada : tira exatamente o que foi somado
+    O pedido e o Comparecimento mudam na MESMA transacao: ou os dois, ou nada.
+    """
+    if status not in PUN_STATUS:
+        raise ValueError("Status invalido.")
+    now = datetime.utcnow().isoformat()
+    with engine.begin() as conn:
+        q = select(PunicaoPedido.__table__).where(PunicaoPedido.id == pid)
+        if _eh_postgres():
+            q = q.with_for_update()          # duas lideres no mesmo clique
+        p = conn.execute(q).mappings().first()
+        if not p:
+            raise ValueError("Punicao nao encontrada.")
+        atual = p['status'] or 'pendente'
+        if atual == status:
+            return _pun_dict_map(p)
+        vals = {'status': status, 'updated_at': now}
+
+        if status == 'aprovada':
+            if not (p['tmk'] or '').strip():
+                raise ValueError("Escolha o TMK antes de aprovar.")
+            if not (p['unidade'] or '').strip():
+                raise ValueError("Escolha a unidade antes de aprovar.")
+            if not (p['lider'] or '').strip():
+                raise ValueError("Escolha a lider antes de aprovar.")
+            if not p['motivo_id']:
+                raise ValueError("Escolha o motivo antes de aprovar.")
+            if int(p['qtd'] or 0) <= 0:
+                raise ValueError("Digite quantos comparecimentos ela perde.")
+            chave, mudou = _pun_mexe_comparecimento(
+                conn, p['unidade'], p['data'], p['tmk'], int(p['qtd']))
+            vals.update(aplicado_unidade=p['unidade'], aplicado_data=p['data'],
+                        aplicado_nome=chave, aplicado_qtd=mudou)
+        elif atual == 'aprovada':
+            if int(p['aplicado_qtd'] or 0) > 0:
+                _pun_mexe_comparecimento(
+                    conn, p['aplicado_unidade'] or p['unidade'],
+                    p['aplicado_data'] or p['data'],
+                    p['aplicado_nome'] or p['tmk'], -int(p['aplicado_qtd']))
+            vals.update(aplicado_unidade='', aplicado_data='', aplicado_nome='',
+                        aplicado_qtd=0)
+
+        if status == 'pendente':
+            vals.update(decidido_por='', decidido_em='')
+        else:
+            vals.update(decidido_por=(quem or '')[:200], decidido_em=now)
+        conn.execute(update(PunicaoPedido.__table__)
+                     .where(PunicaoPedido.id == pid).values(**vals))
+        novo = conn.execute(select(PunicaoPedido.__table__)
+                            .where(PunicaoPedido.id == pid)).mappings().first()
+        return _pun_dict_map(novo)
+
+
+def _pun_dict_map(m):
+    return {'id': m['id'], 'data': m['data'], 'lider': m['lider'] or '',
+            'tmk': m['tmk'] or '', 'unidade': m['unidade'] or '',
+            'motivo_id': m['motivo_id'] or 0, 'qtd': m['qtd'] or 0,
+            'obs': m['obs'] or '', 'status': m['status'] or 'pendente',
+            'decidido_por': m['decidido_por'] or '',
+            'decidido_em': m['decidido_em'] or '',
+            'aplicado_qtd': m['aplicado_qtd'] or 0,
+            'atendente': m['atendente'] or '', 'contato': m['contato'] or '',
+            'criado_por': m['criado_por'] or ''}
