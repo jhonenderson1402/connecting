@@ -289,7 +289,7 @@ PERM_ROTAS = (
     ('/acompanhamento-tmk', 'acompanhamento'),
     ('/acompanhamento',     'acompanhamento'),
     ('/faltas',             'faltas'),
-    ('/punicoes',           'faltas'),
+    ('/punicoes',           'punicoes'),
     ('/leads-recebidos',    'leads'),
     ('/leads-hxh',          'leadshh'),
     ('/fechamento',         'fechamento'),
@@ -1202,7 +1202,8 @@ def confirmacao_page(atendente=None):
         atendente = atendente.upper()
         if atendente not in _atendentes():
             return redirect(url_for('confirmacao_analise'))
-    return render_template('confirmacao.html', atendente=atendente, atendentes=_atendentes())
+    return render_template('confirmacao.html', atendente=atendente, atendentes=_atendentes(),
+                           pode_punir=_ve_mais_punicao())
 @app.route('/api/confirmacoes', methods=['GET'])
 @login_required
 def api_list_confirmacoes():
@@ -1736,7 +1737,7 @@ def api_apaga_ocorrencia(oid):
 @app.route('/punicoes')
 @login_required
 def punicoes_page():
-    return render_template('punicoes.html')
+    return render_template('punicoes.html', unidades=_todas_unidades())
 
 
 def _pun_periodo():
@@ -1777,7 +1778,7 @@ def api_punicoes():
 def api_salva_punicao():
     d = request.get_json(silent=True) or {}
     uni = str(d.get('unidade') or '').strip()
-    if uni and uni not in _units():
+    if uni and uni not in _todas_unidades():
         return _err('Unidade invalida: ' + uni)
     try:
         return jsonify(db.upsert_punicao_pedido(d, session.get('username') or ''))
@@ -1827,6 +1828,118 @@ def api_cria_punicao_motivo():
         return jsonify(db.create_punicao_motivo(d.get('nome'), d.get('cor'))), 201
     except ValueError as e:
         return _err(str(e))
+# ── Punicoes vindas da Confirmacao (o "+" da linha) ─────────────────────────
+# So vê o "+" quem e 'personalizado' e tem a tela PUNICOES marcada no cadastro.
+# Quem barra de verdade e esta funcao, nas duas rotas abaixo: esconder o botao
+# na tela e so conforto.
+def _ve_mais_punicao():
+    try:
+        if session.get('role') != 'personalizado':
+            return False
+        return 'punicoes' in {str(t).strip().lower()
+                              for t in (_perm_sessao().get('telas') or [])}
+    except Exception:
+        return False
+
+
+def _todas_unidades():
+    """Todas as unidades do cadastro, sem o recorte do acesso personalizado.
+    Quem cuida das punicoes lanca punicao de qualquer unidade, mesmo sem
+    enxergar o Hora a Hora delas."""
+    try:
+        return [u['nome'] for u in (db.get_unidades() or [])] or UNITS_FALLBACK
+    except Exception:
+        return UNITS_FALLBACK
+
+
+def _resolve_tmk_conf(conf):
+    """Da linha da Confirmacao: o nome do TMK como esta no cadastro, a unidade
+    do Comparecimento (onde a punicao vai cair) e a lider dessa unidade.
+    O que nao der para descobrir volta vazio — a pessoa completa na aba
+    Punicoes. Nunca inventa."""
+    import re as _re
+    equipe = [e for e in (db.get_employees(active=True) or []) if (e.get('name') or '').strip()]
+    alvo = _sem_acento(conf.get('tmk'))
+    nome, unidades = (conf.get('tmk') or '').strip(), []
+    for e in equipe:
+        if _sem_acento(e['name']) == alvo:
+            nome = e['name'].strip()
+            if e.get('unit') and e['unit'] not in unidades:
+                unidades.append(e['unit'])
+    validas = _todas_unidades()
+    unidades = [u for u in unidades if u in validas]
+
+    # a unidade da planilha ("RONDÔNIA - PV", "Marabá"...) traduzida para a do sistema
+    def _chave(t):
+        k = _re.sub(r'\s*-\s*[A-Z]{2,3}$', '', _sem_acento(t))
+        return k.replace('SAO LUIZ', 'SAO LUIS')
+    k = _chave(conf.get('unidade'))
+    da_planilha = ''
+    for u in validas:
+        if _chave(u) == k:
+            da_planilha = u
+    if not da_planilha and k:
+        try:
+            for uni, bairros in (db.get_bairros_por_unidade() or {}).items():
+                if uni in validas and any(_chave(b) == k for b in (bairros or [])):
+                    da_planilha = uni
+                    break
+        except Exception:
+            pass
+
+    if len(unidades) == 1:
+        unidade = unidades[0]
+    elif da_planilha and (not unidades or da_planilha in unidades):
+        unidade = da_planilha
+    else:
+        unidade = ''          # em mais de uma unidade: ela escolhe na aba Punicoes
+
+    lider = ''
+    if unidade:
+        for e in equipe:
+            if e.get('unit') == unidade and (e.get('funcao') or '') == 'LIDER':
+                lider = e['name'].strip()
+                break
+    return nome, unidade, lider
+
+
+@app.route('/api/punicoes/da_confirmacao', methods=['POST'])
+@login_required
+def api_punicao_da_confirmacao():
+    if not _ve_mais_punicao():
+        return _err('Sem permissao para enviar punicoes.', 403)
+    d = request.get_json(silent=True) or {}
+    try:
+        cid = int(d.get('conf_id'))
+    except (TypeError, ValueError):
+        return _err('Linha da confirmacao invalida.')
+    data = str(d.get('data') or '').strip()
+    if not _valid_date(data):
+        data = datetime.now().strftime('%Y-%m-%d')
+    conf = db.get_confirmacao(cid)
+    if not conf:
+        return _err('Essa linha nao existe mais na Confirmacao.', 404)
+    nome, unidade, lider = _resolve_tmk_conf(conf)
+    try:
+        pedido, ja = db.cria_punicao_da_conf(cid, data, {
+            'tmk': nome, 'unidade': unidade, 'lider': lider,
+            'atendente': conf.get('atendente'), 'contato': conf.get('contato'),
+            'obs': str(d.get('obs') or '').strip(),
+        }, session.get('username') or '')
+    except ValueError as e:
+        return _err(str(e))
+    pedido['ja_existia'] = ja
+    return jsonify(pedido), (200 if ja else 201)
+
+
+@app.route('/api/punicoes/conf_enviadas', methods=['GET'])
+@login_required
+def api_punicoes_conf_enviadas():
+    """Quais linhas do dia ja foram enviadas — para pintar o "+" de verde."""
+    if not _ve_mais_punicao():
+        return _err('Sem permissao.', 403)
+    ids = [x for x in (request.args.get('ids') or '').split(',') if x.strip()]
+    return jsonify({str(k): v for k, v in db.punicoes_por_conf(ids).items()})
 @app.route('/acompanhamento-tmk')
 @login_required
 def acompanhamento_tmk_page():
