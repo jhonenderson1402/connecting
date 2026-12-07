@@ -2592,7 +2592,19 @@ def get_punicoes_pedidos(ano=None, mes=None, dia=None):
             select(PunicaoPedido)
             .where(and_(PunicaoPedido.data >= ini, PunicaoPedido.data <= fim))
             .order_by(PunicaoPedido.data, PunicaoPedido.id)).all()
-        return [_pun_dict(r) for r in rows]
+                # veio da Confirmacao: o nome do TMK como estava na planilha, so para
+        # conferencia na tela (o que vale e o TMK do cadastro)
+        cids = [r.conf_id for r in rows if r.conf_id]
+        plan = {}
+        if cids:
+            plan = dict(s.execute(select(Confirmacao.id, Confirmacao.tmk)
+                                  .where(Confirmacao.id.in_(cids))).all())
+        out = []
+        for r in rows:
+            d = _pun_dict(r)
+            d['tmk_planilha'] = (plan.get(r.conf_id) or '').strip() if r.conf_id else ''
+            out.append(d)
+        return out
 
 
 def count_punicoes_pendentes():
@@ -2720,7 +2732,16 @@ def _pun_mexe_comparecimento(conn, unit, date, nome, delta):
         conn.execute(insert(Appointment).values(unit=unit, date=date, leader='',
                                                 rows='[]', comparecimento_data=payload))
     return chave, mudou
-
+def _pun_tmk_no_cadastro(conn, nome, unidade):
+    """O TMK esta no cadastro (ativo) daquela unidade, com esse nome exato?
+    E o nome que o Comparecimento usa: se nao bater, a punicao cairia numa
+    linha que nao aparece em tela nenhuma."""
+    chave = _nome_chave(nome)
+    if not chave or not (unidade or '').strip():
+        return False
+    nomes = conn.execute(select(Employee.name).where(and_(
+        Employee.unit == unidade, Employee.active == 1))).scalars().all()
+    return any(_nome_chave(n) == chave for n in nomes)
 
 def decide_punicao(pid, status, quem):
     """Aprova, recusa ou volta para pendente.
@@ -2755,6 +2776,11 @@ def decide_punicao(pid, status, quem):
                 raise ValueError("Escolha o motivo antes de aprovar.")
             if int(p['qtd'] or 0) <= 0:
                 raise ValueError("Digite quantos comparecimentos ela perde.")
+            if not _pun_tmk_no_cadastro(conn, p['tmk'], p['unidade']):
+                raise ValueError(
+                    '"%s" nao esta no cadastro de funcionarios de %s. Escolha o TMK '
+                    'do cadastro antes de aprovar - senao a punicao nao aparece no '
+                    'Comparecimento dela.' % (p['tmk'], p['unidade']))
             chave, mudou = _pun_mexe_comparecimento(
                 conn, p['unidade'], p['data'], p['tmk'], int(p['qtd']))
             vals.update(aplicado_unidade=p['unidade'], aplicado_data=p['data'],
@@ -2811,7 +2837,8 @@ def punicoes_por_conf(ids):
                          .where(PunicaoPedido.conf_id.in_(ids))).all()
         return {r.conf_id: {'id': r.id, 'status': r.status or 'pendente',
                             'criado_em': r.criado_em or '', 'obs': r.obs or '',
-                            'qtd': r.qtd or 0, 'data': r.data}
+                            'qtd': r.qtd or 0, 'data': r.data,
+                            'tmk': r.tmk or '', 'unidade': r.unidade or ''}
                 for r in rows}
 
 
