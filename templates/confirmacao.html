@@ -2270,7 +2270,8 @@ document.addEventListener('keydown', function(e){
         var u = ctrlUni();
         /* PARÁ também soma todas as atendentes e todas as unidades do Pará */
         var grupo = u.porUnidade || (_ctrlUniChave(u.nome) === 'PARA' ? u.nome : '');
-        if(!grupo){ ctrlContaLinhas(null, ''); return; }
+        /* as outras unidades também somam todas as atendentes: a unidade é
+           separada depois, no ctrlContaLinhas (ctrlDaUnidade) */
         var p = String(document.getElementById('ctrl-dia').value || '').split('-');
         if(p.length !== 3){ ctrlContaLinhas([], ''); return; }
         var br = p[2] + '/' + p[1] + '/' + p[0];
@@ -2286,7 +2287,8 @@ document.addEventListener('keydown', function(e){
           });
           var ok = {};
           (ch ? (mapa[ch] || []) : []).forEach(function(b){ if(b) ok[_csvChave(b)] = true; });
-          var linhas = (Array.isArray(res[0]) ? res[0] : []).filter(function(r){
+          var todas = Array.isArray(res[0]) ? res[0] : [];
+          var linhas = !grupo ? todas : todas.filter(function(r){
             var k = _csvChave(padronizaUnidade(_csvLimpa(r.unidade, true)));
             return ok[k] || (!u.porUnidade && k === 'PARA');
           });
