@@ -275,7 +275,7 @@
         {# Quem nao e 'personalizado' recebe True em tudo, entao o menu
            continua exatamente como era para os papeis de hoje. #}
         {% set ver_acomp = pode('acompanhamento') %}
-        {% set ver_rel = ver_acomp or pode('faltas') or pode('leads') or pode('leadshh')
+        {% set ver_rel = ver_acomp or pode('faltas') or pode('punicoes') or pode('leads') or pode('leadshh')
                          or pode('fechamento') or pode('crm') or pode('funcionarios') %}
         <p class="nav-label">Equipe agendamento</p>
         {% if pode('resumo') %}
@@ -321,7 +321,7 @@
           Faltas / Advertências
         </a>
         {% endif %}
-                {% if pode('faltas') %}
+                    {% if pode('punicoes') %}
         <a href="/punicoes" class="nav-item" data-path="/punicoes">
           <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="M9 12h6"/></svg></span>
           Punições
