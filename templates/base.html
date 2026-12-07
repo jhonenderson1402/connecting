@@ -321,6 +321,32 @@
           Faltas / Advertências
         </a>
         {% endif %}
+                {% if pode('faltas') %}
+        <a href="/punicoes" class="nav-item" data-path="/punicoes">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="M9 12h6"/></svg></span>
+          Punições
+          <span id="pun-badge" style="margin-left:auto;min-width:17px;height:16px;padding:0 5px;border-radius:999px;display:none;place-items:center;font-size:9px;font-weight:800;background:var(--primary);color:var(--primary-fg)">0</span>
+        </a>
+        <script>
+        /* quantas punicoes estao aguardando aprovacao; some quando e zero */
+        (function(){
+          var el = document.getElementById('pun-badge');
+          if(!el) return;
+          function conta(){
+            if(document.hidden) return;
+            fetch('/api/punicoes_pendentes').then(function(r){ return r.ok ? r.json() : null; })
+              .then(function(d){
+                if(!d) return;
+                var n = Number(d.n) || 0;
+                el.textContent = n;
+                el.style.display = n > 0 ? 'grid' : 'none';
+              }).catch(function(){});
+          }
+          conta();
+          setInterval(conta, 60000);
+        })();
+        </script>
+        {% endif %}
         {% if pode('leads') %}
         <a href="/leads-recebidos" class="nav-item" data-path="/leads-recebidos">
           <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg></span>
