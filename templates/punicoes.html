@@ -87,6 +87,12 @@
   .pu-page .nm{ overflow:hidden; text-overflow:ellipsis; }
   .pu-page .org{ font-size:10px; color:var(--p-dim2); margin:2px 0 0 9px; white-space:nowrap;
     overflow:hidden; text-overflow:ellipsis; max-width:170px; }
+  /* TMK fora do cadastro daquela unidade: nao aprova (a punicao nao apareceria
+     no Comparecimento dela) */
+  .pu-page .cel.fora{ border:1px solid rgba(239,68,68,.55); background:rgba(239,68,68,.07); color:#fca5a5; }
+  .pu-page .cel.fora .av{ background:rgba(239,68,68,.18); color:#fca5a5; }
+  .pu-page .alerta{ font-size:10px; color:#f87171; font-weight:600; margin:3px 0 0 9px;
+    white-space:normal; max-width:175px; line-height:1.3; }
   .pu-page .dt{ background:transparent; border:1px solid transparent; color:var(--fg);
     border-radius:7px; height:27px; padding:0 6px; font-size:11.5px; font-family:inherit;
     color-scheme:dark; font-variant-numeric:tabular-nums; }
@@ -280,6 +286,18 @@ function quando(iso){
          ' às ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
 }
 function travada(r){ return r.status === 'aprovada'; }
+/* O TMK esta no cadastro DAQUELA unidade, com esse nome? E o nome que o
+   Comparecimento usa — fora disso a punicao cairia numa linha que nao aparece.
+   '' = tudo certo; senao, o aviso. Sem a equipe carregada, nao acusa nada. */
+function foraDoCadastro(r){
+  if(!r.tmk || !EQUIPE.length) return '';
+  var n = r.tmk.trim().toUpperCase();
+  var dela = EQUIPE.filter(function(p){ return (p.name || '').trim().toUpperCase() === n; });
+  if(!dela.length) return 'não está no cadastro — escolha a pessoa';
+  if(r.unidade && !dela.some(function(p){ return p.unit === r.unidade; }))
+    return 'não está no cadastro de ' + r.unidade + ' — confira a unidade';
+  return '';
+}
 
 /* ── pessoas: uma por nome, com as unidades em que está ── */
 function pessoas(){
@@ -390,7 +408,9 @@ async function decide(id, status, bt){
   if(status === 'aprovada'){
     var falta = !r.lider ? 'a líder' : !r.tmk ? 'o TMK' : !r.unidade ? 'a unidade'
               : !r.motivo_id ? 'o motivo' : !(Number(r.qtd) > 0) ? 'o número da punição' : '';
-    if(falta){ aviso('Preencha ' + falta + ' antes de aprovar.', 'error'); return; }
+  if(falta){ aviso('Preencha ' + falta + ' antes de aprovar.', 'error'); return; }
+    var fora = foraDoCadastro(r);
+    if(fora){ aviso(r.tmk + ' ' + fora + ' antes de aprovar — senão a punição não aparece no Comparecimento dela.', 'error'); return; }
   }
   if(bt) bt.disabled = true;
   /* o que ainda nao foi gravado vai antes da decisao */
@@ -460,13 +480,18 @@ function desenha(){
       : '<input type="date" class="dt" value="' + r.data + '" onchange="if(this.value){muda(' + id + ',\'data\',this.value)}">';
     var celLid = '<button class="cel lid js-lid' + (r.lider ? '' : ' vz') + '" onclick="abreLider(event,' + id + ')">' +
       (r.lider ? esc(r.lider) : '＋ Escolher líder') + '</button>';
-    var celTmk = '<button class="cel js-tmk' + (r.tmk ? '' : ' vz') + (t ? ' trava' : '') + '"' +
+    var fora = t ? '' : foraDoCadastro(r);
+    var plan = (r.tmk_planilha && semAcento(r.tmk_planilha) !== semAcento(r.tmk)) ? r.tmk_planilha : '';
+    var celTmk = '<button class="cel js-tmk' + (r.tmk ? '' : ' vz') + (fora ? ' fora' : '') + (t ? ' trava' : '') + '"' +
       (t ? '' : ' onclick="abreTmk(event,' + id + ')"') + '>' +
       (r.tmk ? '<span class="av">' + inicial(r.tmk) + '</span><span class="nm">' + esc(r.tmk) + '</span>'
              : '＋ Selecionar colaborador') + '</button>' +
-      /* veio da Confirmacao: de qual atendente e o contato do cliente */
+      (fora ? '<div class="alerta">⚠ ' + esc(fora) + '</div>' : '') +
+      /* veio da Confirmacao: de qual atendente, o contato do cliente e o nome
+         do TMK como estava na planilha (so para conferencia) */
       ((r.atendente || r.contato) ? '<div class="org">Conf. ' + esc(r.atendente || '—') +
-        (r.contato ? ' · ' + esc(r.contato) : '') + '</div>' : '');
+        (r.contato ? ' · ' + esc(r.contato) : '') + '</div>' : '') +
+      (plan ? '<div class="org">Planilha: ' + esc(plan) + '</div>' : '');
     var celUni = '<button class="cel js-uni' + (r.unidade ? '' : ' vz') + (t ? ' trava' : '') + '"' +
       (t ? '' : ' onclick="abreUnidade(event,' + id + ')"') + '>' +
       (r.unidade ? esc(r.unidade) : '＋ Unidade') + '</button>';
