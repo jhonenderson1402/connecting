@@ -512,7 +512,30 @@
   .conf-table tbody tr.mv-pega td{ opacity:.45; }
   .conf-table tbody tr.mv-antes td{ box-shadow:inset 0 3px 0 0 #fbbf24; }
   .conf-table tbody tr.mv-depois td{ box-shadow:inset 0 -3px 0 0 #fbbf24; }
-  </style>
+  /* ══════ Selecionar linhas pelo número (igual ao Google Sheets) ══════
+     Fica DEPOIS do "Mover linha" e da linha duplicada de propósito: no empate
+     de peso, vale quem vem por último — e o azul da seleção tem que ganhar. */
+  .conf-table tbody td.td-num{ cursor:pointer; }
+  .conf-table tbody tr.lsel.lsel td{ background:#e8f0fe !important; }
+  .conf-table tbody tr.lsel.lsel td.td-num{ background:#1a73e8 !important; color:#fff;
+    cursor:grab; box-shadow:none; }
+  .conf-table tbody tr.lsel.lsel-t td{ box-shadow:inset 0 2px 0 #1a73e8; }
+  .conf-table tbody tr.lsel.lsel-b td{ box-shadow:inset 0 -2px 0 #1a73e8; }
+  .conf-table tbody tr.lsel.lsel-t.lsel-b td{ box-shadow:inset 0 2px 0 #1a73e8, inset 0 -2px 0 #1a73e8; }
+  body.ls-arrasta, body.ls-arrasta *{ user-select:none; }
+  .conf-table tbody tr.mv-antes td{ box-shadow:inset 0 3px 0 0 #1a73e8 !important; }
+  .conf-table tbody tr.mv-depois td{ box-shadow:inset 0 -3px 0 0 #1a73e8 !important; }
+  .lsel-barra{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:9000;
+    display:flex; align-items:center; gap:10px; padding:8px 10px 8px 14px; border-radius:12px;
+    background:#141414; border:1px solid rgba(26,115,232,.6);
+    box-shadow:0 12px 32px rgba(0,0,0,.55); font-family:Inter,sans-serif; }
+  .lsel-barra .q{ font-size:12.5px; font-weight:700; color:#8ab4f8; }
+  .lsel-barra .d{ font-size:11px; color:#71717a; }
+  .lsel-barra button{ height:30px; padding:0 12px; border-radius:8px; cursor:pointer;
+    font:600 12px Inter,sans-serif; border:1px solid #2a2a2a; background:#1c1c1c; color:#d4d4d8; }
+  .lsel-barra .cp{ background:rgba(34,197,94,.13); border-color:rgba(34,197,94,.45); color:#4ade80; }
+  .lsel-barra .x{ width:30px; padding:0; color:#71717a; }
+  </style
   <div class="page-content">
     <div class="page-header">
       <div>
@@ -1032,6 +1055,7 @@
     renderTable();
     renderStats();
     pintaOrd();    /* setinha ↑/↓ da coluna ordenada */
+    pintaLsel();   /* tabela vazia ou filtrada: a seleção acompanha */
   }
   // ── Renderizar tabela ──────────────────────────────────────────────────────
   function getFlagCls(flag) {
@@ -1436,6 +1460,7 @@
       </tr>`;
     }).join('');
     marcaDup();   /* pinta de vermelho as linhas repetidas */
+    pintaLsel();  /* linhas selecionadas pelo número continuam azuis */
   }
   // ── Linha de estatisticas: quais flags aparecem ────────────────────────────
   // A escolha e de quem usa a tela, nao do sistema: fica guardada no navegador,
@@ -3783,14 +3808,31 @@ document.addEventListener('keydown', function(e){
   ligaEdicaoCelula();     // MÊS até HORÁRIO editam na própria célula
   carregaUnidadesPadrao();// grafia oficial das unidades, direto do cadastro
   });
-    /* ══════ Mover linha: arrastar pelo número ════════════════════════════════
-     Pega a linha pelo número (a coluna cinza da esquerda), arrasta e solta
-     onde quiser — a linha dourada mostra onde ela vai cair. A ordem é gravada
-     no banco e continua igual depois de recarregar. Com filtro ligado não
-     arrasta: mexer vendo só parte das linhas embaralharia as escondidas.
-     Ctrl+Z desfaz, como o resto da tela. */
-  var _mv = null;   /* {de, alvo, tr, trs} enquanto arrasta */
+    /* ══════ Selecionar e mover linhas pelo número (igual ao Google Sheets) ═══
+     1) Clica no número e arrasta para cima ou para baixo: seleciona as linhas
+        (ficam azuis). Shift+clique no número aumenta a seleção.
+     2) Clica de novo nos números azuis e arrasta: o bloco inteiro muda de
+        lugar — a linha azul mostra onde ele vai cair. A ordem é gravada no
+        banco e o Ctrl+Z desfaz. Com filtro ligado não move: mexer vendo só
+        parte das linhas embaralharia as escondidas.
+     3) Ctrl+C (ou o botão da barra) copia as linhas inteiras, de MÊS até
+        OBSERVAÇÃO, com TAB entre as colunas: no Excel/Sheets cada valor cai
+        na sua coluna.
+     Esc ou clicar fora desmarca. */
+  var LSEL = [];        /* ids selecionados, na ordem da tela */
+  var _lsAnc = -1;      /* posição (na tela) onde a seleção começou */
+  var _lsUlt = -1;      /* última posição alcançada no arrasto */
+  var _lsArr = false;   /* arrastando para selecionar */
+  var _mv = null;       /* {ids, alvo, trs} arrastando para mover */
+  var LS_COLS = ['mes','data_str','cliente','tmk','unidade','horario','contato','flag','observacao'];
 
+  function _lsTrs(){ return [].slice.call(document.querySelectorAll('#conf-tbody tr[data-id]')); }
+  function _lsLinhaEm(trs, y){
+    for(var i = 0; i < trs.length; i++){
+      if(y < trs[i].getBoundingClientRect().bottom) return i;
+    }
+    return trs.length - 1;
+  }
   function _mvAlvo(trs, y){
     for(var i = 0; i < trs.length; i++){
       var r = trs[i].getBoundingClientRect();
@@ -3807,34 +3849,134 @@ document.addEventListener('keydown', function(e){
   function _mvSolta(){
     if(!_mv) return null;
     var m = _mv;
-    m.tr.classList.remove('mv-pega');
+    m.trs.forEach(function(tr){ tr.classList.remove('mv-pega'); });
     _mvPinta(m.trs, -1);
     document.body.classList.remove('mv-arrasta');
     _mv = null;
     return m;
   }
 
-  document.addEventListener('mousedown', function(e){
-    var td = e.target.closest ? e.target.closest('#conf-tbody td.td-num') : null;
-    if(!td || e.button !== 0) return;
+  function lselDe(a, b){
+    var trs = _lsTrs(), i0 = Math.min(a, b), i1 = Math.max(a, b);
+    LSEL = trs.slice(i0, i1 + 1).map(function(tr){ return Number(tr.dataset.id); });
+    pintaLsel();
+  }
+  function lselLimpa(){
+    if(!LSEL.length) return;
+    LSEL = []; _lsAnc = -1;
+    pintaLsel();
+  }
+  /* pinta as linhas e a barra. Chamada também depois de redesenhar a tabela:
+     o que sumiu da tela (filtro, outro dia) sai da seleção sozinho. */
+  function pintaLsel(){
+    var trs = _lsTrs(), vis = {};
+    trs.forEach(function(tr){ vis[tr.dataset.id] = 1; });
+    LSEL = LSEL.filter(function(id){ return vis[id]; });
+    var tem = {};
+    LSEL.forEach(function(id){ tem[id] = 1; });
+    var prim = -1, ult = -1;
+    trs.forEach(function(tr, i){
+      var on = !!tem[tr.dataset.id];
+      tr.classList.toggle('lsel', on);
+      if(on){ if(prim < 0) prim = i; ult = i; }
+    });
+    trs.forEach(function(tr, i){
+      tr.classList.toggle('lsel-t', i === prim);
+      tr.classList.toggle('lsel-b', i === ult);
+    });
+    var b = document.getElementById('lsel-barra');
+    if(!LSEL.length){ if(b) b.style.display = 'none'; return; }
+    if(!b){
+      b = document.createElement('div');
+      b.id = 'lsel-barra';
+      b.className = 'lsel-barra';
+      b.innerHTML = '<span class="q"></span>' +
+        '<button type="button" class="cp" onclick="copiaLinhas()">📋 Copiar (Ctrl+C)</button>' +
+        '<span class="d">Arraste pelos números azuis para mover</span>' +
+        '<button type="button" class="x" onclick="lselLimpa()" title="Desmarcar (Esc)">✕</button>';
+      document.body.appendChild(b);
+    }
+    b.querySelector('.q').textContent = LSEL.length +
+      (LSEL.length === 1 ? ' linha selecionada' : ' linhas selecionadas');
+    b.style.display = '';
+  }
+
+  function textoLinhas(){
+    var tem = {};
+    LSEL.forEach(function(id){ tem[id] = 1; });
+    return filtered.filter(function(r){ return tem[r.id]; }).map(function(r){
+      return LS_COLS.map(function(c){
+        return String(r[c] == null ? '' : r[c]).replace(/[\t\r\n]+/g, ' ').trim();
+      }).join('\t');
+    }).join('\n');
+  }
+  function _lsAvisaCopia(){
+    var n = LSEL.length;
+    showToast(n + (n === 1 ? ' linha copiada' : ' linhas copiadas') +
+              ' — cole no Excel ou no Sheets.');
+  }
+  function copiaLinhas(){
+    if(!LSEL.length) return;
+    var txt = textoLinhas();
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(_lsAvisaCopia,
+        function(){ ctrlCopiaNaMao(txt, _lsAvisaCopia); });
+    } else { ctrlCopiaNaMao(txt, _lsAvisaCopia); }
+  }
+  /* Ctrl+C com linhas selecionadas. Bloco de células marcado, campo em edição
+     ou texto marcado na página: deixa o copiar que já existe trabalhar. */
+  document.addEventListener('copy', function(e){
+    if(!LSEL.length) return;
+    if(typeof selcAtiva === 'function' && selcAtiva()) return;
+    var at = document.activeElement;
+    if(at && (at.tagName === 'INPUT' || at.tagName === 'TEXTAREA' || at.isContentEditable)) return;
+    if(String(window.getSelection ? window.getSelection().toString() : '').trim()) return;
+    e.clipboardData.setData('text/plain', textoLinhas());
     e.preventDefault();
-    if(filtered.length !== allConf.length){
-      showToast('Limpe os filtros para mudar as linhas de lugar.', 'error');
+    _lsAvisaCopia();
+  });
+
+  document.addEventListener('mousedown', function(e){
+    if(e.button !== 0) return;
+    var td = e.target.closest ? e.target.closest('#conf-tbody td.td-num') : null;
+    if(!td){
+      /* clicou fora dos números: desmarca — menos na própria barra */
+      if(LSEL.length && !(e.target.closest && e.target.closest('#lsel-barra'))) lselLimpa();
       return;
     }
-    var trs = [].slice.call(document.querySelectorAll('#conf-tbody tr[data-id]'));
-    var tr  = td.closest('tr');
-    var de  = trs.indexOf(tr);
-    if(de < 0) return;
-    _mv = {de:de, alvo:de, tr:tr, trs:trs};
-    tr.classList.add('mv-pega');
-    document.body.classList.add('mv-arrasta');
+    e.preventDefault();
+    var trs = _lsTrs(), tr = td.closest('tr'), i = trs.indexOf(tr);
+    if(i < 0) return;
+    var id = Number(tr.dataset.id);
+    /* clicou numa linha já azul: agora o arrasto MOVE */
+    if(LSEL.indexOf(id) >= 0 && !e.shiftKey){
+      if(filtered.length !== allConf.length){
+        showToast('Limpe os filtros para mudar as linhas de lugar.', 'error');
+        return;
+      }
+      _mv = {ids:LSEL.slice(), alvo:-1, trs:trs};
+      trs.forEach(function(t){
+        if(LSEL.indexOf(Number(t.dataset.id)) >= 0) t.classList.add('mv-pega');
+      });
+      document.body.classList.add('mv-arrasta');
+      return;
+    }
+    if(e.shiftKey && _lsAnc >= 0){ lselDe(_lsAnc, i); return; }
+    /* clicou numa linha fora da seleção: começa a selecionar */
+    _lsAnc = i; _lsUlt = i; _lsArr = true;
+    document.body.classList.add('ls-arrasta');
+    lselDe(i, i);
   });
 
   document.addEventListener('mousemove', function(e){
-    if(!_mv) return;
-    _mv.alvo = _mvAlvo(_mv.trs, e.clientY);
-    _mvPinta(_mv.trs, _mv.alvo);
+    if(!_lsArr && !_mv) return;
+    if(_lsArr){
+      var i = _lsLinhaEm(_lsTrs(), e.clientY);
+      if(i !== _lsUlt){ _lsUlt = i; lselDe(_lsAnc, i); }
+    } else {
+      _mv.alvo = _mvAlvo(_mv.trs, e.clientY);
+      _mvPinta(_mv.trs, _mv.alvo);
+    }
     /* perto da borda da janela, a página rola junto */
     var h = window.innerHeight || 800;
     if(e.clientY < 60) window.scrollBy(0, -14);
@@ -3842,32 +3984,50 @@ document.addEventListener('keydown', function(e){
   });
 
   document.addEventListener('mouseup', function(){
+    if(_lsArr){
+      _lsArr = false;
+      document.body.classList.remove('ls-arrasta');
+      return;
+    }
     var m = _mvSolta();
-    if(!m) return;
-    var para = m.alvo > m.de ? m.alvo - 1 : m.alvo;   /* tirar a linha sobe as de baixo */
-    if(para !== m.de) moveLinha(m.de, para);
+    if(!m || m.alvo < 0) return;
+    moveBloco(m.ids, m.alvo);
   });
 
-  /* Esc no meio do arrasto: desiste, nada muda */
+  /* Esc: no meio do arrasto desiste (nada muda); fora dele, desmarca */
   document.addEventListener('keydown', function(e){
-    if(e.key === 'Escape' && _mv){ e.preventDefault(); _mvSolta(); }
+    if(e.key !== 'Escape') return;
+    if(_mv){ e.preventDefault(); _mvSolta(); return; }
+    if(LSEL.length && !_lsArr) lselLimpa();
   }, true);
 
-  async function moveLinha(de, para){
+  /* alvo = o vão onde soltou (0 = antes da 1ª linha, n = depois da última) */
+  async function moveBloco(ids, alvo){
+    var tem = {};
+    ids.forEach(function(id){ tem[id] = 1; });
     var antes = allConf.map(function(r){ return r.id; });
-    var item = allConf.splice(de, 1)[0];
-    allConf.splice(para, 0, item);
+    var bloco = allConf.filter(function(r){ return tem[r.id]; });
+    var resto = allConf.filter(function(r){ return !tem[r.id]; });
+    /* onde cai = quantas linhas NÃO marcadas ficam acima do ponto de soltar */
+    var para = 0;
+    for(var i = 0; i < alvo && i < allConf.length; i++) if(!tem[allConf[i].id]) para++;
+    var nova = resto.slice(0, para).concat(bloco, resto.slice(para));
+    var depois = nova.map(function(r){ return r.id; });
+    if(depois.join(',') === antes.join(',')) return;      /* soltou no mesmo lugar */
+    allConf.splice.apply(allConf, [0, allConf.length].concat(nova));
     applyFilter();
-    if(!(await salvaOrdem(allConf.map(function(r){ return r.id; })))){
+    if(!(await salvaOrdem(depois))){
       ordenaPorIds(antes);
       applyFilter();
-      showToast('Não consegui salvar a nova ordem. A linha voltou ao lugar.', 'error');
+      showToast('Não consegui salvar a nova ordem. As linhas voltaram ao lugar.', 'error');
       return;
     }
     empilha({tipo:'ordem', ids:antes});
-    var tr = document.querySelector('#conf-tbody tr[data-id="' + item.id + '"]');
-    if(tr) tr.classList.add('voltou');     /* pisca amarelo onde caiu */
-    showToast('Linha movida para a posição ' + (para + 1) + '.');
+    LSEL = ids.slice();          /* continuam selecionadas onde caíram */
+    pintaLsel();
+    var pos = depois.indexOf(bloco[0].id) + 1;
+    showToast((bloco.length === 1 ? 'Linha movida' : bloco.length + ' linhas movidas') +
+              ' para a posição ' + pos + '. Ctrl+Z desfaz.');
   }
 
   async function salvaOrdem(ids){
