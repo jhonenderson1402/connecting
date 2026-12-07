@@ -289,6 +289,7 @@ PERM_ROTAS = (
     ('/acompanhamento-tmk', 'acompanhamento'),
     ('/acompanhamento',     'acompanhamento'),
     ('/faltas',             'faltas'),
+    ('/punicoes',           'faltas'),
     ('/leads-recebidos',    'leads'),
     ('/leads-hxh',          'leadshh'),
     ('/fechamento',         'fechamento'),
@@ -1729,7 +1730,103 @@ def api_salva_ocorrencia():
 def api_apaga_ocorrencia(oid):
     db.delete_ocorrencia(oid)
     return jsonify({'ok': True})
+# ── Punicoes ─────────────────────────────────────────────────────────────────
+# A lider lanca, uma lider aprova (pode ser ela mesma). So a aprovada vai para
+# a coluna PUNICOES do Comparecimento — quem faz essa conta e o database.py.
+@app.route('/punicoes')
+@login_required
+def punicoes_page():
+    return render_template('punicoes.html')
 
+
+def _pun_periodo():
+    """ano/mes/dia da query string, no mesmo formato da rota de Faltas."""
+    ano = mes = dia = None
+    try:
+        b = (request.args.get('ano') or '').strip()
+        if b and b.lower() != 'todos':
+            ano = int(b)
+        b = (request.args.get('mes') or '').strip()
+        if b and b.lower() != 'todos':
+            mes = int(b)
+        b = (request.args.get('dia') or '').strip()
+        if b:
+            dia = int(b)
+    except ValueError:
+        return None
+    if ano is not None and not (1900 <= ano <= 2999):
+        return None
+    if mes is not None and not (1 <= mes <= 12):
+        return None
+    if dia is not None and not (1 <= dia <= 31):
+        return None
+    return ano, mes, dia
+
+
+@app.route('/api/punicoes', methods=['GET'])
+@login_required
+def api_punicoes():
+    per = _pun_periodo()
+    if per is None:
+        return _err('Periodo invalido.')
+    return jsonify(db.get_punicoes_pedidos(*per))
+
+
+@app.route('/api/punicoes', methods=['POST'])
+@login_required
+def api_salva_punicao():
+    d = request.get_json(silent=True) or {}
+    uni = str(d.get('unidade') or '').strip()
+    if uni and uni not in _units():
+        return _err('Unidade invalida: ' + uni)
+    try:
+        return jsonify(db.upsert_punicao_pedido(d, session.get('username') or ''))
+    except ValueError as e:
+        return _err(str(e))
+
+
+@app.route('/api/punicoes/<int:pid>', methods=['DELETE'])
+@login_required
+def api_apaga_punicao(pid):
+    try:
+        db.delete_punicao_pedido(pid)
+    except ValueError as e:
+        return _err(str(e), 409)
+    return jsonify({'ok': True})
+
+
+@app.route('/api/punicoes/<int:pid>/decisao', methods=['POST'])
+@login_required
+def api_decide_punicao(pid):
+    d = request.get_json(silent=True) or {}
+    try:
+        return jsonify(db.decide_punicao(pid, str(d.get('status') or ''),
+                                         session.get('username') or ''))
+    except ValueError as e:
+        return _err(str(e))
+
+
+@app.route('/api/punicoes_pendentes', methods=['GET'])
+@login_required
+def api_punicoes_pendentes():
+    """So o numero, para o contador da barra lateral."""
+    return jsonify({'n': db.count_punicoes_pendentes()})
+
+
+@app.route('/api/punicoes_motivos', methods=['GET'])
+@login_required
+def api_punicoes_motivos():
+    return jsonify(db.get_punicoes_motivos())
+
+
+@app.route('/api/punicoes_motivos', methods=['POST'])
+@login_required
+def api_cria_punicao_motivo():
+    d = request.get_json(silent=True) or {}
+    try:
+        return jsonify(db.create_punicao_motivo(d.get('nome'), d.get('cor'))), 201
+    except ValueError as e:
+        return _err(str(e))
 @app.route('/acompanhamento-tmk')
 @login_required
 def acompanhamento_tmk_page():
