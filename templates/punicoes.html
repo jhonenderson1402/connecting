@@ -1,0 +1,788 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  /* ══════════ PUNIÇÕES ══════════
+     Mesmo esqueleto de Faltas e Advertências. O amarelo marca o que pede
+     atenção: o botão principal, o que está aguardando e o número da punição. */
+  .pu-page{
+    --p-line:#1d1d22; --p-line2:#282830; --p-dim:#9496a3; --p-dim2:#5c5e6d;
+    --p-dim3:#383a45; --p-ouro:#fbbf24; --p-ok:#22c55e; --p-no:#ef4444;
+  }
+  .pu-page .topo{ display:flex; flex-direction:column; align-items:flex-start;
+                  gap:15px; margin-bottom:16px; }
+  .pu-page .filtros{ display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
+  .pu-page .fg{ display:flex; flex-direction:column; gap:4px; }
+  .pu-page .fl{ font-size:7.5px; font-weight:700; color:var(--p-dim3);
+                letter-spacing:.15em; text-transform:uppercase; }
+  .pu-page select, .pu-page .campo{ background:var(--secondary);
+    border:1px solid var(--border); color:var(--fg); border-radius:8px; height:31px;
+    padding:0 10px; font-size:11.5px; font-family:inherit; outline:none; }
+  .pu-page select:focus, .pu-page .campo:focus{ border-color:var(--p-ouro); }
+  .pu-page .btn2{ height:31px; padding:0 13px; border-radius:8px; cursor:pointer;
+    font-family:inherit; font-size:11.5px; font-weight:700;
+    border:1px solid var(--border); background:var(--secondary); color:var(--p-dim);
+    display:inline-flex; align-items:center; gap:7px; transition:all .13s; }
+  .pu-page .btn2:hover{ color:var(--p-ouro); border-color:rgba(251,191,36,.5); }
+  .pu-page .btn2.ouro{ background:var(--p-ouro); border-color:var(--p-ouro); color:#1a1405; }
+  .pu-page .btn2.ouro:hover{ background:#f59e0b; border-color:#f59e0b; color:#1a1405; }
+  .pu-page .btn2 svg{ width:12px; height:12px; flex:0 0 auto; }
+  .pu-page .buscar{ position:relative; }
+  .pu-page .buscar .campo{ width:230px; padding-left:30px; }
+  .pu-page .buscar .lupa{ position:absolute; left:10px; top:50%;
+    transform:translateY(-50%); width:13px; height:13px; color:var(--p-dim3);
+    pointer-events:none; }
+
+  /* indicadores */
+  .pu-page .kpis{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+    background:var(--card); border:1px solid var(--p-line); border-radius:10px;
+    margin-bottom:12px; }
+  .pu-page .kpi{ padding:11px 16px; border-top:2px solid transparent; }
+  .pu-page .kpi + .kpi{ border-left:1px solid var(--p-line); }
+  .pu-page .kpi.ouro{ border-top-color:var(--p-ouro); }
+  .pu-page .kpi .k{ font-size:7.5px; font-weight:700; letter-spacing:.13em;
+    text-transform:uppercase; color:var(--p-dim3); }
+  .pu-page .kpi .v{ font-size:19px; font-weight:800; letter-spacing:-.03em;
+    margin-top:2px; font-variant-numeric:tabular-nums; }
+  .pu-page .kpi .d{ font-size:10px; color:var(--p-dim2); margin-top:1px; }
+
+  /* abas de status */
+  .pu-page .abas{ display:inline-flex; gap:2px; background:var(--card);
+    border:1px solid var(--p-line); border-radius:9px; padding:3px; margin-bottom:12px; }
+  .pu-page .aba{ height:27px; padding:0 12px; border-radius:6px; border:none;
+    background:transparent; color:var(--p-dim); font-family:inherit; font-size:11.5px;
+    font-weight:600; display:inline-flex; align-items:center; gap:7px; cursor:pointer; }
+  .pu-page .aba:hover{ color:var(--fg); }
+  .pu-page .aba.on{ background:rgba(251,191,36,.12); color:var(--p-ouro);
+    box-shadow:inset 0 0 0 1px rgba(251,191,36,.45); }
+  .pu-page .aba .n{ font-size:10.5px; color:var(--p-dim2); font-variant-numeric:tabular-nums; }
+  .pu-page .aba.on .n{ color:var(--p-ouro); }
+  .pu-page .aba .pt{ width:6px; height:6px; border-radius:50%; }
+
+  /* tabela */
+  .pu-page .wrap{ background:var(--card); border-radius:9px; overflow-x:auto; }
+  .pu-page table{ width:100%; border-collapse:collapse; min-width:1060px; }
+  .pu-page thead th{ background:var(--p-ouro); color:#18181b; font-size:8px;
+    font-weight:800; letter-spacing:.14em; text-transform:uppercase; padding:9px 8px;
+    text-align:left; white-space:nowrap; }
+  .pu-page thead th.st{ background:#e8a800; }
+  .pu-page tbody td{ padding:5px 8px; border-bottom:1px solid var(--p-line);
+    font-size:12px; vertical-align:middle; }
+  .pu-page tbody tr:hover td{ background:rgba(251,191,36,.035); }
+  .pu-page td.st{ border-left:1px solid var(--p-line2); width:228px; }
+  .pu-page .vazio{ text-align:center; padding:30px; color:var(--p-dim3); font-size:12px; }
+
+  .pu-page .cel{ display:flex; align-items:center; gap:7px; width:100%; min-height:27px;
+    padding:0 8px; border-radius:7px; border:1px solid transparent; background:transparent;
+    color:var(--fg); font-family:inherit; font-size:12px; cursor:pointer; text-align:left;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:all .12s; }
+  .pu-page .cel:hover{ border-color:var(--border); background:rgba(255,255,255,.03); }
+  .pu-page .cel.vz{ border:1px dashed var(--border); color:var(--p-dim3); }
+  .pu-page .cel.vz:hover{ border-color:var(--p-ouro); color:var(--p-dim); }
+  .pu-page .cel.lid{ color:#60a5fa; font-weight:500; }
+  .pu-page .cel.trava{ cursor:default; }
+  .pu-page .cel.trava:hover{ border-color:transparent; background:transparent; }
+  .pu-page .av{ width:19px; height:19px; border-radius:5px; flex:0 0 auto;
+    display:grid; place-items:center; font-size:9px; font-weight:700;
+    background:var(--secondary); color:var(--p-dim); }
+  .pu-page .nm{ overflow:hidden; text-overflow:ellipsis; }
+  .pu-page .dt{ background:transparent; border:1px solid transparent; color:var(--fg);
+    border-radius:7px; height:27px; padding:0 6px; font-size:11.5px; font-family:inherit;
+    color-scheme:dark; font-variant-numeric:tabular-nums; }
+  body.tema-claro .pu-page .dt{ color-scheme:light; }
+  .pu-page .dt:hover{ border-color:var(--border); }
+  .pu-page .dt:focus{ outline:none; border-color:var(--p-ouro); }
+  .pu-page .dt-txt{ font-variant-numeric:tabular-nums; padding:0 7px; font-size:11.5px; }
+  .pu-page .mot{ display:inline-flex; align-items:center; gap:7px; max-width:100%;
+    height:26px; padding:0 10px; border-radius:7px; border:1px solid var(--border);
+    background:var(--secondary); color:var(--fg); font-family:inherit; font-size:11.5px;
+    font-weight:600; cursor:pointer; white-space:nowrap; overflow:hidden; }
+  .pu-page .mot:hover{ border-color:rgba(251,191,36,.5); }
+  .pu-page .mot.vz{ border-style:dashed; color:var(--p-ouro); }
+  .pu-page .mot .pt, .pu-menu .pt{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
+  .pu-page .pn{ display:inline-flex; align-items:center; gap:6px; }
+  .pu-page .pn input{ width:46px; height:28px; text-align:center; border-radius:7px;
+    background:rgba(251,191,36,.07); border:1px solid rgba(251,191,36,.5);
+    color:var(--p-ouro); font-family:inherit; font-size:13px; font-weight:800;
+    font-variant-numeric:tabular-nums; outline:none; }
+  .pu-page .pn input:focus{ border-color:var(--p-ouro); box-shadow:0 0 0 3px rgba(251,191,36,.15); }
+  .pu-page .pn input:disabled{ opacity:.7; cursor:not-allowed; }
+  .pu-page .pn span{ font-size:10.5px; color:var(--p-dim2); }
+  .pu-page .obs{ background:transparent; border:1px solid transparent; color:var(--p-dim);
+    border-radius:6px; padding:4px 7px; font-size:11.5px; font-family:inherit;
+    width:100%; min-width:170px; outline:none; transition:all .12s; }
+  .pu-page .obs:hover{ border-color:var(--border); }
+  .pu-page .obs:focus{ border-color:var(--p-ouro); background:rgba(251,191,36,.06); color:var(--fg); }
+  .pu-page .obs::placeholder{ color:var(--p-dim3); }
+  .pu-page .lix{ width:26px; height:26px; border-radius:7px; border:1px solid transparent;
+    background:transparent; color:transparent; cursor:pointer; display:grid; place-items:center; }
+  .pu-page .lix svg{ width:14px; height:14px; }
+  .pu-page tr:hover .lix{ color:var(--p-dim2); }
+  .pu-page .lix:hover{ color:var(--p-no) !important; border-color:rgba(239,68,68,.4);
+    background:rgba(239,68,68,.08); }
+
+  /* status */
+  .pu-page .acs{ display:flex; gap:6px; }
+  .pu-page .ac{ height:28px; padding:0 11px; border-radius:7px; font-family:inherit;
+    font-size:11.5px; font-weight:700; cursor:pointer; display:inline-flex;
+    align-items:center; gap:5px; transition:all .12s; }
+  .pu-page .ac svg{ width:12px; height:12px; }
+  .pu-page .ac.ok{ background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.4); color:#4ade80; }
+  .pu-page .ac.ok:hover{ background:rgba(34,197,94,.2); }
+  .pu-page .ac.no{ background:transparent; border:1px solid var(--border); color:var(--p-dim); }
+  .pu-page .ac.no:hover{ border-color:rgba(239,68,68,.5); color:#f87171; }
+  .pu-page .ac:disabled{ opacity:.5; cursor:wait; }
+  .pu-page .dec{ display:flex; align-items:center; gap:8px; }
+  .pu-page .selo{ display:inline-flex; align-items:center; gap:5px; height:22px;
+    padding:0 9px; border-radius:6px; font-size:10.5px; font-weight:800; letter-spacing:.04em; }
+  .pu-page .selo svg{ width:11px; height:11px; }
+  .pu-page .selo.a{ background:rgba(34,197,94,.12); color:#4ade80; }
+  .pu-page .selo.r{ background:rgba(239,68,68,.12); color:#f87171; }
+  .pu-page .quem{ font-size:10.5px; color:var(--p-dim2); margin-top:3px; line-height:1.3; }
+  .pu-page .quem b{ color:var(--p-dim); font-weight:600; }
+  .pu-page .un{ margin-left:auto; width:26px; height:26px; border-radius:6px; border:none;
+    background:transparent; color:transparent; cursor:pointer; display:grid; place-items:center; }
+  .pu-page .un svg{ width:13px; height:13px; }
+  .pu-page tr:hover .un{ color:var(--p-dim2); }
+  .pu-page .un:hover{ color:var(--p-ouro) !important; background:var(--secondary); }
+  .pu-page svg.i{ stroke:currentColor; fill:none; stroke-width:2.2; stroke-linecap:round;
+    stroke-linejoin:round; }
+
+  /* menus (moram no body, fora do .pu-page: carregam as proprias cores) */
+  .pu-menu{ position:absolute; z-index:95; width:270px; background:var(--card);
+    border:1px solid var(--border); border-radius:10px; padding:5px;
+    box-shadow:0 14px 34px rgba(0,0,0,.6); }
+  .pu-menu .cx{ padding:2px 2px 6px; }
+  .pu-menu .cx input, .pu-menu .form input{ width:100%; background:var(--bg);
+    border:1px solid var(--border); border-radius:7px; color:var(--fg);
+    font-family:inherit; font-size:11.5px; padding:6px 9px; outline:none; }
+  .pu-menu .cx input:focus, .pu-menu .form input:focus{ border-color:#fbbf24; }
+  .pu-menu .ops{ max-height:250px; overflow-y:auto; }
+  .pu-menu .op{ display:flex; align-items:center; gap:9px; padding:6px 9px;
+    border-radius:7px; cursor:pointer; font-size:12px; color:var(--fg); }
+  .pu-menu .op:hover{ background:var(--secondary); }
+  .pu-menu .op .un2{ margin-left:auto; font-size:9px; font-weight:700; letter-spacing:.08em;
+    text-transform:uppercase; color:#5c5e6d; }
+  .pu-menu .nada{ padding:12px; text-align:center; font-size:11px; color:#5c5e6d; }
+  .pu-menu .add{ display:flex; align-items:center; gap:7px; margin-top:4px;
+    padding:8px 9px; border-top:1px solid var(--border); color:#fbbf24;
+    font-size:11.5px; font-weight:700; cursor:pointer; border-radius:0 0 7px 7px; }
+  .pu-menu .add:hover{ background:rgba(251,191,36,.08); }
+  .pu-menu .form{ border-top:1px solid var(--border); margin-top:4px; padding:9px 4px 3px; }
+  .pu-menu .form .lb{ font-size:8px; font-weight:700; letter-spacing:.13em;
+    text-transform:uppercase; color:#5c5e6d; margin:0 0 5px; }
+  .pu-menu .cores{ display:flex; gap:6px; flex-wrap:wrap; margin:7px 0 10px; }
+  .pu-menu .cor{ width:19px; height:19px; border-radius:50%; cursor:pointer;
+    border:2px solid transparent; }
+  .pu-menu .cor.on{ border-color:var(--fg); box-shadow:0 0 0 2px #fbbf24; }
+  .pu-menu .err{ font-size:11px; color:#f87171; margin:5px 0 0; }
+  .pu-menu .bts{ display:flex; gap:6px; justify-content:flex-end; }
+  .pu-menu .bts button{ height:28px; padding:0 11px; border-radius:7px; font-family:inherit;
+    font-size:11.5px; font-weight:700; cursor:pointer; }
+  .pu-menu .bts .c{ background:transparent; border:1px solid var(--border); color:#9496a3; }
+  .pu-menu .bts .s{ background:#fbbf24; border:1px solid #fbbf24; color:#1a1405; }
+</style>
+
+<div class="page-content pu-page">
+  <div class="topo">
+    <div>
+      <div class="title-bar">
+        <div class="title-accent"></div>
+        <h1 class="page-title">Punições</h1>
+      </div>
+      <p class="page-subtitle" style="margin-left:20px">
+        Lance a punição · uma líder aprova ou recusa · a aprovada vai para PUNIÇÕES no Comparecimento</p>
+    </div>
+    <div class="filtros">
+      <div class="fg"><label class="fl">Ano</label><select id="f-ano"></select></div>
+      <div class="fg"><label class="fl">Mês</label><select id="f-mes"></select></div>
+      <div class="fg"><label class="fl">Dia</label><select id="f-dia"></select></div>
+      <div class="fg"><label class="fl">Buscar colaborador</label>
+        <div class="buscar">
+          <svg class="lupa i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input class="campo" id="f-busca" placeholder="Filtrar a lista pelo nome..." autocomplete="off"/>
+        </div>
+      </div>
+      <div class="fg"><label class="fl">&nbsp;</label>
+        <button class="btn2 ouro" onclick="adicionaLinha()">
+          <svg class="i" viewBox="0 0 24 24" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg>
+          Adicionar linha
+        </button>
+      </div>
+      <div class="fg"><label class="fl">&nbsp;</label>
+        <button class="btn2" id="btn-zap" onclick="copiaZap()">
+          <svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="12" height="15" rx="2"/><path d="M5 7v12a2 2 0 0 0 2 2h9"/></svg>
+          Copiar relatório WhatsApp
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi ouro"><div class="k">Registros</div><div class="v" style="color:var(--p-ouro)" id="k-reg">0</div><div class="d">no período</div></div>
+    <div class="kpi ouro"><div class="k">Aguardando aprovação</div><div class="v" style="color:var(--p-ouro)" id="k-pen">0</div><div class="d">precisam de decisão</div></div>
+    <div class="kpi"><div class="k">Aprovadas</div><div class="v" style="color:#4ade80" id="k-apr">0</div><div class="d" id="k-rec">0 recusadas</div></div>
+    <div class="kpi"><div class="k">Comparecimentos descontados</div><div class="v" style="color:var(--p-ouro)" id="k-comp">0</div><div class="d">lançados no Comparecimento</div></div>
+  </div>
+
+  <div class="abas" id="abas">
+    <button class="aba on" data-f="">Todas <span class="n" id="n-tod">0</span></button>
+    <button class="aba" data-f="pendente"><span class="pt" style="background:var(--p-ouro)"></span>Aguardando <span class="n" id="n-pen">0</span></button>
+    <button class="aba" data-f="aprovada"><span class="pt" style="background:var(--p-ok)"></span>Aprovadas <span class="n" id="n-apr">0</span></button>
+    <button class="aba" data-f="recusada"><span class="pt" style="background:var(--p-no)"></span>Recusadas <span class="n" id="n-rec">0</span></button>
+  </div>
+
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr><th style="width:118px">Data</th><th style="width:150px">Líder</th>
+            <th style="width:175px">TMK</th><th style="width:140px">Unidade</th>
+            <th style="width:190px">Motivo</th><th style="width:96px">Punição</th>
+            <th>Observação</th><th style="width:34px"></th><th class="st">Status</th></tr>
+      </thead>
+      <tbody id="pu-corpo">
+        <tr><td colspan="9" class="vazio">Carregando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ══════════ Punições ══════════ */
+var MESES_PU = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+                'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+var CORES_PU = ['#a78bfa','#fb923c','#f472b6','#60a5fa','#2dd4bf','#facc15','#f87171','#4ade80'];
+var REG = [], EQUIPE = [], MOTIVOS = [], FILTRO_NOME = '', FILTRO_ST = '';
+var carregando = false;
+
+function esc(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+         .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function semAcento(s){
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toUpperCase();
+}
+function valSel(id){ var e = document.getElementById(id); return e ? e.value : ''; }
+function aviso(msg, tipo){ if(typeof showToast === 'function') showToast(msg, tipo); }
+function inicial(n){ return (n || '?').charAt(0).toUpperCase(); }
+function brData(iso){ return iso ? iso.slice(8,10) + '/' + iso.slice(5,7) + '/' + iso.slice(0,4) : ''; }
+function motivoDe(id){ return MOTIVOS.filter(function(m){ return m.id === id; })[0] || null; }
+function quando(iso){
+  if(!iso) return '';
+  var d = new Date(/Z$|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z');
+  if(isNaN(d)) return '';
+  return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') +
+         ' às ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function travada(r){ return r.status === 'aprovada'; }
+
+/* ── pessoas: uma por nome, com as unidades em que está ── */
+function pessoas(){
+  var m = {};
+  EQUIPE.forEach(function(p){
+    var n = (p.name || '').trim();
+    if(!n) return;
+    if(!m[n]) m[n] = {nome:n, unidades:[], lider:false};
+    if(p.unit && m[n].unidades.indexOf(p.unit) < 0) m[n].unidades.push(p.unit);
+    if((p.funcao || '') === 'LIDER') m[n].lider = true;
+  });
+  return Object.keys(m).sort(function(a,b){ return a.localeCompare(b,'pt-BR'); })
+               .map(function(n){ return m[n]; });
+}
+function unidadesDe(nome){
+  var u = [];
+  EQUIPE.forEach(function(p){
+    if((p.name || '').trim() === nome && p.unit && u.indexOf(p.unit) < 0 &&
+       (UNITS.indexOf(p.unit) >= 0)) u.push(p.unit);
+  });
+  return u;
+}
+function liderDe(nome){
+  var un = unidadesDe(nome)[0] || '', l = '';
+  EQUIPE.forEach(function(p){
+    if(!l && p.unit === un && (p.funcao || '') === 'LIDER') l = p.name;
+  });
+  return (l || '').toUpperCase();
+}
+
+/* ── salvar: cada mudança vai para o banco, com um respiro ──
+   O timer e a fila moram NA PROPRIA LINHA (r._t, r._p), nao num mapa por id:
+   a linha nova nasce com id provisorio ('n1') e ganha o id do banco no meio
+   do caminho. A fila garante que a linha nova nunca e enviada duas vezes sem
+   id — o segundo envio espera o primeiro voltar com o id. */
+function corpoDe(r){
+  return {id:r.id, data:r.data, lider:r.lider, tmk:r.tmk, unidade:r.unidade,
+          motivo_id:r.motivo_id, qtd:r.qtd, obs:r.obs};
+}
+function salva(r, ja){
+  clearTimeout(r._t);
+  r._t = null;
+  var faz = async function(){
+    var idAntes = r.id;
+    try{
+      var res = await fetch('/api/punicoes', {method:'POST',
+        headers:{'Content-Type':'application/json'}, body: JSON.stringify(corpoDe(r))});
+      var d = await res.json().catch(function(){ return {}; });
+      if(!res.ok){ aviso(d.error || 'Erro ao salvar.', 'error'); await carrega(); return false; }
+      if(String(idAntes).charAt(0) === 'n'){ r.id = d.id; desenha(); }
+      return true;
+    }catch(e){ aviso('Erro ao salvar.', 'error'); return false; }
+  };
+  var entra = function(){ return (r._p = (r._p || Promise.resolve()).then(faz)); };
+  if(ja) return entra();
+  r._t = setTimeout(function(){ r._t = null; entra(); }, 500);
+}
+function mudaR(r, campo, v){
+  if(!r) return;
+  r[campo] = v;
+  if(r.tmk) salva(r);
+}
+function muda(id, campo, v){ mudaR(acha(id), campo, v); }
+function acha(id){ return REG.filter(function(x){ return String(x.id) === String(id); })[0]; }
+
+/* ── linha nova: a data é a do filtro (normalmente hoje) ── */
+function dataAtual(){
+  var ano = Number(valSel('f-ano')), mes = parseInt(valSel('f-mes'), 10), dia = valSel('f-dia');
+  var h = new Date();
+  if(!dia) dia = (h.getFullYear() === ano && h.getMonth() === mes) ? h.getDate() : 1;
+  dia = Math.min(Number(dia), new Date(ano, mes + 1, 0).getDate());
+  return ano + '-' + String(mes + 1).padStart(2,'0') + '-' + String(dia).padStart(2,'0');
+}
+var seq = 0;
+function adicionaLinha(){
+  var r = {id:'n' + (++seq), data:dataAtual(), lider:'', tmk:'', unidade:'', motivo_id:0,
+           qtd:1, obs:'', status:'pendente', decidido_por:'', decidido_em:''};
+  REG.push(r);
+  FILTRO_ST = '';
+  pintaAbas();
+  desenha();
+  setTimeout(function(){
+    var b = document.querySelector('#pr' + r.id + ' .js-tmk');
+    if(b) b.click();
+  }, 60);
+}
+async function remove(id){
+  var r = acha(id);
+  if(!r || travada(r)) return;
+  REG = REG.filter(function(x){ return x !== r; });
+  desenha();
+  if(String(r.id).charAt(0) !== 'n'){
+    try{
+      var res = await fetch('/api/punicoes/' + r.id, {method:'DELETE'});
+      if(!res.ok){
+        var d = await res.json().catch(function(){ return {}; });
+        aviso(d.error || 'Não consegui excluir.', 'error');
+        carrega();
+      }
+    }catch(e){ carrega(); }
+  }
+}
+
+/* ── aprovar / recusar / desfazer ── */
+async function decide(id, status, bt){
+  var r = acha(id);
+  if(!r) return;
+  if(status === 'aprovada'){
+    var falta = !r.lider ? 'a líder' : !r.tmk ? 'o TMK' : !r.unidade ? 'a unidade'
+              : !r.motivo_id ? 'o motivo' : !(Number(r.qtd) > 0) ? 'o número da punição' : '';
+    if(falta){ aviso('Preencha ' + falta + ' antes de aprovar.', 'error'); return; }
+  }
+  if(bt) bt.disabled = true;
+  /* o que ainda nao foi gravado vai antes da decisao */
+  if(r._t || String(r.id).charAt(0) === 'n'){
+    if(!r.tmk){ aviso('Escolha o TMK primeiro.', 'error'); if(bt) bt.disabled = false; return; }
+    if(!(await salva(r, true))){ if(bt) bt.disabled = false; return; }
+  } else if(r._p){ await r._p; }
+  try{
+    var res = await fetch('/api/punicoes/' + r.id + '/decisao', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({status:status})});
+    var d = await res.json().catch(function(){ return {}; });
+    if(!res.ok){ aviso(d.error || 'Não consegui registrar a decisão.', 'error'); if(bt) bt.disabled = false; return; }
+    Object.assign(r, d);
+    desenha();
+    aviso(status === 'aprovada' ? r.tmk + ' perde ' + r.qtd + ' comparecimento(s) em ' +
+            r.unidade + ' (' + brData(r.data).slice(0,5) + ').'
+        : status === 'recusada' ? 'Punição recusada. Nada é descontado.'
+        : 'Decisão desfeita. Voltou para aguardando.');
+    atualizaBadge();
+  }catch(e){ aviso('Não consegui registrar a decisão.', 'error'); if(bt) bt.disabled = false; }
+}
+function atualizaBadge(){
+  var el = document.getElementById('pun-badge');
+  if(!el) return;
+  fetch('/api/punicoes_pendentes').then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){ if(!d) return; var n = Number(d.n) || 0;
+      el.textContent = n; el.style.display = n > 0 ? 'grid' : 'none'; }).catch(function(){});
+}
+
+/* ── desenho ── */
+var I_OK = '<svg class="i" viewBox="0 0 24 24" stroke-width="2.6"><path d="M5 12l5 5 9-10"/></svg>';
+var I_NO = '<svg class="i" viewBox="0 0 24 24" stroke-width="2.6"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+var I_UN = '<svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
+var I_LX = '<svg class="i" viewBox="0 0 24 24" stroke-width="1.8"><path d="M4 7h16M9.5 7V5h5v2M6.5 7l.8 13h9.4l.8-13M10.5 11v6M13.5 11v6"/></svg>';
+
+function celStatus(r){
+  if(r.status === 'pendente') return '<div class="acs">' +
+    '<button class="ac ok" onclick="decide(\'' + r.id + '\',\'aprovada\',this)">' + I_OK + 'Aprovar</button>' +
+    '<button class="ac no" onclick="decide(\'' + r.id + '\',\'recusada\',this)">' + I_NO + 'Recusar</button></div>';
+  var a = r.status === 'aprovada';
+  return '<div class="dec"><div>' +
+    (a ? '<span class="selo a">' + I_OK + 'APROVADA · −' + r.qtd + '</span>'
+       : '<span class="selo r">' + I_NO + 'RECUSADA</span>') +
+    '<div class="quem">por <b>' + esc(r.decidido_por || '—') + '</b>' +
+      (r.decidido_em ? ' · ' + quando(r.decidido_em) : '') + '</div></div>' +
+    '<button class="un" title="Desfazer a decisão" onclick="decide(\'' + r.id + '\',\'pendente\',this)">' + I_UN + '</button></div>';
+}
+
+function visiveis(){
+  return REG.filter(function(r){
+    if(FILTRO_ST && r.status !== FILTRO_ST) return false;
+    if(!FILTRO_NOME || !r.tmk) return true;
+    return semAcento(r.tmk + ' ' + r.lider).indexOf(FILTRO_NOME) >= 0;
+  });
+}
+
+function desenha(){
+  REG.sort(function(a, b){
+    return a.data === b.data ? (String(a.id).localeCompare(String(b.id), 'pt-BR', {numeric:true}))
+                             : String(a.data).localeCompare(String(b.data));
+  });
+  var vis = visiveis();
+  document.getElementById('pu-corpo').innerHTML = vis.length ? vis.map(function(r){
+    var t = travada(r), id = "'" + r.id + "'";
+    var m = motivoDe(r.motivo_id);
+    var celData = t ? '<span class="dt-txt">' + brData(r.data) + '</span>'
+      : '<input type="date" class="dt" value="' + r.data + '" onchange="if(this.value){muda(' + id + ',\'data\',this.value)}">';
+    var celLid = '<button class="cel lid js-lid' + (r.lider ? '' : ' vz') + '" onclick="abreLider(event,' + id + ')">' +
+      (r.lider ? esc(r.lider) : '＋ Escolher líder') + '</button>';
+    var celTmk = '<button class="cel js-tmk' + (r.tmk ? '' : ' vz') + (t ? ' trava' : '') + '"' +
+      (t ? '' : ' onclick="abreTmk(event,' + id + ')"') + '>' +
+      (r.tmk ? '<span class="av">' + inicial(r.tmk) + '</span><span class="nm">' + esc(r.tmk) + '</span>'
+             : '＋ Selecionar colaborador') + '</button>';
+    var celUni = '<button class="cel js-uni' + (r.unidade ? '' : ' vz') + (t ? ' trava' : '') + '"' +
+      (t ? '' : ' onclick="abreUnidade(event,' + id + ')"') + '>' +
+      (r.unidade ? esc(r.unidade) : '＋ Unidade') + '</button>';
+    var celMot = '<button class="mot' + (m ? '' : ' vz') + '" onclick="abreMotivo(event,' + id + ')">' +
+      (m ? '<span class="pt" style="background:' + esc(m.cor) + '"></span>' + esc(m.nome) : '＋ Escolher motivo') + '</button>';
+    var celPun = '<span class="pn"><input inputmode="numeric" value="' + (r.qtd || 0) + '"' + (t ? ' disabled' : '') +
+      ' oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,2);muda(' + id + ',\'qtd\',Number(this.value)||0)"' +
+      ' title="Quantos comparecimentos ela perde"><span>comp.</span></span>';
+    return '<tr id="pr' + r.id + '">' +
+      '<td>' + celData + '</td><td>' + celLid + '</td><td>' + celTmk + '</td>' +
+      '<td>' + celUni + '</td><td>' + celMot + '</td><td>' + celPun + '</td>' +
+      '<td><input class="obs" value="' + esc(r.obs) + '" placeholder="Adicionar observação"' +
+        ' oninput="muda(' + id + ',\'obs\',this.value)"></td>' +
+      '<td>' + (t ? '' : '<button class="lix" title="Excluir" onclick="remove(' + id + ')">' + I_LX + '</button>') + '</td>' +
+      '<td class="st" style="box-shadow:inset 3px 0 0 ' +
+        (r.status === 'aprovada' ? '#22c55e' : r.status === 'recusada' ? '#ef4444' : '#fbbf24') + '">' +
+        celStatus(r) + '</td></tr>';
+  }).join('')
+  : '<tr><td colspan="9" class="vazio">' + (carregando ? 'Carregando...'
+      : FILTRO_NOME ? 'Ninguém com esse nome na lista.'
+      : FILTRO_ST ? 'Nenhuma punição nesta aba.'
+      : 'Nenhuma punição no período. Use <b>Adicionar linha</b>.') + '</td></tr>';
+  conta();
+}
+
+function conta(){
+  var base = REG.filter(function(r){
+    return !FILTRO_NOME || !r.tmk || semAcento(r.tmk + ' ' + r.lider).indexOf(FILTRO_NOME) >= 0;
+  });
+  var p = 0, a = 0, x = 0, c = 0;
+  base.forEach(function(r){
+    if(r.status === 'pendente') p++;
+    else if(r.status === 'aprovada'){ a++; c += Number(r.qtd) || 0; }
+    else if(r.status === 'recusada') x++;
+  });
+  var set = function(i, v){ var e = document.getElementById(i); if(e) e.textContent = v; };
+  set('k-reg', base.length); set('k-pen', p); set('k-apr', a); set('k-comp', c);
+  set('k-rec', x + (x === 1 ? ' recusada' : ' recusadas'));
+  set('n-tod', base.length); set('n-pen', p); set('n-apr', a); set('n-rec', x);
+}
+function pintaAbas(){
+  [].forEach.call(document.querySelectorAll('#abas .aba'), function(b){
+    b.classList.toggle('on', b.dataset.f === FILTRO_ST);
+  });
+}
+document.getElementById('abas').addEventListener('click', function(e){
+  var b = e.target.closest('.aba');
+  if(!b) return;
+  FILTRO_ST = b.dataset.f;
+  pintaAbas();
+  desenha();
+});
+
+/* ══════ menus da linha: um por vez, pendurado no body ══════ */
+var menuAberto = null;
+function fechaMenu(){ if(menuAberto){ menuAberto.remove(); menuAberto = null; } }
+document.addEventListener('click', fechaMenu);
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape') fechaMenu(); });
+
+/* lista com busca. itens: [{v, html, busca}]; extra(menu) monta o rodapé */
+function menuLista(ev, itens, escolhe, opc){
+  ev.stopPropagation();
+  fechaMenu();
+  opc = opc || {};
+  var m = document.createElement('div');
+  m.className = 'pu-menu';
+  m.innerHTML = '<div class="cx"><input placeholder="' + esc(opc.busca || 'Buscar...') + '"/></div>' +
+                '<div class="ops"></div>';
+  document.body.appendChild(m);
+  var r = ev.currentTarget.getBoundingClientRect();
+  m.style.left = Math.min(r.left + window.scrollX, window.scrollX + window.innerWidth - 285) + 'px';
+  m.style.top  = (r.bottom + window.scrollY + 5) + 'px';
+  var campo = m.querySelector('input'), ops = m.querySelector('.ops');
+  function pinta(){
+    var q = semAcento(campo.value);
+    var vis = itens.filter(function(i){ return semAcento(i.busca).indexOf(q) >= 0; });
+    ops.innerHTML = vis.length ? vis.map(function(i, k){
+      return '<div class="op" data-k="' + itens.indexOf(i) + '">' + i.html + '</div>';
+    }).join('') : '<div class="nada">' + (opc.nada || 'Nada encontrado.') + '</div>';
+  }
+  pinta();
+  campo.addEventListener('input', pinta);
+  campo.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      var o = ops.querySelector('.op');
+      if(o){ fechaMenu(); escolhe(itens[Number(o.dataset.k)].v); }
+    }
+  });
+  m.addEventListener('click', function(e){
+    e.stopPropagation();
+    var o = e.target.closest('.op');
+    if(o){ fechaMenu(); escolhe(itens[Number(o.dataset.k)].v); }
+  });
+  if(opc.extra) opc.extra(m, campo);
+  menuAberto = m;
+  setTimeout(function(){ campo.focus(); }, 0);
+  return m;
+}
+
+function abreLider(ev, id){
+  var r = acha(id);
+  if(!r) return;
+  var lids = pessoas().filter(function(p){ return p.lider; });
+  menuLista(ev, lids.map(function(p){
+    return {v:p.nome, busca:p.nome, html:'<span class="av" style="background:rgba(251,191,36,.13);color:#fbbf24">' +
+            inicial(p.nome) + '</span>' + esc(p.nome)};
+  }), function(nome){ mudaR(r, 'lider', nome.toUpperCase()); desenha(); },
+  {busca:'Buscar líder...', nada:'Nenhuma líder com esse nome.'});
+}
+
+function abreTmk(ev, id){
+  var r = acha(id);
+  if(!r) return;
+  menuLista(ev, pessoas().map(function(p){
+    return {v:p.nome, busca:p.nome, html:'<span class="av">' + inicial(p.nome) + '</span>' +
+            '<span>' + esc(p.nome) + '</span><span class="un2">' + esc(p.unidades.join(' · ')) + '</span>'};
+  }), function(nome){
+    if(travada(r)) return;
+    r.tmk = nome;
+    var us = unidadesDe(nome);
+    if(us.length === 1) r.unidade = us[0];          /* uma unidade só: já vem */
+    else if(us.indexOf(r.unidade) < 0) r.unidade = ''; /* várias: ela escolhe */
+    if(!r.lider) r.lider = liderDe(nome);
+    salva(r);
+    desenha();
+    // em mais de uma unidade: já abre a escolha da unidade
+    setTimeout(function(){
+      var tr = document.getElementById('pr' + r.id);
+      if(!tr) return;
+      var alvo = !r.unidade ? tr.querySelector('.js-uni') : (!r.motivo_id ? tr.querySelector('.mot') : null);
+      if(alvo) alvo.click();
+    }, 60);
+  }, {busca:'Buscar pessoa...', nada:'Ninguém com esse nome.'});
+}
+
+function abreUnidade(ev, id){
+  var r = acha(id);
+  if(!r) return;
+  var dela = r.tmk ? unidadesDe(r.tmk) : [];
+  var lista = dela.concat(UNITS.filter(function(u){ return dela.indexOf(u) < 0; }));
+  menuLista(ev, lista.map(function(u){
+    return {v:u, busca:u, html:esc(u) + (dela.indexOf(u) >= 0 ? '<span class="un2">do cadastro</span>' : '')};
+  }), function(u){ mudaR(r, 'unidade', u); desenha(); },
+  {busca:'Buscar unidade...'});
+}
+
+var corNova = 0;
+function abreMotivo(ev, id){
+  var r = acha(id);
+  if(!r) return;
+  var m = menuLista(ev, MOTIVOS.map(function(f){
+    return {v:f.id, busca:f.nome, html:'<span class="pt" style="background:' + esc(f.cor) + '"></span>' + esc(f.nome)};
+  }), function(fid){ mudaR(r, 'motivo_id', fid); desenha(); },
+  {busca:'Buscar flag...', nada:'Nenhuma flag com esse nome.', extra:function(menu, busca){
+    var add = document.createElement('div');
+    add.className = 'add';
+    add.innerHTML = '<svg class="i" viewBox="0 0 24 24" width="13" height="13" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg>Adicionar flag';
+    var form = document.createElement('div');
+    form.className = 'form';
+    form.style.display = 'none';
+    form.innerHTML = '<div class="lb">Nome da flag</div><input class="nome" placeholder="Ex.: AGENDOU SEM ACEITE"/>' +
+      '<div class="err" style="display:none"></div><div class="cores"></div>' +
+      '<div class="bts"><button class="c">Cancelar</button><button class="s">Salvar flag</button></div>';
+    menu.appendChild(add);
+    menu.appendChild(form);
+    var nome = form.querySelector('.nome'), err = form.querySelector('.err'), cores = form.querySelector('.cores');
+    function pintaCores(){
+      cores.innerHTML = CORES_PU.map(function(c, i){
+        return '<span class="cor' + (i === corNova ? ' on' : '') + '" data-i="' + i + '" style="background:' + c + '"></span>';
+      }).join('');
+    }
+    function abreForm(sim){
+      form.style.display = sim ? '' : 'none';
+      add.style.display = sim ? 'none' : '';
+      menu.querySelector('.cx').style.display = sim ? 'none' : '';
+      menu.querySelector('.ops').style.display = sim ? 'none' : '';
+      err.style.display = 'none';
+      if(sim){ nome.value = busca.value.trim(); corNova = MOTIVOS.length % CORES_PU.length; pintaCores(); nome.focus(); }
+      else busca.focus();
+    }
+    async function salvaFlag(){
+      var n = nome.value.trim();
+      if(!n){ err.textContent = 'Digite o nome da flag.'; err.style.display = ''; return; }
+      try{
+        var res = await fetch('/api/punicoes_motivos', {method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({nome:n, cor:CORES_PU[corNova]})});
+        var d = await res.json().catch(function(){ return {}; });
+        if(!res.ok){ err.textContent = d.error || 'Não consegui criar.'; err.style.display = ''; return; }
+        MOTIVOS.push(d);
+        fechaMenu();
+        mudaR(r, 'motivo_id', d.id);
+        desenha();
+        aviso('Flag "' + d.nome + '" criada e aplicada na linha.');
+      }catch(e){ err.textContent = 'Não consegui criar.'; err.style.display = ''; }
+    }
+    add.addEventListener('click', function(e){ e.stopPropagation(); abreForm(true); });
+    cores.addEventListener('click', function(e){
+      var c = e.target.closest('.cor'); if(c){ corNova = Number(c.dataset.i); pintaCores(); }
+    });
+    form.querySelector('.c').addEventListener('click', function(e){ e.stopPropagation(); abreForm(false); });
+    form.querySelector('.s').addEventListener('click', function(e){ e.stopPropagation(); salvaFlag(); });
+    nome.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); salvaFlag(); } });
+  }});
+}
+
+/* ══════ carga e filtros ══════ */
+async function carrega(){
+  carregando = true; desenha();
+  var ano = valSel('f-ano'), mes = parseInt(valSel('f-mes'), 10) + 1, dia = valSel('f-dia');
+  try{
+    var r = await fetch('/api/punicoes?ano=' + ano + '&mes=' + mes + (dia ? '&dia=' + dia : ''));
+    if(r.status === 401){ window.location.href = '/login'; return; }
+    REG = r.ok ? (await r.json()) : [];
+    if(!Array.isArray(REG)) REG = [];
+  }catch(e){ REG = []; aviso('Erro ao carregar.', 'error'); }
+  carregando = false; desenha();
+}
+
+var diaJaEscolhido = false;
+function montaDias(){
+  var sel = document.getElementById('f-dia');
+  var ano = Number(valSel('f-ano')), mi = parseInt(valSel('f-mes'), 10);
+  var ult = new Date(ano, mi + 1, 0).getDate();
+  var atual = sel.value;
+  sel.innerHTML = '<option value="">Mês inteiro</option>';
+  for(var d = 1; d <= ult; d++){
+    var o = document.createElement('option');
+    o.value = d; o.textContent = String(d).padStart(2,'0');
+    sel.appendChild(o);
+  }
+  if(atual && Number(atual) <= ult) sel.value = atual;
+  else if(!diaJaEscolhido){
+    diaJaEscolhido = true;
+    var h = new Date();
+    if(h.getFullYear() === ano && h.getMonth() === mi) sel.value = h.getDate();
+  }
+  atualizaDropdown('f-dia');
+}
+
+/* dias com punição ficam dourados no seletor */
+async function marcaDias(){
+  var ano = Number(valSel('f-ano')), mi = parseInt(valSel('f-mes'), 10);
+  var tem = {};
+  try{
+    var r = await fetch('/api/punicoes?ano=' + ano + '&mes=' + (mi + 1));
+    (r.ok ? await r.json() : []).forEach(function(x){ tem[Number(String(x.data).slice(8,10))] = 1; });
+  }catch(e){ return; }
+  [].forEach.call(document.getElementById('f-dia').options, function(o){
+    if(o.value && tem[Number(o.value)]) o.dataset.tem = '1'; else delete o.dataset.tem;
+  });
+  atualizaDropdown('f-dia');
+}
+
+async function onConstantsLoaded(){
+  var h = new Date();
+  var selAno = document.getElementById('f-ano');
+  for(var y = h.getFullYear() - 2; y <= h.getFullYear() + 1; y++){
+    var o = document.createElement('option');
+    o.value = y; o.textContent = y;
+    if(y === h.getFullYear()) o.selected = true;
+    selAno.appendChild(o);
+  }
+  var selMes = document.getElementById('f-mes');
+  MESES_PU.forEach(function(m, i){
+    var o = document.createElement('option');
+    o.value = i; o.textContent = m;
+    if(i === h.getMonth()) o.selected = true;
+    selMes.appendChild(o);
+  });
+  montaDias();
+  ligaDropdown('f-ano', 'DIGITE O ANO');
+  ligaDropdown('f-mes', 'DIGITE O MÊS');
+  ligaDropdown('f-dia', 'DIGITE O DIA');
+  marcaDias();
+
+  ['f-ano','f-mes'].forEach(function(id){
+    document.getElementById(id).addEventListener('change', function(){ montaDias(); marcaDias(); carrega(); });
+  });
+  document.getElementById('f-dia').addEventListener('change', carrega);
+  document.getElementById('f-busca').addEventListener('input', function(){
+    FILTRO_NOME = semAcento(this.value); desenha();
+  });
+
+  try{ var r = await fetch('/api/employees?active=true'); EQUIPE = r.ok ? await r.json() : []; }
+  catch(e){ EQUIPE = []; }
+  try{ var rm = await fetch('/api/punicoes_motivos'); MOTIVOS = rm.ok ? await rm.json() : []; }
+  catch(e){ MOTIVOS = []; }
+  carrega();
+}
+
+/* ══════ relatório para o WhatsApp (do que está na tela) ══════ */
+function poeNaArea(txt, ok){
+  var naMao = function(){
+    var t = document.createElement('textarea');
+    t.value = txt; t.style.position = 'fixed'; t.style.left = '-9999px';
+    document.body.appendChild(t); t.select();
+    try{ document.execCommand('copy'); ok(); }catch(e){ aviso('Não consegui copiar.', 'error'); }
+    document.body.removeChild(t);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, naMao);
+  else naMao();
+}
+function copiaZap(){
+  var L = REG.filter(function(r){
+    return r.tmk && (!FILTRO_NOME || semAcento(r.tmk + ' ' + r.lider).indexOf(FILTRO_NOME) >= 0);
+  });
+  var ap = L.filter(function(r){ return r.status === 'aprovada'; });
+  var pen = L.filter(function(r){ return r.status === 'pendente'; }).length;
+  if(!L.length){ aviso('Nenhuma punição no período para copiar.', 'error'); return; }
+  var dia = valSel('f-dia');
+  var cab = (dia ? String(dia).padStart(2,'0') + '/' : '') + (MESES_PU[parseInt(valSel('f-mes'), 10)] || '').toUpperCase() +
+            '/' + valSel('f-ano');
+  var txt = 'RELATÓRIO DE PUNIÇÕES - ' + cab + '\n\n' +
+    (ap.length ? ap.map(function(r){
+      var m = motivoDe(r.motivo_id);
+      return brData(r.data).slice(0,5) + ' - ' + r.tmk + ' (' + r.unidade + ') - ' +
+             (m ? m.nome : 'SEM MOTIVO') + ' - perde ' + r.qtd + ' comp.' +
+             (r.obs ? ' (' + r.obs + ')' : '');
+    }).join('\n\n') : 'Nenhuma punição aprovada.') +
+    '\n\nAguardando aprovação: ' + pen;
+  poeNaArea(txt, function(){ aviso('Relatório copiado: ' + ap.length + ' punição(ões) aprovada(s).'); });
+}
+</script>
+{% endblock %}
