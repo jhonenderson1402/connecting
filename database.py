@@ -2601,12 +2601,22 @@ def get_punicoes_pedidos(ano=None, mes=None, dia=None):
                     select(Confirmacao.id, Confirmacao.tmk, Confirmacao.cliente)
                     .where(Confirmacao.id.in_(cids))).all():
                 plan[cid] = ((tmk or '').strip(), (cli or '').strip())
+          # a pessoa esta no Hora a Hora daquela unidade naquele dia? (uma
+        # leitura por unidade/dia, nao uma por linha)
+        conn, dia = s.connection(), {}
         out = []
         for r in rows:
             d = _pun_dict(r)
             tmk, cli = plan.get(r.conf_id) or ('', '')
             d['tmk_planilha'] = tmk
             d['cliente'] = cli
+            if r.status != 'aprovada' and (r.tmk or '').strip() and (r.unidade or '').strip():
+                k = (r.unidade, r.data)
+                if k not in dia:
+                    dia[k] = _pun_nomes_do_dia(conn, r.unidade, r.data)
+                d['no_dia'] = _nome_chave(r.tmk) in dia[k]
+            else:
+                d['no_dia'] = True
             out.append(d)
         return out
 
@@ -2665,7 +2675,11 @@ def upsert_punicao_pedido(dados, quem=''):
         p.updated_at = now
         s.commit()
         s.refresh(p)
-        return _pun_dict(p)
+        out = _pun_dict(p)
+        # a tela usa isto para pintar (ou tirar) o vermelho na hora
+        out['no_dia'] = (not tmk or not unidade or
+                         _pun_no_dia(s.connection(), tmk, unidade, data))
+        return out
 
 
 def delete_punicao_pedido(pid):
@@ -2736,16 +2750,31 @@ def _pun_mexe_comparecimento(conn, unit, date, nome, delta):
         conn.execute(insert(Appointment).values(unit=unit, date=date, leader='',
                                                 rows='[]', comparecimento_data=payload))
     return chave, mudou
-def _pun_tmk_no_cadastro(conn, nome, unidade):
-    """O TMK esta no cadastro (ativo) daquela unidade, com esse nome exato?
-    E o nome que o Comparecimento usa: se nao bater, a punicao cairia numa
-    linha que nao aparece em tela nenhuma."""
-    chave = _nome_chave(nome)
-    if not chave or not (unidade or '').strip():
-        return False
-    nomes = conn.execute(select(Employee.name).where(and_(
-        Employee.unit == unidade, Employee.active == 1))).scalars().all()
-    return any(_nome_chave(n) == chave for n in nomes)
+def _pun_nomes_do_dia(conn, unidade, data):
+    """Quem esta no Hora a Hora daquela unidade naquele dia (nomes ja em
+    _nome_chave). Sao essas as linhas do Comparecimento do dia: quem nao esta
+    aqui nao tem onde a punicao aparecer."""
+    unidade = (unidade or '').strip()
+    data = (data or '').strip()
+    if not unidade or not data:
+        return set()
+    if _eh_postgres():
+        r = conn.execute(text(
+            "SELECT rows FROM appt_periodo(NULL, NULL, :u, :d) LIMIT 1"),
+            {'u': unidade, 'd': data}).first()
+    else:
+        r = conn.execute(select(Appointment.rows).where(and_(
+            Appointment.unit == unidade, Appointment.date == data))).first()
+    linhas = r[0] if r else []
+    if isinstance(linhas, str):
+        linhas = _safe_json_loads(linhas, [])
+    return {_nome_chave(x.get('name')) for x in (linhas if isinstance(linhas, list) else [])
+            if isinstance(x, dict) and (x.get('name') or '').strip()}
+
+
+def _pun_no_dia(conn, tmk, unidade, data):
+    """A pessoa esta no Hora a Hora daquela unidade naquele dia?"""
+    return bool(_nome_chave(tmk)) and _nome_chave(tmk) in _pun_nomes_do_dia(conn, unidade, data)
 
 def decide_punicao(pid, status, quem):
     """Aprova, recusa ou volta para pendente.
@@ -2780,11 +2809,12 @@ def decide_punicao(pid, status, quem):
                 raise ValueError("Escolha o motivo antes de aprovar.")
             if int(p['qtd'] or 0) <= 0:
                 raise ValueError("Digite quantos comparecimentos ela perde.")
-            if not _pun_tmk_no_cadastro(conn, p['tmk'], p['unidade']):
+            if not _pun_no_dia(conn, p['tmk'], p['unidade'], p['data']):
                 raise ValueError(
-                    '"%s" nao esta no cadastro de funcionarios de %s. Escolha o TMK '
-                    'do cadastro antes de aprovar - senao a punicao nao aparece no '
-                    'Comparecimento dela.' % (p['tmk'], p['unidade']))
+                    '"%s" nao esta no Hora a Hora de %s em %s/%s. Confira a pessoa, '
+                    'a unidade ou a data antes de aprovar - senao a punicao nao '
+                    'aparece no Comparecimento dela.'
+                    % (p['tmk'], p['unidade'], p['data'][8:10], p['data'][5:7]))
             chave, mudou = _pun_mexe_comparecimento(
                 conn, p['unidade'], p['data'], p['tmk'], int(p['qtd']))
             vals.update(aplicado_unidade=p['unidade'], aplicado_data=p['data'],
