@@ -5090,7 +5090,7 @@ document.addEventListener('keydown', function(e){
         vUni.textContent = d.unidade || '— escolher na aba Punições';
         vLid.textContent = d.lider || '—';
         info.textContent = 'Chega na aba Punições como AGUARDANDO, já no nome de ' + d.tmk +
-                           ', com a data de hoje. Lá escolhem o motivo e quantos comparecimentos ela perde.';
+                           ', com a data ' + (r.data_str || 'de hoje') + '. Lá escolhem o motivo e quantos comparecimentos ela perde.';
         en.disabled = false;
         posPun(m, b);
         setTimeout(function(){ ta.focus(); }, 0);
@@ -5122,7 +5122,7 @@ document.addEventListener('keydown', function(e){
         vLid.textContent = p.lider || '—';
         en.disabled = false;
         info.textContent = 'Chega na aba Punições como AGUARDANDO, já no nome de ' + p.nome +
-                           ', com a data de hoje.';
+                           ', com a data ' + (r.data_str || 'de hoje') + '.';
       });
       ligaDropdown('pun-tmk', 'DIGITE O NOME DO TMK');
       posPun(m, b);
