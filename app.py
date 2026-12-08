@@ -1910,7 +1910,34 @@ def _pun_escolhe_unidade(unidades, preferida):
         return unidades[0]
     return ''              # em mais de uma unidade: escolhe na aba Punicoes
 
+def _pun_data_da_conf(conf):
+    """A data da linha da Confirmacao (DD/MM/AAAA) em AAAA-MM-DD. Linha sem
+    data valida: hoje."""
+    try:
+        return datetime.strptime(str(conf.get('data_str') or '').strip(),
+                                 '%d/%m/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return datetime.now().strftime('%Y-%m-%d')
 
+
+def _pun_unidade_do_dia(nome, conf):
+    """A unidade em que a pessoa esta no Hora a Hora no dia da linha. So
+    responde quando e UMA unidade; senao '' e vale a regra de antes."""
+    alvo = db._nome_chave(nome)
+    if not alvo:
+        return ''
+    validas, dias, achadas = set(_todas_unidades()), _dias_agend(), set()
+    try:
+        for a in (db.get_appointments_by_date(_pun_data_da_conf(conf)) or []):
+            u = a.get('unit') or ''
+            if u not in validas or _eh_agend_dia(u, dias):
+                continue
+            if any(isinstance(x, dict) and db._nome_chave(x.get('name')) == alvo
+                   for x in (a.get('rows') or [])):
+                achadas.add(u)
+    except Exception:
+        return ''
+    return achadas.pop() if len(achadas) == 1 else ''
 def _resolve_tmk_conf(conf):
     """Da linha da Confirmacao, quem e o TMK NO CADASTRO.
 
@@ -1936,7 +1963,9 @@ def _resolve_tmk_conf(conf):
                 nome = nomes.pop()
     if nome:
         unidades = [e['unidade'] for e in equipe if e['nome'] == nome]
-        unidade = _pun_escolhe_unidade(unidades, da_planilha)
+        # primeiro, onde ela esta no Hora a Hora naquele dia
+        unidade = (_pun_unidade_do_dia(nome, conf) or
+                   _pun_escolhe_unidade(unidades, da_planilha))
     else:
         unidade = da_planilha
     return {'achou': bool(nome), 'tmk': nome, 'unidade': unidade,
@@ -1992,8 +2021,9 @@ def api_punicao_da_confirmacao():
         if not unidades:
             return _err('"%s" nao esta no cadastro de funcionarios.' % escolhido)
         pedida = str(d.get('unidade') or '').strip()
-        unidade = _pun_escolhe_unidade(unidades, pedida if pedida in unidades
-                                       else r['unidade'])
+        unidade = (_pun_unidade_do_dia(escolhido, conf) or
+                   _pun_escolhe_unidade(unidades, pedida if pedida in unidades
+                                        else r['unidade']))
         nome, lider = escolhido, _pun_lider_da(unidade, r['equipe']) if unidade else ''
     elif r['achou']:
         nome, unidade, lider = r['tmk'], r['unidade'], r['lider']
