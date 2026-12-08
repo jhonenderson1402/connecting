@@ -1737,7 +1737,10 @@ def api_apaga_ocorrencia(oid):
 @app.route('/punicoes')
 @login_required
 def punicoes_page():
-    return render_template('punicoes.html', unidades=_todas_unidades())
+    # Aprovar, recusar e desfazer: so Acesso total (a trava de verdade esta
+    # na rota da decisao; aqui e so para a tela nao mostrar os botoes)
+    return render_template('punicoes.html', unidades=_todas_unidades(),
+                           pode_decidir=session.get('role') in PAPEIS_ADMIN)
 
 
 def _pun_periodo():
@@ -1799,6 +1802,8 @@ def api_apaga_punicao(pid):
 @app.route('/api/punicoes/<int:pid>/decisao', methods=['POST'])
 @login_required
 def api_decide_punicao(pid):
+    if session.get('role') not in PAPEIS_ADMIN:
+        return _err('Só quem tem Acesso total pode aprovar, recusar ou desfazer punições.', 403)
     d = request.get_json(silent=True) or {}
     try:
         return jsonify(db.decide_punicao(pid, str(d.get('status') or ''),
