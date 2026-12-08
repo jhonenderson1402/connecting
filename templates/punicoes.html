@@ -60,7 +60,7 @@
 
   /* tabela */
   .pu-page .wrap{ background:var(--card); border-radius:9px; overflow-x:auto; }
-  .pu-page table{ width:100%; border-collapse:collapse; min-width:1060px; }
+  .pu-page table{ width:100%; border-collapse:collapse; min-width:1360px; }
   .pu-page thead th{ background:var(--p-ouro); color:#18181b; font-size:8px;
     font-weight:800; letter-spacing:.14em; text-transform:uppercase; padding:9px 8px;
     text-align:left; white-space:nowrap; }
@@ -93,6 +93,12 @@
   .pu-page .cel.fora .av{ background:rgba(239,68,68,.18); color:#fca5a5; }
   .pu-page .alerta{ font-size:10px; color:#f87171; font-weight:600; margin:3px 0 0 9px;
     white-space:normal; max-width:175px; line-height:1.3; }
+    /* cliente e telefone vindos da Confirmacao (so leitura) */
+  .pu-page .cli{ display:block; padding:0 8px; font-size:12px; font-weight:600;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:165px; }
+  .pu-page .tel{ display:block; padding:0 8px; font-size:12px; color:var(--p-dim);
+    font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .pu-page .cli.vz, .pu-page .tel.vz{ color:var(--p-dim3); font-weight:400; }
   .pu-page .dt{ background:transparent; border:1px solid transparent; color:var(--fg);
     border-radius:7px; height:27px; padding:0 6px; font-size:11.5px; font-family:inherit;
     color-scheme:dark; font-variant-numeric:tabular-nums; }
@@ -244,12 +250,12 @@
     <table>
       <thead>
         <tr><th style="width:118px">Data</th><th style="width:150px">Líder</th>
-            <th style="width:175px">TMK</th><th style="width:140px">Unidade</th>
+            <th style="width:175px">TMK</th><th style="width:170px">Cliente</th><th style="width:130px">Telefone</th><th style="width:140px">Unidade</th>
             <th style="width:190px">Motivo</th><th style="width:96px">Punição</th>
             <th>Observação</th><th style="width:34px"></th><th class="st">Status</th></tr>
       </thead>
       <tbody id="pu-corpo">
-        <tr><td colspan="9" class="vazio">Carregando...</td></tr>
+        <tr><td colspan="11" class="vazio">Carregando...</td></tr>
       </tbody>
     </table>
   </div>
@@ -494,9 +500,12 @@ function desenha(){
       (fora ? '<div class="alerta">⚠ ' + esc(fora) + '</div>' : '') +
       /* veio da Confirmacao: de qual atendente, o contato do cliente e o nome
          do TMK como estava na planilha (so para conferencia) */
-      ((r.atendente || r.contato) ? '<div class="org">Conf. ' + esc(r.atendente || '—') +
-        (r.contato ? ' · ' + esc(r.contato) : '') + '</div>' : '') +
+      (r.atendente ? '<div class="org">Conf. ' + esc(r.atendente) + '</div>' : '') +
       (plan ? '<div class="org">Planilha: ' + esc(plan) + '</div>' : '');
+    var celCli = r.cliente ? '<span class="cli" title="' + esc(r.cliente) + '">' + esc(r.cliente) + '</span>'
+                           : '<span class="cli vz">—</span>';
+    var celTel = r.contato ? '<span class="tel">' + esc(r.contato) + '</span>'
+                           : '<span class="tel vz">—</span>';
     var celUni = '<button class="cel js-uni' + (r.unidade ? '' : ' vz') + (t ? ' trava' : '') + '"' +
       (t ? '' : ' onclick="abreUnidade(event,' + id + ')"') + '>' +
       (r.unidade ? esc(r.unidade) : '＋ Unidade') + '</button>';
@@ -506,7 +515,7 @@ function desenha(){
       ' oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,2);muda(' + id + ',\'qtd\',Number(this.value)||0)"' +
       ' title="Quantos comparecimentos ela perde"><span>comp.</span></span>';
     return '<tr id="pr' + r.id + '">' +
-      '<td>' + celData + '</td><td>' + celLid + '</td><td>' + celTmk + '</td>' +
+      '<td>' + celData + '</td><td>' + celLid + '</td><td>' + celTmk + '</td><td>' + celCli + '</td><td>' + celTel + '</td>' +
       '<td>' + celUni + '</td><td>' + celMot + '</td><td>' + celPun + '</td>' +
       '<td><input class="obs" value="' + esc(r.obs) + '" placeholder="Adicionar observação"' +
         ' oninput="muda(' + id + ',\'obs\',this.value)"></td>' +
@@ -515,7 +524,7 @@ function desenha(){
         (r.status === 'aprovada' ? '#22c55e' : r.status === 'recusada' ? '#ef4444' : '#fbbf24') + '">' +
         celStatus(r) + '</td></tr>';
   }).join('')
-  : '<tr><td colspan="9" class="vazio">' + (carregando ? 'Carregando...'
+  : '<tr><td colspan="11" class="vazio">' + (carregando ? 'Carregando...'
       : FILTRO_NOME ? 'Ninguém com esse nome na lista.'
       : FILTRO_ST ? 'Nenhuma punição nesta aba.'
       : 'Nenhuma punição no período. Use <b>Adicionar linha</b>.') + '</td></tr>';
