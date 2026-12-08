@@ -145,6 +145,7 @@
   .pu-page .selo svg{ width:11px; height:11px; }
   .pu-page .selo.a{ background:rgba(34,197,94,.12); color:#4ade80; }
   .pu-page .selo.r{ background:rgba(239,68,68,.12); color:#f87171; }
+  .pu-page .selo.p{ background:rgba(251,191,36,.12); color:var(--p-ouro); }
   .pu-page .quem{ font-size:10.5px; color:var(--p-dim2); margin-top:3px; line-height:1.3; }
   .pu-page .quem b{ color:var(--p-dim); font-weight:600; }
   .pu-page .un{ margin-left:auto; width:26px; height:26px; border-radius:6px; border:none;
@@ -260,6 +261,8 @@
 /* ══════════ Punições ══════════ */
 /* todas as unidades do cadastro: quem cuida das punicoes lanca de qualquer uma */
 var PU_UNIDADES = {{ (unidades or []) | tojson }};
+/* aprovar, recusar e desfazer: so Acesso total */
+var PODE_DECIDIR = {{ 'true' if pode_decidir else 'false' }};
 var MESES_PU = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
                 'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 var CORES_PU = ['#a78bfa','#fb923c','#f472b6','#60a5fa','#2dd4bf','#facc15','#f87171','#4ade80'];
@@ -447,6 +450,8 @@ var I_UN = '<svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d=
 var I_LX = '<svg class="i" viewBox="0 0 24 24" stroke-width="1.8"><path d="M4 7h16M9.5 7V5h5v2M6.5 7l.8 13h9.4l.8-13M10.5 11v6M13.5 11v6"/></svg>';
 
 function celStatus(r){
+  if(r.status === 'pendente' && !PODE_DECIDIR)
+  return '<span class="selo p">AGUARDANDO APROVAÇÃO</span>';
   if(r.status === 'pendente') return '<div class="acs">' +
     '<button class="ac ok" onclick="decide(\'' + r.id + '\',\'aprovada\',this)">' + I_OK + 'Aprovar</button>' +
     '<button class="ac no" onclick="decide(\'' + r.id + '\',\'recusada\',this)">' + I_NO + 'Recusar</button></div>';
@@ -456,7 +461,7 @@ function celStatus(r){
        : '<span class="selo r">' + I_NO + 'RECUSADA</span>') +
     '<div class="quem">por <b>' + esc(r.decidido_por || '—') + '</b>' +
       (r.decidido_em ? ' · ' + quando(r.decidido_em) : '') + '</div></div>' +
-    '<button class="un" title="Desfazer a decisão" onclick="decide(\'' + r.id + '\',\'pendente\',this)">' + I_UN + '</button></div>';
+    (PODE_DECIDIR ? '<button class="un" title="Desfazer a decisão" onclick="decide(\'' + r.id + '\',\'pendente\',this)">' + I_UN + '</button>' : '') + '</div>';
 }
 
 function visiveis(){
