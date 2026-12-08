@@ -295,19 +295,14 @@ function quando(iso){
          ' às ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
 }
 function travada(r){ return r.status === 'aprovada'; }
-/* O TMK esta no cadastro DAQUELA unidade, com esse nome? E o nome que o
-   Comparecimento usa — fora disso a punicao cairia numa linha que nao aparece.
-   '' = tudo certo; senao, o aviso. Sem a equipe carregada, nao acusa nada. */
+/* A pessoa esta no Hora a Hora DAQUELA unidade NAQUELE dia? Quem confere e
+   o servidor (r.no_dia): fora dele a punicao nao teria linha no
+   Comparecimento. '' = tudo certo (ou ainda conferindo); senao, o aviso. */
 function foraDoCadastro(r){
-  if(!r.tmk || !EQUIPE.length) return '';
-  var n = r.tmk.trim().toUpperCase();
-  var dela = EQUIPE.filter(function(p){ return (p.name || '').trim().toUpperCase() === n; });
-  if(!dela.length) return 'não está no cadastro — escolha a pessoa';
-  if(r.unidade && !dela.some(function(p){ return p.unit === r.unidade; }))
-    return 'não está no cadastro de ' + r.unidade + ' — confira a unidade';
-  return '';
+  if(r.no_dia !== false || !r.tmk || !r.unidade) return '';
+  return 'não está no Hora a Hora de ' + r.unidade + ' em ' + brData(r.data).slice(0,5) +
+         ' — confira a pessoa, a unidade ou a data';
 }
-
 /* ── pessoas: uma por nome, com as unidades em que está ── */
 function pessoas(){
   var m = {};
@@ -356,7 +351,10 @@ function salva(r, ja){
         headers:{'Content-Type':'application/json'}, body: JSON.stringify(corpoDe(r))});
       var d = await res.json().catch(function(){ return {}; });
       if(!res.ok){ aviso(d.error || 'Erro ao salvar.', 'error'); await carrega(); return false; }
+      var muda = typeof d.no_dia === 'boolean' && d.no_dia !== r.no_dia;
+      if(muda) r.no_dia = d.no_dia;
       if(String(idAntes).charAt(0) === 'n'){ r.id = d.id; desenha(); }
+      else if(muda) desenha();
       return true;
     }catch(e){ aviso('Erro ao salvar.', 'error'); return false; }
   };
@@ -367,6 +365,8 @@ function salva(r, ja){
 function mudaR(r, campo, v){
   if(!r) return;
   r[campo] = v;
+  /* mudou quem, onde ou quando: o servidor confere de novo ao salvar */
+  if(campo === 'tmk' || campo === 'unidade' || campo === 'data') r.no_dia = undefined;
   if(r.tmk) salva(r);
 }
 function muda(id, campo, v){ mudaR(acha(id), campo, v); }
@@ -427,6 +427,12 @@ async function decide(id, status, bt){
     if(!r.tmk){ aviso('Escolha o TMK primeiro.', 'error'); if(bt) bt.disabled = false; return; }
     if(!(await salva(r, true))){ if(bt) bt.disabled = false; return; }
   } else if(r._p){ await r._p; }
+    var fora = status === 'aprovada' ? foraDoCadastro(r) : '';
+  if(fora){
+    aviso(r.tmk + ' ' + fora + ' antes de aprovar — senão a punição não aparece no Comparecimento dela.', 'error');
+    if(bt) bt.disabled = false;
+    return;
+  }
   try{
     var res = await fetch('/api/punicoes/' + r.id + '/decisao', {method:'POST',
       headers:{'Content-Type':'application/json'}, body: JSON.stringify({status:status})});
@@ -626,6 +632,7 @@ function abreTmk(ev, id){
   }), function(nome){
     if(travada(r)) return;
     r.tmk = nome;
+    r.no_dia = undefined;              /* o servidor confere de novo ao salvar */
     var us = unidadesDe(nome);
     if(us.length === 1) r.unidade = us[0];          /* uma unidade só: já vem */
     else if(us.indexOf(r.unidade) < 0) r.unidade = ''; /* várias: ela escolhe */
