@@ -1974,12 +1974,16 @@ def api_punicao_da_confirmacao():
         cid = int(d.get('conf_id'))
     except (TypeError, ValueError):
         return _err('Linha da confirmacao invalida.')
-    data = str(d.get('data') or '').strip()
-    if not _valid_date(data):
-        data = datetime.now().strftime('%Y-%m-%d')
     conf = db.get_confirmacao(cid)
     if not conf:
         return _err('Essa linha nao existe mais na Confirmacao.', 404)
+        # a data da punicao e a da linha da Confirmacao (coluna DATA, DD/MM/AAAA);
+    # so se a linha estiver sem data e que vale o dia de hoje
+    try:
+        data = datetime.strptime(str(conf.get('data_str') or '').strip(),
+                                 '%d/%m/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        data = datetime.now().strftime('%Y-%m-%d')
     r = _resolve_tmk_conf(conf)
     escolhido = ' '.join(str(d.get('tmk') or '').split())
     if escolhido:
