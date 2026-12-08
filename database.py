@@ -2597,12 +2597,16 @@ def get_punicoes_pedidos(ano=None, mes=None, dia=None):
         cids = [r.conf_id for r in rows if r.conf_id]
         plan = {}
         if cids:
-            plan = dict(s.execute(select(Confirmacao.id, Confirmacao.tmk)
-                                  .where(Confirmacao.id.in_(cids))).all())
+            for cid, tmk, cli in s.execute(
+                    select(Confirmacao.id, Confirmacao.tmk, Confirmacao.cliente)
+                    .where(Confirmacao.id.in_(cids))).all():
+                plan[cid] = ((tmk or '').strip(), (cli or '').strip())
         out = []
         for r in rows:
             d = _pun_dict(r)
-            d['tmk_planilha'] = (plan.get(r.conf_id) or '').strip() if r.conf_id else ''
+            tmk, cli = plan.get(r.conf_id) or ('', '')
+            d['tmk_planilha'] = tmk
+            d['cliente'] = cli
             out.append(d)
         return out
 
