@@ -449,14 +449,21 @@
 
   montaAnos();
   hojeNosSeletores();
-  if(typeof ligaDropdown === 'function'){
+  // O ligaDropdown mora no base.html, num <script> que vem DEPOIS desta tela.
+  // Por isso o dropdown e ligado so quando a pagina termina de carregar —
+  // chamado aqui direto, ele ainda nao existe e o seletor fica o comum.
+  function ligaSeletores(){
+    if(typeof ligaDropdown !== 'function') return;
     ligaDropdown('h-base', 'Digite');
     ligaDropdown('h-ano', 'Digite o ano');
     ligaDropdown('h-mes', 'Digite o mês');
     ligaDropdown('h-dia', 'Digite o dia');
     ligaDropdown('h-aba', 'Digite a tela');
     ligaDropdown('h-usu', 'Digite o usuário');
+    pintaMarcas();
   }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligaSeletores);
+  else ligaSeletores();
   var espera;
   el('h-busca').addEventListener('input', function(){ clearTimeout(espera); espera = setTimeout(carrega, 350); });
   el('h-ano').addEventListener('change', function(){ montaDias(); carrega(); });
