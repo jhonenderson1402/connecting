@@ -3329,6 +3329,389 @@ def api_ext_minhas_trocas():
         return jsonify({'error': 'email obrigatorio'}), 400
     return jsonify({'ok': True,
                     'trocas': db.get_crm_trocas_do_solicitante(email, 30)})
+# ── Historico: quem mudou o que, e quando ────────────────────────────────────
+# Cada salvamento compara o dia ANTES e DEPOIS e grava so o que mudou, campo a
+# campo, com o usuario e a hora. Em vez de mexer em cada rota, embrulha as
+# quatro funcoes do banco que todas elas usam para gravar: assim nenhuma tela
+# fica de fora, nem as que ainda nao existem. O historico nunca derruba um
+# salvamento: se ele falhar, o dado ja esta gravado e a tela segue.
+from flask import has_request_context
+import uuid as _uuid
+
+HIST_CAMPOS = {
+    'ag': 'AGENDAM.', 'ex': 'EXAMES', 'pa': 'PATOL.', 'du': 'DUPLIC.',
+    'ue': 'UNID. ERR.', 'ca': 'CANC. DIA ANT.', 'ge': 'GEST./LACT.',
+    'na': 'NÃO AGEND.', 'inclusao': 'INCLUSÃO', 'leader': 'LÍDER',
+    'leads': 'LEADS', 'ags': 'AGS', 'meta_agend': 'META AGEND MÊS',
+    'meta_comp': 'META COMP MÊS', 'meta_comp_dia': 'META COMP DIA',
+    'meta_dia': 'META AGEND DIA', 'meta_hora': 'META AGEND HORA',
+    'meta_conv': 'META CONV.', 'q': 'QTD', 'siglas': 'SIGLA',
+    'data_alvo': 'AGENDADO PARA',
+}
+HIST_MAX = 300          # teto de linhas por salvamento
+
+
+def _hist_quem():
+    if not has_request_context():
+        return 'sistema'
+    return session.get('username') or 'sem login'
+
+
+def _hist_aba(unit):
+    if unit == ACOMP_UNIT:
+        aba = 'Acompanhamento Unidades'
+    elif unit == FECH_UNIT:
+        aba = 'Fechamento'
+    elif unit == LEADSAG_UNIT:
+        aba = 'Leads Recebidos'
+    elif unit == LEADSHH_UNIT:
+        aba = 'Leads HxH'
+    elif unit.startswith(LEADS_PREFIX):
+        aba = 'Leads · ' + unit[len(LEADS_PREFIX):]
+    elif unit.startswith(INCL_PREFIX):
+        aba = 'Inclusões · ' + unit[len(INCL_PREFIX):]
+    else:
+        aba = 'Hora a Hora · ' + unit
+    # o que o Fechamento escreve nas outras telas aparece marcado como dele
+    if (has_request_context() and request.path.startswith('/api/fechamento')
+            and unit != FECH_UNIT):
+        aba += ' (via Fechamento)'
+    return aba
+
+
+def _hist_val(v):
+    """Vazio, nulo e zero sao a mesma coisa para o historico."""
+    if v is None:
+        return ''
+    if isinstance(v, bool):
+        return 'sim' if v else 'não'
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    s = str(v).strip()
+    return '' if s in ('0', '0.0', 'None') else s[:300]
+
+
+def _hist_campo(caminho):
+    partes = []
+    for p in caminho:
+        if p in HIST_CAMPOS:
+            partes.append(HIST_CAMPOS[p])
+        elif p == 'slots':
+            continue
+        else:
+            rot = next((s['label'] for s in TIME_SLOTS if s['key'] == p), None)
+            partes.append(rot or str(p).upper())
+    return ' · '.join(partes)
+
+
+def _hist_achata(v, caminho, out):
+    if isinstance(v, dict):
+        for k, x in v.items():
+            _hist_achata(x, caminho + (str(k),), out)
+    elif isinstance(v, list):
+        for k, x in _hist_lista(v).items():
+            _hist_achata(x, caminho + (k,), out)
+    else:
+        out[caminho] = _hist_val(v)
+
+
+def _hist_lista(lista):
+    """Lista de linhas -> {nome da linha: linha sem os campos de nome}."""
+    out = {}
+    for i, r in enumerate(lista or []):
+        if not isinstance(r, dict):
+            chave, resto = '#%d' % (i + 1), r
+        else:
+            nome = ' '.join(str(r.get('name') or '').split())
+            un, bai = r.get('unidade') or '', r.get('bairro') or ''
+            if nome:
+                chave, tira = nome, ('name',)
+            elif un or bai:
+                chave = un if (not bai or bai == un) else '%s · %s' % (un, bai)
+                tira = ('unidade', 'bairro')
+            elif r.get('local'):
+                chave = ' · '.join(x for x in (str(r.get('local') or ''),
+                        str(r.get('nome') or r.get('agencia') or '')) if x)
+                tira = ('local', 'nome', 'agencia')
+            elif r.get('nome') or r.get('rot') or r.get('titulo'):
+                chave = str(r.get('nome') or r.get('rot') or r.get('titulo'))
+                tira = ('nome', 'rot', 'titulo')
+            elif len(lista) == 1:
+                chave, tira = '', ()
+            else:
+                chave, tira = '#%d' % (i + 1), ()
+            resto = {k: x for k, x in r.items() if k not in tira}
+        base, n = chave, 2
+        while chave in out:                 # mesmo nome duas vezes no dia
+            chave = '%s (%d)' % (base, n)
+            n += 1
+        out[chave] = resto
+    return out
+
+
+def _hist_compara(antes, depois):
+    """Duas listas de linhas -> [(linha, campo, de, para)]."""
+    a, d = _hist_lista(antes), _hist_lista(depois)
+    saida = []
+    for chave in list(a.keys()) + [k for k in d.keys() if k not in a]:
+        pa, pd = {}, {}
+        if chave in a:
+            _hist_achata(a[chave], (), pa)
+        if chave in d:
+            _hist_achata(d[chave], (), pd)
+        if chave in a and chave not in d:
+            saida.append((chave, '(linha removida)', '', ''))
+        for cam in list(pa.keys()) + [k for k in pd.keys() if k not in pa]:
+            de, para = pa.get(cam, ''), pd.get(cam, '')
+            if de != para:
+                saida.append((chave, _hist_campo(cam) or 'valor', de, para))
+    return saida
+
+
+def _hist_lote():
+    """Um salvamento = um lote. Tudo o que a mesma requisicao grava (o
+    Fechamento grava em tres telas de uma vez) fica no mesmo lote."""
+    if not has_request_context():
+        return _uuid.uuid4().hex
+    if not getattr(g, '_hist_lote', None):
+        g._hist_lote = _uuid.uuid4().hex
+    return g._hist_lote
+
+
+def _hist_acao(campo, de, para):
+    if campo == '(dia limpo)':
+        return 'LIMPOU'
+    if campo == '(linha removida)':
+        return 'APAGOU'
+    if de == '' and para != '':
+        return 'CRIOU'
+    if de != '' and para == '':
+        return 'APAGOU'
+    return 'ALTEROU'
+
+
+def _hist_grava(aba, data_ref, mudancas, resumo=('', '')):
+    if not mudancas:
+        return
+    quem = _hist_quem()
+    rota = (request.method + ' ' + request.path) if has_request_context() else ''
+    lote = _hist_lote()
+    itens = [{'usuario': quem[:120], 'aba': aba[:120], 'data_ref': data_ref[:20],
+              'linha': str(l)[:200], 'campo': str(c)[:200],
+              'de': de, 'para': para, 'rota': rota[:200], 'lote': lote,
+              'acao': _hist_acao(c, de, para),
+              'resumo_de': resumo[0], 'resumo_para': resumo[1]}
+             for l, c, de, para in mudancas[:HIST_MAX]]
+    if len(mudancas) > HIST_MAX:
+        itens.append(dict(itens[-1], linha='', campo='(mais %d alterações)'
+                          % (len(mudancas) - HIST_MAX), de='', para='',
+                          acao='ALTEROU'))
+    db.registra_historico(itens)
+
+
+def _hist_n(v):
+    try:
+        return int(float(v or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _hist_fmt(pares):
+    """[('AGS', 120)] -> 'AGS 120' ; varios separados por ' · '."""
+    return ' · '.join('%s %s' % (r, '{:,}'.format(n).replace(',', '.'))
+                      for r, n in pares)
+
+
+def _hist_total(unit, rows):
+    """O total do dia daquela tela, para mostrar 'antes -> depois'."""
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    try:
+        if unit == ACOMP_UNIT:
+            return _hist_fmt([('AGENDAM.', sum(_hist_n(r.get('ag')) for r in rows)),
+                              ('EXAMES', sum(_hist_n(r.get('ex')) for r in rows))])
+        if unit == FECH_UNIT:
+            d = rows[0] if rows else {}
+            sig = sum(_hist_n(v) for v in (d.get('siglas') or {}).values())
+            lds = sum(_hist_n(c.get('leads')) for u in (d.get('unidades') or [])
+                      if isinstance(u, dict) for c in (u.get('canais') or [])
+                      if isinstance(c, dict))
+            return _hist_fmt([('SIGLAS', sig), ('LEADS', lds)])
+        if unit == LEADSAG_UNIT:
+            return _hist_fmt([('LEADS', sum(_hist_n(r.get('leads')) for r in rows)),
+                              ('AGS', sum(_hist_n(r.get('ag')) for r in rows))])
+        if unit == LEADSHH_UNIT:
+            return _hist_fmt([('LEADS', sum(_hist_n((r.get('slots') or {}).get(s['key']))
+                                            for r in rows for s in TIME_SLOTS))])
+        if unit.startswith(INCL_PREFIX):
+            return _hist_fmt([('INCLUSÕES', len([r for r in rows
+                                                  if str(r.get('nome') or '').strip()]))])
+        if unit.startswith(LEADS_PREFIX):
+            return ''
+        return _hist_fmt([('AGS', sum(
+            sum(_hist_n((r.get('slots') or {}).get(s['key'])) for s in TIME_SLOTS)
+            + _hist_n(r.get('inclusao'))
+            for r in rows if str(r.get('name') or '').strip()))])
+    except Exception:
+        return ''
+
+
+def _hist_antes(unit, date):
+    try:
+        return db.get_appointment(unit, date) or {}
+    except Exception:
+        return {}
+
+
+_db_upsert_appointment     = db.upsert_appointment
+_db_update_comparecimento  = db.update_comparecimento
+_db_clear_appointment      = db.clear_appointment
+_db_bulk_upsert_metas      = db.bulk_upsert_metas
+
+
+def _upsert_com_historico(unit, date, leader, rows_list):
+    antes = _hist_antes(unit, date)
+    _db_upsert_appointment(unit, date, leader, rows_list)
+    try:
+        mud = _hist_compara(antes.get('rows') or [], rows_list or [])
+        if _hist_val(antes.get('leader')) != _hist_val(leader):
+            mud.insert(0, ('', 'LÍDER DO DIA', _hist_val(antes.get('leader')),
+                           _hist_val(leader)))
+        _hist_grava(_hist_aba(unit), date, mud,
+                    (_hist_total(unit, antes.get('rows')), _hist_total(unit, rows_list)))
+    except Exception as e:
+        print('[historico] upsert:', e, flush=True)
+
+
+def _comparecimento_com_historico(unit, date, comparecimento_data):
+    antes = _hist_antes(unit, date).get('comparecimento_data') or {}
+    _db_update_comparecimento(unit, date, comparecimento_data)
+    try:
+        def plano(cd):
+            out = {}
+            for k, v in (cd or {}).items():
+                if k in ('__vendas__', '__punicoes__') and isinstance(v, dict):
+                    rot = 'VENDAS' if k == '__vendas__' else 'PUNIÇÕES'
+                    for nome, n in v.items():
+                        out[(str(nome), rot)] = _hist_val(n)
+                elif k == '__bairros__' and isinstance(v, dict):
+                    for b, x in v.items():
+                        sub = {}
+                        _hist_achata(x, (), sub)
+                        for cam, n in sub.items():
+                            out[(str(b), 'BAIRRO · ' + _hist_campo(cam))] = n
+                elif not (k.startswith('__') and k.endswith('__')):
+                    out[(str(k), 'COMPARECIMENTO')] = _hist_val(v)
+            return out
+        pa, pd = plano(antes), plano(comparecimento_data)
+        mud = [(l, c, pa.get((l, c), ''), pd.get((l, c), ''))
+               for (l, c) in list(pa.keys()) + [k for k in pd if k not in pa]
+               if pa.get((l, c), '') != pd.get((l, c), '')]
+        def tot(cd):
+            cd = cd or {}
+            comp = sum(_hist_n(v) for k, v in cd.items()
+                       if not (k.startswith('__') and k.endswith('__')))
+            pun = sum(_hist_n(v) for v in (cd.get('__punicoes__') or {}).values())
+            return _hist_fmt([('COMPARECIMENTOS', comp), ('PUNIÇÕES', pun)])
+        _hist_grava('Comparecimento · ' + unit, date, mud,
+                    (tot(antes), tot(comparecimento_data)))
+    except Exception as e:
+        print('[historico] comparecimento:', e, flush=True)
+
+
+def _clear_com_historico(unit, date):
+    antes = _hist_antes(unit, date)
+    _db_clear_appointment(unit, date)
+    try:
+        n = len([r for r in (antes.get('rows') or []) if r])
+        if n:
+            _hist_grava(_hist_aba(unit), date,
+                        [('', '(dia limpo)', '%d linha(s)' % n, '')],
+                        (_hist_total(unit, antes.get('rows')), _hist_total(unit, [])))
+    except Exception as e:
+        print('[historico] limpar:', e, flush=True)
+
+
+def _metas_com_historico(ano, mes, metas_list):
+    try:
+        antes = db.get_metas(ano, mes) or []
+    except Exception:
+        antes = []
+    _db_bulk_upsert_metas(ano, mes, metas_list)
+    try:
+        # so as linhas enviadas: o cartao do painel manda uma unidade por vez,
+        # e as outras nao foram "apagadas" por isso
+        enviadas = [m for m in (metas_list or []) if isinstance(m, dict)]
+        chaves = {(m.get('unidade') or '', m.get('bairro') or '') for m in enviadas}
+        so_antes = [m for m in antes
+                    if (m.get('unidade') or '', m.get('bairro') or '') in chaves]
+        campos = ('unidade', 'bairro') + tuple(k for k in HIST_CAMPOS
+                                               if k.startswith('meta_'))
+        limpa = lambda l: [{k: m.get(k) for k in campos} for m in l]
+        mud = [x for x in _hist_compara(limpa(so_antes), limpa(enviadas))
+               if x[1] != '(linha removida)']
+        _hist_grava('Metas', '%04d-%02d' % (int(ano), int(mes)), mud)
+    except Exception as e:
+        print('[historico] metas:', e, flush=True)
+
+
+db.upsert_appointment    = _upsert_com_historico
+db.update_comparecimento = _comparecimento_com_historico
+db.clear_appointment     = _clear_com_historico
+db.bulk_upsert_metas     = _metas_com_historico
+
+
+@app.route('/configuracao/historico')
+@admin_required
+def historico_page():
+    return render_template('historico.html')
+
+
+@app.route('/api/historico', methods=['GET'])
+@admin_required
+def api_historico():
+    """Filtro por ano, mes e dia. 'base' diz qual data: a da ALTERACAO (quando
+    alguem salvou) ou o DIA LANCADO (o dia da planilha que foi mexido)."""
+    a = request.args
+    base = 'lancado' if (a.get('base') or '') == 'lancado' else 'alteracao'
+    try:
+        ano = int(a.get('ano') or datetime.now().year)
+        mes = int(a.get('mes') or 0)
+        dia = int(a.get('dia') or 0)
+        if not (1900 <= ano <= 2999) or not (0 <= mes <= 12) or not (0 <= dia <= 31):
+            raise ValueError
+        if dia and not mes:
+            raise ValueError
+    except (TypeError, ValueError):
+        return _err('Ano, mês ou dia inválido.')
+    if base == 'alteracao':
+        if dia:
+            ini = fim = '%04d-%02d-%02d' % (ano, mes, dia)
+        elif mes:
+            import calendar
+            ini = '%04d-%02d-01' % (ano, mes)
+            fim = '%04d-%02d-%02d' % (ano, mes, calendar.monthrange(ano, mes)[1])
+        else:
+            ini, fim = '%04d-01-01' % ano, '%04d-12-31' % ano
+        if not (_valid_date(ini) and _valid_date(fim)):
+            return _err('Data inválida.')
+        lancado = None
+    else:
+        ini = fim = None
+        lancado = ('%04d' % ano) + ('-%02d' % mes if mes else '') + ('-%02d' % dia if dia else '')
+    try:
+        lim = max(20, min(1000, int(a.get('limite') or 200)))
+    except ValueError:
+        lim = 200
+    return jsonify({
+        'itens': db.get_historico(ini=ini, fim=fim, lancado=lancado,
+                                  aba=(a.get('aba') or '').strip() or None,
+                                  usuario=(a.get('usuario') or '').strip() or None,
+                                  busca=(a.get('busca') or '').strip()[:100] or None,
+                                  limite=lim),
+        'opcoes': db.get_historico_opcoes(),
+        'marcas': db.get_historico_marcas(ano, base),
+        'limite': lim,
+    })
 # ── Bootstrap ─────────────────────────────────────────────────────────────────
 # Inicializa o banco assim que o módulo é importado (necessário pro Gunicorn
 # em produção). Em dev, o `python app.py` também passa por aqui antes do run.
