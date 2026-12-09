@@ -920,6 +920,51 @@ VERSAO_APP = _versao_app()
 # ── Resumo de Agendamentos do dia (Hora a Hora) ─────────────────────────────
 # Rota enxuta: devolve so nome e total de cada TMK, por unidade. Feita para a
 # tela do Resumo Geral se atualizar sozinha sem rebaixar o dashboard inteiro.
+# ── Leads HxH dentro do cartao "Agendamentos do dia" ───────────────────────
+# O LOCAL do Leads HxH casa com a unidade pelo nome, sem acento. So entra aqui
+# quem tem nome diferente da unidade: o local BELEM e a unidade PARA.
+LEADSHH_LOCAL_UNIDADE = {'BELEM': 'PARA'}
+
+
+def _leadshh_chave(nome):
+    k = _sem_acento(nome)
+    k = LEADSHH_LOCAL_UNIDADE.get(k, k)
+    return k.replace('SAO LUIZ', 'SAO LUIS')
+
+
+def _leadshh_por_local(date=None, ano=None, mes=None):
+    """Leads do Leads HxH somados por unidade: {chave: total} do dia (date)
+    ou do mes (ano + mes). Nunca levanta erro: sem leitura, volta vazio e o
+    cartao mostra "—"."""
+    try:
+        if date:
+            linhas = db.get_leads_dia(LEADSHH_UNIT, date)
+            if not linhas:
+                linhas = (db.get_appointment(LEADSHH_UNIT, date) or {}).get('rows') or []
+        else:
+            dias = db.get_leads_mes(LEADSHH_UNIT, ano, mes)
+            if dias is None:
+                dias = [a for a in (db.get_appointments_by_month(ano, mes) or [])
+                        if a.get('unit') == LEADSHH_UNIT]
+            linhas = [l for d in (dias or []) for l in (d.get('rows') or [])]
+    except Exception:
+        return {}
+    out = {}
+    for l in (linhas if isinstance(linhas, list) else []):
+        if not isinstance(l, dict):
+            continue
+        k = _leadshh_chave(l.get('local'))
+        if not k:
+            continue
+        slots = l.get('slots') or {}
+        n = 0
+        for s in TIME_SLOTS:
+            try:
+                n += int(float(slots.get(s['key']) or 0))
+            except (TypeError, ValueError):
+                pass
+        out[k] = out.get(k, 0) + n
+    return out
 @app.route('/api/agendamentos_dia', methods=['GET'])
 @login_required
 def api_agendamentos_dia():
@@ -1011,6 +1056,8 @@ def api_agendamentos_dia():
     except Exception:
         _tv = {}
 
+    # leads do Leads HxH no mesmo periodo; unidade sem local fica com None
+    leads_de = _leadshh_por_local(date or None, ano, mes)
     out = []
     for u in validas:
         pessoas = [{'nome': n, 'ags': v} for n, v in por_unidade[u].items()]
@@ -1023,6 +1070,7 @@ def api_agendamentos_dia():
             'meta_mes': meta_mes_de.get(u, 0),
             'tv_mostrar': marcas[0],
             'tv_somar': marcas[1],
+            'leads': leads_de.get(_leadshh_chave(u)),
             'pessoas': pessoas,
         })
 
