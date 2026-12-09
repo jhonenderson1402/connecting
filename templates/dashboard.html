@@ -744,11 +744,15 @@ if(document.readyState==="loading") document.addEventListener("DOMContentLoaded"
   .ag-lac{ display:grid; grid-template-columns:repeat(3,1fr);
            border-bottom:1px solid var(--border); background:rgba(255,255,255,.012); }
   body.tema-claro .ag-lac{ background:rgba(0,0,0,.015); }
-  .ag-lac > div{ display:flex; flex-direction:column; align-items:center; padding:4px 4px 5px; }
+  .ag-lac > div{ display:flex; flex-direction:column; align-items:center; padding:4px 3px 5px;
+                 min-width:0; }
   .ag-lac > div + div{ border-left:1px solid var(--border); }
-  .ag-lac .k{ font-size:6.5px; font-weight:750; letter-spacing:.13em;
+  .ag-lac .k{ font-size:6.5px; font-weight:750; letter-spacing:.13em; white-space:nowrap;
               text-transform:uppercase; color:var(--muted-fg); }
-  .ag-lac .v{ font-size:12px; font-weight:800; color:var(--fg); line-height:1.25;
+  /* MANAUS tem 4 caixas (LEADS · AGEND GERAL · AGEND · CV%). O titulo fica
+     numa linha so, entao os numeros continuam alinhados com as outras unidades */
+  .ag-lac.c4{ grid-template-columns:repeat(4,1fr); }
+  .ag-lac.c4 .k{ letter-spacing:.06em; }  .ag-lac .v{ font-size:12px; font-weight:800; color:var(--fg); line-height:1.25;
               font-variant-numeric:tabular-nums; }
   .ag-lac .v.ok{ color:#22c55e; }
   .ag-lac .v.no{ color:#ef4444; }
@@ -1133,16 +1137,30 @@ if(document.readyState==="loading") document.addEventListener("DOMContentLoaded"
       var soma = 0;      // o cartao normal: soma todas as unidades
       var somaTV = 0;    // a tela cheia: so as marcadas em "somar no modo tela"
       var ldTV = 0, agLdTV = 0;   // leads e agendamentos das unidades COM leads
+      // MANAUS recebe sozinha os leads de MANOA e MANAUS CENTRO: o AGEND GERAL
+      // soma as tres, e e ele que entra na conversao de MANAUS
+      var GRUPO_MANAUS = ['MANAUS', 'MANOA', 'MANAUS CENTRO'];
+      function semAc(s){
+        return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+      }
+      var agGeral = 0;
+      unidades.forEach(function(u){
+        if(GRUPO_MANAUS.indexOf(semAc(u.unidade)) >= 0) agGeral += (u.total || 0);
+      });
       grade.innerHTML = comGente.map(function(u){
         soma += (u.total || 0);
         if(u.tv_somar !== false) somaTV += (u.total || 0);
         var fora = (u.tv_mostrar === false) ? ' tv-fora' : '';
         // LEADS (Leads HxH) · AGEND · CV%. Sem local no Leads HxH: "—"
         var ld = (u.leads === null || u.leads === undefined) ? null : (Number(u.leads) || 0);
-        if(u.tv_somar !== false && ld){ ldTV += ld; agLdTV += (u.total || 0); }
-        var cvu = ld ? Math.round((u.total || 0) / ld * 100) : null;
-        var faixa = '<div class="ag-lac">' +
+                var geral = (semAc(u.unidade) === 'MANAUS');
+        var base  = geral ? agGeral : (u.total || 0);   // o que conta na conversao
+        if(u.tv_somar !== false && ld){ ldTV += ld; agLdTV += base; }
+        var cvu = ld ? Math.round(base / ld * 100) : null;
+        var faixa = '<div class="ag-lac' + (geral ? ' c4' : '') + '">' +
           '<div><span class="k">Leads</span><span class="v">' + (ld === null ? '—' : ld) + '</span></div>' +
+          (geral ? '<div title="MANAUS + MANOA + MANAUS CENTRO"><span class="k">Agend geral</span>' +
+                   '<span class="v">' + agGeral + '</span></div>' : '') +
           '<div><span class="k">Agend</span><span class="v">' + (u.total || 0) + '</span></div>' +
           '<div><span class="k">CV %</span><span class="v' +
             (cvu === null ? '' : (cvu >= 50 ? ' ok' : ' no')) + '">' +
