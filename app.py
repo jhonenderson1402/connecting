@@ -2461,10 +2461,9 @@ def _espelha_acompanhamento(date, dados):
     """Joga as siglas do Fechamento na coluna AGENDAM. do Acompanhamento.
 
     So toca no campo 'ag' da linha correspondente: EXAMES, PATOL., DUPLIC. e
-    o resto ficam como estao. Linha que ainda nao existe no dia e criada
-    zerada. Sigla em branco ou zerada NAO escreve nada — o Fechamento salva
-    sozinho enquanto a pessoa digita, e sem essa trava abrir a tela num dia
-    ja preenchido zeraria a coluna inteira.
+    o resto ficam como estao. O Fechamento manda: sigla zerada ou apagada
+    zera o AGENDAM., e a linha que fica toda zerada sai. Linha que ainda nao
+    existe no dia e criada. Fechamento todo vazio nao mexe em nada.
     """
     siglas = dados.get('siglas')
     if not isinstance(siglas, dict):
@@ -2496,17 +2495,19 @@ def _espelha_acompanhamento(date, dados):
     except Exception:
         pass
 
+    # O Fechamento manda no AGENDAM.: TODAS as siglas conhecidas entram,
+    # inclusive as zeradas ou apagadas. Sigla que nao veio vale zero, e o
+    # zero tambem e copiado — assim o Acompanhamento nunca fica com um numero
+    # que ja saiu do Fechamento.
+    enviados = {str(k).strip().upper(): v for k, v in siglas.items()}
     alvo = {}
-    for sigla, valor in siglas.items():
-        destino = SIGLA_DESTINO.get(str(sigla).strip().upper())
-        if not destino:
-            continue
+    soma = 0
+    for sigla, destino in SIGLA_DESTINO.items():
         try:
-            n = int(float(valor or 0))
+            n = int(float(enviados.get(sigla) or 0))
         except (TypeError, ValueError):
-            continue
-        if n <= 0:
-            continue
+            continue                       # valor estranho: nao mexe nessa linha
+        n = max(0, n)
         rot_uni, rot_bai = destino
         uni = uni_por_chave.get(_sem_acento(rot_uni))
         if not uni:
@@ -2517,10 +2518,24 @@ def _espelha_acompanhamento(date, dados):
                 continue
         else:
             bai = uni
-        alvo[(uni, bai)] = alvo.get((uni, bai), 0) + n
+        chave = (_sem_acento(uni), _sem_acento(bai))
+        if chave not in alvo:
+            alvo[chave] = {'uni': uni, 'bai': bai, 'n': 0}
+        alvo[chave]['n'] += n
+        soma += n
 
-    if not alvo:
+    # Fechamento todo vazio nao mexe em nada: e a tela recem-aberta salvando
+    # sozinha, nao alguem zerando o dia.
+    if soma <= 0:
         return
+
+    def _vazio(v):
+        if v is None or str(v).strip() == '':
+            return True
+        try:
+            return float(v) == 0
+        except (TypeError, ValueError):
+            return False                   # texto escrito: a linha tem conteudo
 
     atual = db.get_appointment(ACOMP_UNIT, data_alvo) or {}
     linhas = atual.get('rows') or []
@@ -2528,22 +2543,32 @@ def _espelha_acompanhamento(date, dados):
         linhas = []
 
     vistos = set()
+    ficam = []
     for l in linhas:
         if not isinstance(l, dict):
+            ficam.append(l)
             continue
-        chave = (l.get('unidade') or '', l.get('bairro') or '')
+        un = l.get('unidade') or ''
+        chave = (_sem_acento(un), _sem_acento(l.get('bairro') or un))
         if chave in alvo:
-            l['ag'] = alvo[chave]          # o Fechamento manda
             vistos.add(chave)
+            tinha = not _vazio(l.get('ag'))
+            l['ag'] = alvo[chave]['n']     # o Fechamento manda, zero inclusive
+            # a linha que o Fechamento acabou de zerar e ficou toda vazia sai.
+            # Linha que ja estava zerada (ex.: "Gerar todas as unidades") fica.
+            if tinha and all(_vazio(v) for k, v in l.items()
+                             if k not in ('unidade', 'bairro')):
+                continue
+        ficam.append(l)
 
-    for chave, n in alvo.items():
-        if chave in vistos:
+    for chave, it in alvo.items():
+        if chave in vistos or it['n'] <= 0:
             continue
-        linhas.append({'unidade': chave[0], 'bairro': chave[1], 'ag': n,
-                       'ex': 0, 'pa': 0, 'du': 0, 'ue': 0, 'ca': 0,
-                       'ge': 0, 'na': 0})
+        ficam.append({'unidade': it['uni'], 'bairro': it['bai'], 'ag': it['n'],
+                      'ex': 0, 'pa': 0, 'du': 0, 'ue': 0, 'ca': 0,
+                      'ge': 0, 'na': 0})
 
-    db.upsert_appointment(ACOMP_UNIT, data_alvo, '', linhas)
+    db.upsert_appointment(ACOMP_UNIT, data_alvo, '', ficam)
 
 @app.route('/api/fechamento/<date>', methods=['POST'])
 @login_required
