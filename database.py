@@ -2912,3 +2912,111 @@ def cria_punicao_da_conf(conf_id, data, campos, quem=''):
             raise
         s.refresh(p)
         return _pun_dict(p), False
+# ---- Historico (log de alteracoes) ------------------------------------------
+# A tabela 'historico' so recebe INSERT: o proprio banco recusa UPDATE, DELETE
+# e TRUNCATE nela. Em SQLite (dev) nao existe, e estas funcoes nao fazem nada.
+def registra_historico(itens):
+    """Grava uma leva de alteracoes. Nunca levanta erro."""
+    if not itens or not _eh_postgres():
+        return
+    try:
+        with engine.begin() as c:
+            c.execute(_sa_text(
+                "INSERT INTO historico (usuario, aba, data_ref, linha, campo, de, para, rota, "
+                "lote, acao, resumo_de, resumo_para) VALUES (:usuario, :aba, :data_ref, "
+                ":linha, :campo, :de, :para, :rota, :lote, :acao, :resumo_de, :resumo_para)"),
+                itens)
+    except Exception as e:
+        print('[historico] nao gravou:', e, flush=True)
+
+
+def get_historico(ini=None, fim=None, aba=None, usuario=None, lancado=None,
+                  busca=None, limite=200):
+    """Os ultimos salvamentos (lotes) que batem com os filtros, cada um com
+    TODAS as suas alteracoes. ini/fim filtram QUANDO foi feito (horario de
+    Brasilia); 'lancado' e o comeco do dia lancado ('2026', '2026-12' ou
+    '2026-12-08'). 'limite' conta salvamentos."""
+    if not _eh_postgres():
+        return []
+    cond, p = [], {'lim': int(limite or 200)}
+    if ini:
+        cond.append("(quando AT TIME ZONE 'America/Sao_Paulo')::date >= CAST(:ini AS date)")
+        p['ini'] = ini
+    if fim:
+        cond.append("(quando AT TIME ZONE 'America/Sao_Paulo')::date <= CAST(:fim AS date)")
+        p['fim'] = fim
+    if aba:
+        cond.append("aba LIKE :aba")
+        p['aba'] = aba + '%'
+    if usuario:
+        cond.append("usuario = :usuario")
+        p['usuario'] = usuario
+    if lancado:
+        cond.append("data_ref LIKE :lanc")
+        p['lanc'] = lancado + '%'
+    if busca:
+        cond.append("(linha ILIKE :b OR campo ILIKE :b OR de ILIKE :b OR para ILIKE :b)")
+        p['b'] = '%' + busca + '%'
+    sql = ("WITH l AS (SELECT lote, max(id) AS ult FROM historico"
+           + (" WHERE " + " AND ".join(cond) if cond else "")
+           + " GROUP BY lote ORDER BY ult DESC LIMIT :lim) "
+           "SELECT h.id, to_char(h.quando AT TIME ZONE 'America/Sao_Paulo', "
+           "'DD/MM/YYYY HH24:MI:SS') AS quando, h.usuario, h.aba, h.data_ref, "
+           "h.linha, h.campo, h.de, h.para, h.lote, h.acao, h.resumo_de, "
+           "h.resumo_para FROM historico h JOIN l ON l.lote = h.lote "
+           "ORDER BY l.ult DESC, h.id ASC")
+    try:
+        with engine.connect() as c:
+            return [dict(r._mapping) for r in c.execute(_sa_text(sql), p)]
+    except Exception as e:
+        print('[historico] nao leu:', e, flush=True)
+        return []
+
+
+def get_historico_opcoes():
+    """Usuarios e abas que ja aparecem no historico, para os filtros."""
+    if not _eh_postgres():
+        return {'usuarios': [], 'abas': []}
+    try:
+        with engine.connect() as c:
+            us = [r[0] for r in c.execute(_sa_text(
+                "SELECT DISTINCT usuario FROM historico ORDER BY 1"))]
+            ab = [r[0] for r in c.execute(_sa_text(
+                "SELECT DISTINCT regexp_replace(split_part(aba, ' · ', 1), "
+                "' \\(via .*\\)$', '') FROM historico ORDER BY 1"))]
+        return {'usuarios': us, 'abas': ab}
+    except Exception:
+        return {'usuarios': [], 'abas': []}
+
+
+def get_historico_marcas(ano, base='alteracao'):
+    """Quais meses e dias do ano tem registro, para pintar os seletores de
+    dourado. base 'alteracao' = dia em que salvaram; 'lancado' = dia mexido.
+    Devolve {'meses': [12, ...], 'dias': {'12': [7, 8, 9], ...}}."""
+    vazio = {'meses': [], 'dias': {}}
+    if not _eh_postgres():
+        return vazio
+    if base == 'lancado':
+        sql = ("SELECT DISTINCT substr(data_ref, 6, 2) AS m, substr(data_ref, 9, 2) AS d "
+               "FROM historico WHERE data_ref LIKE :a")
+        p = {'a': '%04d-%%' % int(ano)}
+    else:
+        sql = ("SELECT DISTINCT to_char(quando AT TIME ZONE 'America/Sao_Paulo', 'MM') AS m, "
+               "to_char(quando AT TIME ZONE 'America/Sao_Paulo', 'DD') AS d FROM historico "
+               "WHERE (quando AT TIME ZONE 'America/Sao_Paulo') >= make_date(:a, 1, 1) "
+               "AND (quando AT TIME ZONE 'America/Sao_Paulo') < make_date(:a + 1, 1, 1)")
+        p = {'a': int(ano)}
+    try:
+        meses, dias = set(), {}
+        with engine.connect() as c:
+            for m, d in c.execute(_sa_text(sql), p):
+                if not (m or '').isdigit():
+                    continue
+                meses.add(int(m))
+                if (d or '').isdigit():
+                    dias.setdefault(str(int(m)), set()).add(int(d))
+        return {'meses': sorted(meses),
+                'dias': {k: sorted(v) for k, v in dias.items()}}
+    except Exception as e:
+        print('[historico] marcas:', e, flush=True)
+        return vazio
