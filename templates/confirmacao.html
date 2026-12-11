@@ -823,6 +823,12 @@
             <input class="input" id="rel-espera" inputmode="numeric" placeholder="0"
                    oninput="buildRelatorio()" style="width:90px"/>
           </div>
+          <div class="filter-group">
+            <label class="filter-label">INCLUSÕES</label>
+            <input class="input" id="rel-incl-qtd" inputmode="numeric" placeholder="auto"
+                   title="Vazio = conta sozinho pela aba Inclusões"
+                   oninput="buildRelatorio()" style="width:90px"/>
+          </div>
         </div>
         <!-- Campos de texto livre -->
         <div class="filter-group" style="margin-bottom:10px">
@@ -2869,7 +2875,8 @@ document.addEventListener('keydown', function(e){
     txt += `  ・Patologia: ${pato}\n`;
     txt += `  ・Desistência: ${desist}\n`;
     if(espera !== '') txt += `  ・em espera: ${Number(espera)}\n`;
-    txt += `  ・Inclusões: ${incl.n}\n`;
+    const inclDig = (document.getElementById('rel-incl-qtd').value || '').replace(/\D/g, '');
+    txt += `  ・Inclusões: ${inclDig !== '' ? Number(inclDig) : incl.n}\n`;
     if(atipica) {
       txt += `\n📌 SITUAÇÃO ATÍPICA DO DIA A DIA\n`;
       atipica.split('\n').forEach(l => { if(l.trim()) txt += `  ・${l.trim()}\n`; });
@@ -2952,7 +2959,8 @@ document.addEventListener('keydown', function(e){
     txt += `• Desistência: ${desist}\n`;
     const espera = (document.getElementById('rel-espera').value || '').replace(/\D/g, '');
     if(espera !== '') txt += `• Em espera: ${Number(espera)}\n`;
-    txt += `• Inclusões: ${incl.n}\n`;
+    const inclDig = (document.getElementById('rel-incl-qtd').value || '').replace(/\D/g, '');
+    txt += `• Inclusões: ${inclDig !== '' ? Number(inclDig) : incl.n}\n`;
     if(atipica) {
       txt += `\n📌 SITUAÇÃO ATÍPICA\n`;
       atipica.split('\n').forEach(l => { if(l.trim()) txt += `• ${l.trim()}\n`; });
