@@ -819,8 +819,8 @@
             <input class="input" id="rel-num" placeholder="Ex: 2º" oninput="buildRelatorio()" style="width:90px"/>
           </div>
           <div class="filter-group">
-            <label class="filter-label">INCLUSÕES</label>
-            <input class="input" id="rel-inclusoes" inputmode="numeric" placeholder="0"
+            <label class="filter-label">EM ESPERA</label>
+            <input class="input" id="rel-espera" inputmode="numeric" placeholder="0"
                    oninput="buildRelatorio()" style="width:90px"/>
           </div>
         </div>
@@ -828,6 +828,10 @@
         <div class="filter-group" style="margin-bottom:10px">
           <label class="filter-label">SITUAÇÃO ATÍPICA (opcional, uma por linha)</label>
           <textarea class="input" id="rel-atipica" rows="2" placeholder="Ex: 3 celulares da confirmação restringindo" oninput="buildRelatorio()" style="width:100%;height:auto;padding:8px 10px;resize:vertical"></textarea>
+        </div>
+        <div class="filter-group" style="margin-bottom:10px">
+          <label class="filter-label">META (opcional, vai no final da mensagem)</label>
+          <input class="input" id="rel-meta" placeholder="Ex: 🚀META BATIDA🚀" oninput="buildRelatorio()" style="width:100%"/>
         </div>
         <div class="filter-group" style="margin-bottom:10px">
           <label class="filter-label">ASSINATURA (opcional)</label>
@@ -2640,13 +2644,56 @@ document.addEventListener('keydown', function(e){
   }
   
   // ── Relatório Fechamento ───────────────────────────────────────────────────
-  // O numero digitado na caixa INCLUSOES. So digito conta; vazio vira 0.
-  function _relInclusoes(){
-    const el = document.getElementById('rel-inclusoes');
-    const n = parseInt(String(el ? el.value : '').replace(/\D/g, ''), 10);
-    return isNaN(n) ? 0 : n;
+  // As inclusoes saem da aba Inclusoes desta atendente: no Dia, a lista com
+  // os nomes; na Semana e no Mes, a quantidade somada dia a dia. Guarda o que
+  // ja buscou, porque o relatorio se refaz a cada tecla digitada nas caixas.
+  let _relInclCache = {};
+  async function relInclusoes(periodo) {
+    const vazio = { n: 0, nomes: [] };
+    if(!ATENDENTE) return vazio;
+    const mi = parseInt(document.getElementById('sel-month').value);
+    const y  = parseInt(document.getElementById('sel-year').value);
+    const d  = parseInt(document.getElementById('sel-day').value);
+    const chave = periodo + '|' + y + '|' + mi + '|' + d;
+    if(_relInclCache[chave]) return _relInclCache[chave];
+    let out = vazio;
+    try {
+      if(periodo === 'day') {
+        const iso = `${y}-${String(mi+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const r = await fetch('/api/inclusoes/' + iso + '?atendente=' + encodeURIComponent(ATENDENTE));
+        const lst = r.ok ? await r.json() : [];
+        const nomes = (Array.isArray(lst) ? lst : [])
+          .map(x => String((x && x.nome) || '').trim()).filter(Boolean);
+        out = { n: nomes.length, nomes: nomes };
+      } else {
+        // a semana pode cruzar dois meses: busca cada mes que ela toca
+        let ini = new Date(y, mi, 1), fim = new Date(y, mi + 1, 0);
+        if(periodo === 'week') {
+          const dow = new Date(y, mi, d).getDay();
+          ini = new Date(y, mi, d - dow); fim = new Date(y, mi, d - dow + 6);
+        }
+        const meses = {};
+        [ini, fim].forEach(dt => { meses[dt.getFullYear() + '-' + (dt.getMonth() + 1)] = dt; });
+        const iso = dt => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+        const a = iso(ini), b = iso(fim);
+        let n = 0;
+        for(const k of Object.keys(meses)) {
+          const dt = meses[k];
+          const r = await fetch(`/api/inclusoes_rank?ano=${dt.getFullYear()}&mes=${dt.getMonth() + 1}`);
+          const lst = r.ok ? await r.json() : [];
+          (Array.isArray(lst) ? lst : []).forEach(x => {
+            if(String(x.atendente || '').toUpperCase() !== String(ATENDENTE).toUpperCase()) return;
+            if((x.data || '') >= a && (x.data || '') <= b) n += Number(x.total) || 0;
+          });
+        }
+        out = { n: n, nomes: [] };
+      }
+    } catch(e) { out = vazio; }
+    _relInclCache[chave] = out;
+    return out;
   }
   function openRelatorioModal() {
+    _relInclCache = {};          // abriu de novo: busca as inclusoes atualizadas
     document.getElementById('modal-relatorio').classList.add('show');
     buildRelatorio();
   }
@@ -2784,9 +2831,10 @@ document.addEventListener('keydown', function(e){
       await buildRelatorioCompleto(periodo);
     }
   }
-  // ── Modelo SIMPLES (apenas Dia) ──
+  // ── Modelo SIMPLES (apenas Dia) — o mesmo da mensagem do WhatsApp ──
   async function buildRelatorioDia() {
     const data = await getRelatorioData('day');
+    const incl = await relInclusoes('day');
     const total = data.length;
     const conf  = data.filter(r => r.flag === 'CONFIRMADO').length;
     const canc  = data.filter(r => r.flag === 'CANCELADO').length;
@@ -2806,42 +2854,51 @@ document.addEventListener('keydown', function(e){
     });
     const unidade = (document.getElementById('rel-unidade').value || '').trim().toUpperCase();
     const num     = (document.getElementById('rel-num').value || '').trim();
+    const espera  = (document.getElementById('rel-espera').value || '').replace(/\D/g, '');
     const atipica = (document.getElementById('rel-atipica').value || '').trim();
+    const meta    = (document.getElementById('rel-meta').value || '').trim();
     const assinatura = (document.getElementById('rel-assinatura').value || '').trim();
     let txt = '';
-    txt += `📋 RELATÓRIO${unidade ? ' ' + unidade : ''}\n`;
-    txt += `${num ? num + ' ' : ''}RELATÓRIO ${_periodoLabel('day')}\n\n`;
+    txt += `📋 ${num ? num + ' ' : ''}RELATÓRIO${unidade ? ' ' + unidade : ''} ${_periodoLabel('day')}📝\n\n`;
     txt += `📌 INDICADORES DO PERÍODO\n`;
-    txt += `• Agendados: ${total}\n`;
-    txt += `• Confirmados: ${conf}\n`;
-    txt += `• Cancelados: ${canc}\n`;
-    txt += `• Sem retorno: ${semret}\n`;
-    txt += `• Exame Realizado: ${exame}\n`;
-    txt += `• Patologia: ${pato}\n`;
-    txt += `• Desistência: ${desist}\n`;
-    txt += `• Inclusões: ${_relInclusoes()}\n`;
+    txt += `  ・Agendados: ${total}\n`;
+    txt += `  ・Confirmados: ${conf}\n`;
+    txt += `  ・Cancelados: ${canc}\n`;
+    txt += `  ・Sem retorno: ${semret}\n`;
+    txt += `  ・Exame Realizado: ${exame}\n`;
+    txt += `  ・Patologia: ${pato}\n`;
+    txt += `  ・Desistência: ${desist}\n`;
+    if(espera !== '') txt += `  ・em espera: ${Number(espera)}\n`;
+    txt += `  ・Inclusões: ${incl.n}\n`;
     if(atipica) {
       txt += `\n📌 SITUAÇÃO ATÍPICA DO DIA A DIA\n`;
-      atipica.split('\n').forEach(l => { if(l.trim()) txt += `• ${l.trim()}\n`; });
+      atipica.split('\n').forEach(l => { if(l.trim()) txt += `  ・${l.trim()}\n`; });
     }
     const semretEntries = Object.entries(semretTmk).sort((a,b)=>b[1]-a[1]);
     if(semretEntries.length) {
-      txt += `\nNúmeros de sem retorno de TMK:\n`;
+      txt += `\n🚫SEM RETORNO(${semret})🚫\n`;
       semretEntries.forEach(([t,c]) => { txt += `${t}: ${c}\n`; });
     }
     const cancEntries = Object.entries(cancTmk).sort((a,b)=>b[1]-a[1]);
     if(cancEntries.length) {
-      txt += `\n🚫 CANCELAMENTOS\nTMK\n`;
-      cancEntries.forEach(([t,c]) => { txt += `• ${t}: ${c}\n`; });
+      txt += `\n🚫 CANCELAMENTOS (${canc})🚫\n\n`;
+      cancEntries.forEach(([t,c]) => { txt += `  ・ ${t}: ${c}\n`; });
+    }
+    if(incl.nomes.length) {
+      txt += `\n📌INCLUSÕES\n`;
+      incl.nomes.forEach(n => { txt += `  ・ ${n}\n`; });
+    }
+    if(meta) {
+      txt += `\n\n${meta}\n`;
     }
     if(assinatura) {
-      txt += `\n-\n${assinatura}\n`;
+      txt += `\n🚀${assinatura.toUpperCase()}🚀\n`;
     }
     document.getElementById('rel-preview').value = txt;
-  }
-  // ── Modelo COMPLETO (Semana e Mês) — modelo do relatório real ──
+  }  // ── Modelo COMPLETO (Semana e Mês) — modelo do relatório real ──
   async function buildRelatorioCompleto(periodo) {
     const data = await getRelatorioData(periodo);
+    const incl = await relInclusoes(periodo);
     const lideresPorTmk = await getLideresPorTmk(periodo);
     const bairros = await getBairrosPara(periodo);
     // Contagens gerais
@@ -2893,7 +2950,9 @@ document.addEventListener('keydown', function(e){
     txt += `• Campanha Mabe: ${mabe}\n`;
     txt += `• Conversão: ${convPct}%\n`;
     txt += `• Desistência: ${desist}\n`;
-    txt += `• Inclusões: ${_relInclusoes()}\n`;
+    const espera = (document.getElementById('rel-espera').value || '').replace(/\D/g, '');
+    if(espera !== '') txt += `• Em espera: ${Number(espera)}\n`;
+    txt += `• Inclusões: ${incl.n}\n`;
     if(atipica) {
       txt += `\n📌 SITUAÇÃO ATÍPICA\n`;
       atipica.split('\n').forEach(l => { if(l.trim()) txt += `• ${l.trim()}\n`; });
@@ -2951,6 +3010,10 @@ document.addEventListener('keydown', function(e){
         const tmk = (r.tmk||'').trim();
         txt += `${cli || tmk || '—'}\n`;
       });
+    }
+        const meta = (document.getElementById('rel-meta').value || '').trim();
+    if(meta) {
+      txt += `\n${meta}\n`;
     }
     if(assinatura) {
       txt += `\n-\n${assinatura}\n`;
