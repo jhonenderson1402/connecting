@@ -475,7 +475,7 @@
      a marcação cinza continua aparecendo por cima do vermelho. */
   @property --dup-bg { syntax:'<color>'; inherits:true; initial-value:#fee2e2; }
   @keyframes dupPisca { 0%, 100% { --dup-bg:#fee2e2; } 50% { --dup-bg:#fca5a5; } }
-  .conf-table tbody tr.dup{ animation:dupPisca 1.2s ease-in-out infinite; }
+  .conf-table tbody tr.dup{ animation:dupPisca 1.2s ease-in-out 3; }
   .conf-table tbody tr.dup.dup td{ background:var(--dup-bg) !important; }
   .conf-table tbody tr.dup.dup td.td-num{ color:#b91c1c; box-shadow:inset 3px 0 0 #dc2626; }
   .conf-table tbody tr.dup td.dup-igual{ color:#b91c1c; font-weight:800; }
