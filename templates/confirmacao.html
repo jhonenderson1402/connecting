@@ -580,6 +580,22 @@
   .pun-pop .ln.pun-busca > span:first-child{ display:block; margin-bottom:6px; }
   .pun-pop .ln.pun-busca span.v{ display:block; text-align:left; }
   .pun-pop .cdd, .pun-pop .cdd-bt{ width:100%; }
+    /* ══════ Tempo real: selo "ao vivo" e a célula que outra pessoa mudou ══════ */
+  .conf-aovivo{ display:inline-flex; align-items:center; gap:6px; margin-left:auto;
+    font-size:10.5px; font-weight:700; letter-spacing:.06em; color:#22c55e;
+    padding:4px 10px; border-radius:999px; background:rgba(34,197,94,.08);
+    border:1px solid rgba(34,197,94,.25); white-space:nowrap; cursor:default; }
+  .conf-aovivo::before{ content:''; width:6px; height:6px; border-radius:50%;
+    background:currentColor; animation:aoVivoPulsa 2s ease-in-out infinite; }
+  .conf-aovivo.pausado{ color:#a1a1aa; background:rgba(161,161,170,.08); border-color:rgba(161,161,170,.25); }
+  .conf-aovivo.pausado::before{ animation:none; }
+  .conf-aovivo.chegou{ color:#fbbf24; background:rgba(251,191,36,.12); border-color:rgba(251,191,36,.4); }
+  @keyframes aoVivoPulsa{ 0%,100%{ opacity:1 } 50%{ opacity:.25 } }
+  .conf-table tbody td.av-mudou{ animation:avMudou 2s ease-out 1; }
+  @keyframes avMudou{
+    0%,35%{ box-shadow:inset 0 0 0 2px #fbbf24; background-color:rgba(251,191,36,.28); }
+    100%{ box-shadow:inset 0 0 0 2px rgba(251,191,36,0); }
+  }
   </style>
   <div class="page-content">
     <div class="page-header">
@@ -1559,7 +1575,8 @@
         Desfazer <span class="n"></span>
       </button>
       <button type="button" class="conf-stat-chip stat-dup" id="bt-dup" onclick="alternaDup()" style="display:none" title="Linhas com o mesmo CLIENTE (nome)"></button>
-      <button type="button" class="conf-stat-chip stat-cfg" onclick="abreFlagPick(event)" title="Escolher quais flags aparecem nesta linha">⚙ FLAGS</button>`;
+      <button type="button" class="conf-stat-chip stat-cfg" onclick="abreFlagPick(event)" title="Escolher quais flags aparecem nesta linha">⚙ FLAGS</button>
+      <span class="conf-aovivo" id="conf-aovivo" title="A tabela se atualiza sozinha quando alguém mexe neste dia">AO VIVO</span>`;
     pintaDesfazer();   /* o botao e refeito a cada render: reaplica o estado */
     pintaChipDup(); 
   }
@@ -5229,6 +5246,188 @@ document.addEventListener('keydown', function(e){
 
   if(PODE_PUNIR) document.addEventListener('DOMContentLoaded', function(){
     document.body.classList.add('pode-punir');
+  });
+    /* ══════ Tempo real, célula por célula (igual ao Excel) ════════════════════
+     A cada 2 segundos a tela pergunta ao servidor a "impressao digital" do
+     dia (um numero pequeno). So quando ela muda — alguem mexeu neste dia, em
+     outra maquina — a lista e baixada e comparada com a da tela:
+       - valor mudou: troca SO aquela celula e ela pisca dourado. A celula que
+         a pessoa esta editando agora nunca e trocada: recebe a mudanca quando
+         ela sair dali;
+       - linha nova, apagada ou trocada de lugar: refaz a tabela, mas so
+         quando a pessoa para de mexer (2,5 s), sem menu nem janela aberta.
+     Enquanto uma gravacao DESTA tela esta a caminho, a rodada espera: senao
+     leria o valor velho do banco e desfaria a mudanca na tela.
+     Com a aba escondida, nem pergunta. */
+  var AOVIVO = {sig:'', dia:'', ocupado:false, mexeu:0, parado:false,
+                gravando:0, gravou:0, cacheSig:'', cache:null};
+  var AV_INTERVALO = 2000;
+  var AV_CAMPOS = ['mes', 'data_str', 'cliente', 'tmk', 'unidade', 'horario',
+                   'contato', 'flag', 'observacao'];
+  ['keydown', 'mousedown', 'input', 'paste'].forEach(function(ev){
+    document.addEventListener(ev, function(){ AOVIVO.mexeu = Date.now(); }, true);
+  });
+  (function(){
+    var _f = window.fetch;
+    window.fetch = function(alvo, opc){
+      var m = String((opc && opc.method) || (alvo && alvo.method) || 'GET').toUpperCase();
+      var u = String((alvo && alvo.url) || alvo || '');
+      if(m === 'GET' || u.indexOf('/api/confirmacoes') !== 0) return _f.apply(window, arguments);
+      AOVIVO.gravando++;
+      var fim = function(){ AOVIVO.gravando = Math.max(0, AOVIVO.gravando - 1); AOVIVO.gravou = Date.now(); };
+      var p = _f.apply(window, arguments);
+      p.then(fim, fim);
+      return p;
+    };
+  })();
+
+  function avGravando(){
+    return AOVIVO.gravando > 0 || (Date.now() - AOVIVO.gravou) < 800;
+  }
+  /* coisas abertas que se perderiam se a tabela inteira fosse refeita */
+  function avTravado(){
+    if(document.querySelector('.modal-overlay.show, #flagpick, .pun-pop, .fdd-menu.abre, .cdd-menu.open')) return true;
+    if(typeof _fcol !== 'undefined' && _fcol) return true;
+    var b = document.body.classList;
+    return b.contains('selarrasta') || b.contains('mv-arrasta') || b.contains('ls-arrasta');
+  }
+  function avEditando(td){
+    var a = document.activeElement;
+    if(a && a !== document.body && td.contains(a)) return true;
+    return !!(typeof _fddSel !== 'undefined' && _fddSel && td.contains(_fddSel));
+  }
+  function avTxt(v){ return v == null ? '' : String(v); }
+  function avNaTela(td, c){
+    if(c === 'flag'){ var s = td.querySelector('.flag-select'); return s ? s.value : ''; }
+    if(c === 'observacao'){ var o = td.querySelector('.obs-edit'); return o ? o.value : ''; }
+    if(c === 'contato'){ var i = td.querySelector('input'); return i ? i.value : td.textContent; }
+    return td.textContent;
+  }
+  function avPoe(td, c, v){
+    if(c === 'flag'){
+      var s = td.querySelector('.flag-select');
+      if(s){ s.value = v; s.className = 'flag-select ' + getFlagCls(v); pintaFlag(s); }
+      return;
+    }
+    if(c === 'observacao'){ var o = td.querySelector('.obs-edit'); if(o) o.value = v; return; }
+    if(c === 'contato'){
+      var i = td.querySelector('input');
+      if(!i){ td.textContent = v; return; }
+      var erro = /^#/.test(v.trim());
+      i.value = v;
+      i.style.background = erro ? 'rgba(248,113,113,.14)' : 'transparent';
+      i.style.borderColor = erro ? '#f87171' : 'transparent';
+      return;
+    }
+    td.textContent = v;
+    if(c === 'cliente') td.title = v;
+  }
+  function avPisca(td){
+    td.classList.remove('av-mudou');
+    void td.offsetWidth;
+    td.classList.add('av-mudou');
+    setTimeout(function(){ td.classList.remove('av-mudou'); }, 2100);
+  }
+
+  /* Mesmas linhas, na mesma ordem: troca so o que mudou. */
+  function avTrocaCelulas(novo){
+    var porId = {};
+    allConf.forEach(function(r){ porId[r.id] = r; });
+    var tb = document.getElementById('conf-tbody');
+    var res = {esperar:false, mudou:false};
+    var refazDup = false;
+    novo.forEach(function(r){
+      var o = porId[r.id];
+      var tr = tb ? tb.querySelector('tr[data-id="' + r.id + '"]') : null;
+      Object.keys(r).forEach(function(c){
+        var nv = avTxt(r[c]);
+        if(nv === avTxt(o[c])) return;
+        if(AV_CAMPOS.indexOf(c) < 0){ o[c] = r[c]; return; }
+        var td = tr ? tr.querySelector('[data-c="' + c + '"]') : null;
+        if(td && avEditando(td)){ res.esperar = true; return; }   /* ela esta aqui agora */
+        o[c] = r[c];
+        if(c === 'cliente' || c === 'contato') refazDup = true;
+        if(!td || avNaTela(td, c) === nv) return;   /* a tela ja mostra (foi esta pessoa) */
+        avPoe(td, c, nv);
+        avPisca(td);
+        res.mudou = true;
+      });
+    });
+    if(refazDup && typeof marcaDup === 'function') marcaDup();
+    renderStats();
+    return res;
+  }
+
+  /* Linha nova, apagada ou trocada de lugar: refaz a tabela inteira. */
+  function avRefazTudo(novo){
+    var a = document.activeElement;
+    if(avTravado() || (a && a !== document.body && a.closest && a.closest('#conf-tbody')) ||
+       Date.now() - AOVIVO.mexeu < 2500) return {esperar:true, mudou:false};
+    var selc = (typeof SELC !== 'undefined' && SELC && SELC.c) ? JSON.parse(JSON.stringify(SELC)) : null;
+    var rolY = window.scrollY;
+    var caixa = document.querySelector('#conf-card > div');
+    var rolX = caixa ? caixa.scrollLeft : 0;
+    allConf = novo;
+    applyFilter();
+    if(selc && typeof selcPinta === 'function'){ SELC = selc; selcPinta(); }
+    window.scrollTo(window.scrollX, rolY);
+    if(caixa) caixa.scrollLeft = rolX;
+    var bc = document.getElementById('btn-clear');
+    if(bc) bc.style.display = allConf.length > 0 ? '' : 'none';
+    return {esperar:false, mudou:true};
+  }
+
+  function aoVivoSelo(estado){
+    var s = document.getElementById('conf-aovivo');
+    if(!s) return;
+    s.classList.toggle('pausado', estado === 'pausado');
+    s.classList.toggle('chegou', estado === 'chegou');
+    s.textContent = estado === 'chegou' ? 'ATUALIZADO AGORA'
+                  : estado === 'pausado' ? 'AO VIVO · PAUSADO' : 'AO VIVO';
+  }
+
+  async function aoVivoRodada(){
+    if(AOVIVO.ocupado || AOVIVO.parado || document.hidden || avGravando()) return;
+    AOVIVO.ocupado = true;
+    try{
+      var dia = getDateStr();
+      var r = await fetch('/api/confirmacoes/versao?data_str=' + encodeURIComponent(dia) + AT_QS);
+      if(r.status === 401 || r.status === 403){ AOVIVO.parado = true; aoVivoSelo('pausado'); return; }
+      if(!r.ok){ aoVivoSelo('pausado'); return; }
+      var d = await r.json();
+      var sig = d.n + ':' + d.v;
+      if(AOVIVO.dia !== dia){ AOVIVO.dia = dia; AOVIVO.sig = sig; aoVivoSelo(''); return; }
+      if(sig === AOVIVO.sig){ aoVivoSelo(''); return; }
+      var novo;
+      if(AOVIVO.cacheSig === sig && AOVIVO.cache){
+        novo = JSON.parse(JSON.stringify(AOVIVO.cache));   /* ja baixou e estava esperando */
+      } else {
+        var r2 = await fetch('/api/confirmacoes?data_str=' + encodeURIComponent(dia) + AT_QS);
+        if(!r2.ok) return;
+        novo = await r2.json();
+        AOVIVO.cacheSig = sig;
+        AOVIVO.cache = JSON.parse(JSON.stringify(novo));
+      }
+      if(getDateStr() !== dia || avGravando()) return;
+      var mesma = novo.length === allConf.length &&
+                  novo.every(function(x, i){ return allConf[i] && allConf[i].id === x.id; });
+      var res = mesma ? avTrocaCelulas(novo) : avRefazTudo(novo);
+      if(res.esperar) return;              /* tenta de novo na proxima rodada */
+      AOVIVO.sig = sig;
+      AOVIVO.cache = null; AOVIVO.cacheSig = '';
+      if(res.mudou){
+        aoVivoSelo('chegou');
+        setTimeout(function(){ aoVivoSelo(''); }, 2500);
+      } else aoVivoSelo('');
+    }catch(e){
+      aoVivoSelo('pausado');
+    }finally{
+      AOVIVO.ocupado = false;
+    }
+  }
+  setInterval(aoVivoRodada, AV_INTERVALO);
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden) setTimeout(aoVivoRodada, 300);
   });
   // Detecta Ctrl+V na página e abre modal de paste
   document.addEventListener('paste', (e) => {
