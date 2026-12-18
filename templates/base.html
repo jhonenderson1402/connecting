@@ -371,6 +371,11 @@
           Troca CRM
           <span id="tc-badge" style="margin-left:auto;min-width:17px;height:16px;padding:0 5px;border-radius:999px;display:none;place-items:center;font-size:9px;font-weight:800;background:var(--primary);color:var(--primary-fg)">0</span>
         </a>
+        <a href="/indicacoes" class="nav-item" data-path="/indicacoes">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.6a3.4 3.4 0 0 0-3.4-3.4H7.4A3.4 3.4 0 0 0 4 18.4V20"/><circle cx="10" cy="8" r="3.4"/><path d="m16.5 9.5 1.6 1.6 3.4-3.4"/></svg></span>
+          Indicações
+          <span id="ind-badge" style="margin-left:auto;min-width:17px;height:16px;padding:0 5px;border-radius:999px;display:none;place-items:center;font-size:9px;font-weight:800;background:var(--primary);color:var(--primary-fg)">0</span>
+        </a>
         {% endif %}
         {% if pode('funcionarios') %}
         <a href="/employees" class="nav-item" data-path="/employees">
@@ -432,6 +437,25 @@
           if(document.hidden) return;
           try{
             var r = await fetch('/api/crm_trocas/pendentes');
+            if(!r.ok) return;
+            var d = await r.json();
+            var n = Number(d.n) || 0;
+            el.textContent = n;
+            el.style.display = n > 0 ? 'grid' : 'none';
+          }catch(e){}
+        }
+        conta();
+        setInterval(conta, 30000);
+        document.addEventListener('visibilitychange', function(){ if(!document.hidden) conta(); });
+      })();
+            /* Mesmo contador, para as Indicacoes esperando a lider. */
+      (function(){
+        var el = document.getElementById('ind-badge');
+        if(!el) return;
+        async function conta(){
+          if(document.hidden) return;
+          try{
+            var r = await fetch('/api/indicacoes/pendentes');
             if(!r.ok) return;
             var d = await r.json();
             var n = Number(d.n) || 0;
