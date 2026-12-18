@@ -1269,6 +1269,19 @@ def api_list_confirmacoes():
         if len(tmk) > 200:
             return _err('tmk muito longo (máximo 200 caracteres).')
     return jsonify(db.get_confirmacoes(mes=mes, data_str=data_str, tmk=tmk, atendente=atendente))
+@app.route('/api/confirmacoes/versao', methods=['GET'])
+@login_required
+def api_versao_confirmacoes():
+    """So a impressao digital do dia (quantas linhas + um resumo). A tela da
+    Confirmacao pergunta isto a cada 2 segundos e so baixa a lista inteira
+    quando muda — e o que deixa a tela em tempo real sem pesar."""
+    if not _role_allowed('confirmacao'):
+        return _err('Sem permissão.', 403)
+    data_str = (request.args.get('data_str') or '').strip()
+    if not data_str:
+        return _err('Informe data_str.')
+    atendente = _norm_atendente(request.args.get('atendente'))
+    return jsonify(db.versao_confirmacoes(data_str, atendente))
 @app.route('/api/confirmacoes/clear_day', methods=['DELETE'])
 @login_required
 def api_clear_day_confirmacoes():
