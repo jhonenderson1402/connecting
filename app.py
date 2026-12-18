@@ -1337,6 +1337,28 @@ def api_bulk_confirmacoes():
                 r['atendente'] = at
     db.bulk_insert_confirmacoes(rows)
     return jsonify({'ok': True, 'count': len(rows)}), 201
+@app.route('/api/confirmacoes/cores', methods=['POST'])
+@login_required
+def api_cores_confirmacoes():
+    """Pinta (ou tira a cor de) varias caixas de uma vez, igual ao balde do Excel.
+    So mexe na cor: nenhum dado da confirmacao muda."""
+    if not _role_allowed('confirmacao'):
+        return _err('Sem permissão.', 403)
+    data = request.get_json(silent=True) or {}
+    grupos = data.get('grupos')
+    if not isinstance(grupos, list) or not grupos:
+        return _err('Informe as caixas.')
+    if len(grupos) > 300:
+        return _err('Seleção grande demais.')
+    total = sum(len(g['ids']) for g in grupos
+                if isinstance(g, dict) and isinstance(g.get('ids'), list))
+    if total > 60000:
+        return _err('Seleção grande demais.')
+    try:
+        n = db.pinta_confirmacoes(grupos)
+    except ValueError as e:
+        return _err(str(e))
+    return jsonify({'ok': True, 'linhas': n})
 @app.route('/api/confirmacoes/ordem', methods=['POST'])
 @login_required
 def api_ordem_confirmacoes():
