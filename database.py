@@ -2480,6 +2480,245 @@ def conta_crm_tokens():
     with SessionLocal() as s:
         return int(s.scalar(select(func.count(CrmToken.id))) or 0)
 
+# ---- Indicacoes (extensao -> lider aprova -> RD) ---------------------------
+# A operadora preenche a indicacao na extensao e ela fica parada aqui. So
+# quando uma lider aprova e que a negociacao nasce no RD, com o token DELA
+# (o mesmo da Troca CRM). Os *_id — operadora, unidade, bairro e quem
+# resolveu — sao preenchidos pelo gatilho do banco a partir dos nomes,
+# igual a Troca CRM: o Python nao precisa saber os ids.
+from sqlalchemy import BigInteger as _BigInt, JSON as _JSON
+from sqlalchemy.dialects.postgresql import JSONB as _JSONB
+_JSON_PG = _JSON().with_variant(_JSONB(), 'postgresql')
+
+class Indicacao(Base):
+    __tablename__ = 'indicacoes'
+    id                = Column(Integer, primary_key=True, autoincrement=True)
+    criado_em         = Column(String(40), default=lambda: datetime.utcnow().isoformat())
+    operadora_id      = Column(_BigInt)
+    operadora         = Column(String(200), default='')
+    operadora_email   = Column(String(200), default='')
+    unidade_id        = Column(Integer)
+    unidade           = Column(String(100), default='')   # Unidade de Agendamento
+    bairro_id         = Column(Integer)
+    bairro            = Column(String(120), default='')
+    indicante_deal_id = Column(String(60),  default='')   # negociacao de quem indicou
+    indicante_nome    = Column(String(300), default='')
+    indicado_nome     = Column(String(300), default='')   # tambem e o nome da negociacao
+    indicado_telefone = Column(String(30),  default='')   # so digitos
+    indicado_cargo    = Column(String(200), default='')
+    indicado_email    = Column(String(200), default='')
+    grau_parentesco   = Column(String(60),  default='')
+    fonte             = Column(String(120), default='')
+    funil             = Column(String(120), default='')
+    etapa             = Column(String(120), default='')
+    responsavel       = Column(String(200), default='')
+    campos            = Column(_JSON_PG)                  # [{rotulo, valor}] para ler
+    resumo            = Column(Text, default='')          # conversa copiada
+    rd_payload        = Column(_JSON_PG)                  # o que vai para o RD, com ids
+    status            = Column(String(20), default='pendente')  # pendente|processando|erro|aprovada|recusada
+    resolvido_por_id  = Column(_BigInt)
+    resolvido_por     = Column(String(200), default='')
+    resolvido_em      = Column(String(40),  default='')
+    motivo            = Column(Text, default='')
+    rd_deal_id        = Column(String(60),  default='')
+    rd_deal_url       = Column(String(400), default='')
+    erro              = Column(Text, default='')
+    __table_args__ = (
+        Index('idx_indicacao_criado', 'criado_em'),
+        Index('idx_indicacao_status', 'status'),
+        Index('idx_indicacao_unidade', 'unidade_id'),
+        Index('idx_indicacao_operadora', 'operadora_id'),
+        Index('uq_indicacao_pendente', 'indicado_telefone', unique=True,
+              postgresql_where=_sa_text("status = 'pendente'"),
+              sqlite_where=_sa_text("status = 'pendente'")),
+    )
+
+IND_ABERTAS = ('pendente', 'processando', 'erro')
+
+def _ind_dict(i, completo=False):
+    d = {
+        'id':                i.id,
+        'criado_em':         i.criado_em or '',
+        'operadora_id':      i.operadora_id,
+        'operadora':         i.operadora or '',
+        'unidade_id':        i.unidade_id,
+        'unidade':           i.unidade or '',
+        'bairro_id':         i.bairro_id,
+        'bairro':            i.bairro or '',
+        'indicante_deal_id': i.indicante_deal_id or '',
+        'indicante_nome':    i.indicante_nome or '',
+        'indicado_nome':     i.indicado_nome or '',
+        'indicado_telefone': i.indicado_telefone or '',
+        'indicado_cargo':    i.indicado_cargo or '',
+        'indicado_email':    i.indicado_email or '',
+        'grau_parentesco':   i.grau_parentesco or '',
+        'fonte':             i.fonte or '',
+        'funil':             i.funil or '',
+        'etapa':             i.etapa or '',
+        'responsavel':       i.responsavel or '',
+        'campos':            i.campos if isinstance(i.campos, list) else [],
+        'status':            i.status or 'pendente',
+        'resolvido_por':     i.resolvido_por or '',
+        'resolvido_em':      i.resolvido_em or '',
+        'motivo':            i.motivo or '',
+        'rd_deal_id':        i.rd_deal_id or '',
+        'rd_deal_url':       i.rd_deal_url or '',
+        'erro':              i.erro or '',
+        'tem_conversa':      bool((i.resumo or '').strip()),
+    }
+    if completo:
+        # A conversa so sai quando a lider abre a indicacao: pode ter dado de
+        # saude e nao precisa viajar na lista inteira a cada atualizacao.
+        d['resumo'] = i.resumo or ''
+        d['rd_payload'] = i.rd_payload if isinstance(i.rd_payload, dict) else {}
+    return d
+
+def _ind_aberta_mesmo_tel(s, tel):
+    return s.scalars(select(Indicacao).where(
+        Indicacao.indicado_telefone == tel,
+        Indicacao.status.in_(IND_ABERTAS)).limit(1)).first()
+
+def create_indicacao(campos):
+    """Grava a indicacao que veio da extensao. Devolve (registro, duplicado).
+
+    Duplicado=True: o mesmo telefone ja tem indicacao esperando a lider. A
+    rota responde 409 e a extensao mostra "ja estava na fila".
+    """
+    tel = campos.get('indicado_telefone') or ''
+    with SessionLocal() as s:
+        achado = _ind_aberta_mesmo_tel(s, tel) if tel else None
+        if achado:
+            return _ind_dict(achado), True
+        i = Indicacao(**campos)
+        s.add(i)
+        try:
+            s.commit()
+        except IntegrityError:
+            # Dois envios no mesmo instante: o indice unico barra o segundo.
+            s.rollback()
+            achado = _ind_aberta_mesmo_tel(s, tel)
+            return (_ind_dict(achado) if achado else None), True
+        s.refresh(i)
+        return _ind_dict(i), False
+
+def get_indicacoes(desde=None, ate=None, limite=5000):
+    """A lista da tela. Sem a conversa (ela vem so ao abrir uma)."""
+    with SessionLocal() as s:
+        q = select(Indicacao)
+        if desde:
+            q = q.where(Indicacao.criado_em >= desde)
+        if ate:
+            q = q.where(Indicacao.criado_em < ate)
+        q = q.order_by(Indicacao.criado_em.desc()).limit(limite)
+        itens = [_ind_dict(i) for i in s.scalars(q).all()]
+        # Nome da unidade e do bairro pelo id, do cadastro — o texto que veio
+        # da extensao fica so de reserva.
+        try:
+            unid = {u.id: u.nome for u in s.scalars(select(Unidade)).all()}
+            bai = {b.id: b.nome for b in s.scalars(select(Bairro)).all()}
+        except Exception:
+            unid, bai = {}, {}
+        for d in itens:
+            d['unidade_nome'] = unid.get(d['unidade_id']) or d['unidade']
+            d['bairro_nome'] = bai.get(d['bairro_id']) or d['bairro']
+        return itens
+
+def get_indicacao(iid):
+    with SessionLocal() as s:
+        i = s.get(Indicacao, iid)
+        return _ind_dict(i, completo=True) if i else None
+
+def count_indicacoes_pendentes():
+    with SessionLocal() as s:
+        n = s.scalar(select(func.count(Indicacao.id))
+                     .where(Indicacao.status.in_(IND_ABERTAS)))
+        return int(n or 0)
+
+def trava_indicacao(iid, quem):
+    """Marca 'processando' antes de falar com o RD. Devolve (registro, motivo).
+
+    E o que impede duas lideres de criarem DUAS negociacoes clicando juntas:
+    so uma consegue virar o status. motivo='' quer dizer "pode seguir".
+    Se o servidor cair no meio, depois de 3 minutos libera de novo.
+    """
+    from datetime import timedelta
+    agora = datetime.utcnow()
+    velho = (agora - timedelta(minutes=3)).isoformat()
+    with SessionLocal() as s:
+        r = s.execute(
+            update(Indicacao)
+            .where(Indicacao.id == iid)
+            .where(Indicacao.status.in_(('pendente', 'erro'))
+                   | ((Indicacao.status == 'processando')
+                      & (Indicacao.resolvido_em < velho)))
+            .values(status='processando', resolvido_por=(quem or '')[:200],
+                    resolvido_em=agora.isoformat()))
+        s.commit()
+        i = s.get(Indicacao, iid)
+        if not i:
+            return None, 'nao_achou'
+        s.refresh(i)
+        if r.rowcount == 1:
+            return _ind_dict(i, completo=True), ''
+        return _ind_dict(i, completo=True), (i.status or '')
+
+def resolve_indicacao(iid, status, quem, motivo='', erro='',
+                      rd_deal_id='', rd_deal_url=''):
+    """Fecha a indicacao: aprovada / recusada / erro.
+
+    Aprovada nao muda mais. Recusar so vale para a que ainda esta aberta e
+    ninguem esta aprovando agora.
+    """
+    with SessionLocal() as s:
+        i = s.get(Indicacao, iid)
+        if not i:
+            return None
+        if i.status in ('aprovada', 'recusada'):
+            return _ind_dict(i)
+        if status == 'recusada' and i.status == 'processando':
+            return _ind_dict(i)
+        i.status = status
+        i.resolvido_por = (quem or '')[:200]
+        i.resolvido_em = datetime.utcnow().isoformat()
+        i.erro = (erro or '')[:2000]
+        if status == 'recusada':
+            i.motivo = (motivo or '')[:1000]
+        if rd_deal_id:
+            i.rd_deal_id = str(rd_deal_id)[:60]
+            i.rd_deal_url = (rd_deal_url or '')[:400]
+        s.commit()
+        s.refresh(i)
+        return _ind_dict(i)
+
+def get_indicacoes_da_operadora(email, limite=30):
+    """Para a extensao mostrar o andamento. So o essencial: sem telefone,
+    sem conversa, sem o texto cru do erro do RD."""
+    email = (email or '').strip().lower()
+    if not email:
+        return []
+    try:
+        limite = max(1, min(int(limite or 30), 100))
+    except (TypeError, ValueError):
+        limite = 30
+    with SessionLocal() as s:
+        q = (select(Indicacao)
+             .where(Indicacao.operadora_email == email)
+             .order_by(Indicacao.criado_em.desc())
+             .limit(limite))
+        out = []
+        for i in s.scalars(q).all():
+            st = i.status or 'pendente'
+            out.append({
+                'id':            i.id,
+                'criado_em':     i.criado_em or '',
+                'indicado_nome': i.indicado_nome or '',
+                # processando e erro, para a operadora, ainda e "aguardando"
+                'status':        st if st in ('aprovada', 'recusada') else 'pendente',
+                'motivo':        (i.motivo or '') if st == 'recusada' else '',
+                'rd_deal_id':    i.rd_deal_id or '',
+                'resolvido_em':  (i.resolvido_em or '') if st in ('aprovada', 'recusada') else '',
+            })
+        return out
 # ---- Punicoes (pedido -> aprovacao -> Comparecimento) ---------------------
 # A lider lanca a punicao na aba Punicoes; outra (ou ela mesma) aprova. So a
 # APROVADA vai para a coluna PUNICOES do Comparecimento da unidade, no dia da
