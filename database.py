@@ -1666,6 +1666,27 @@ def clear_confirmacoes_dia(data_str, atendente=None):
             q = q.where(Confirmacao.atendente == atendente)
         s.execute(q)
         s.commit()
+def versao_confirmacoes(data_str, atendente=None):
+    """Uma "impressao digital" do dia: quantas linhas e um resumo de TUDO que
+    esta nelas. A tela pergunta isto a cada 2 segundos; so quando muda e que
+    ela baixa a lista inteira de novo. Assim o tempo real nao pesa.
+    """
+    import hashlib
+    if _eh_postgres():
+        sql = ("SELECT count(*) AS n, md5(coalesce(string_agg(concat_ws('|', id, mes, "
+               "data_str, cliente, tmk, unidade, horario, contato, flag, observacao, "
+               "ordem, atendente), chr(10) ORDER BY id), '')) AS v "
+               "FROM confirmacoes WHERE data_str = :d"
+               + (" AND atendente = :a" if atendente else ""))
+        try:
+            with engine.connect() as c:
+                r = c.execute(text(sql), {'d': data_str, 'a': atendente}).mappings().first()
+            return {'n': int(r['n'] or 0), 'v': r['v'] or ''}
+        except Exception as e:
+            print('[confirmacao] versao pelo banco falhou:', e, flush=True)
+    linhas = get_confirmacoes(data_str=data_str, atendente=atendente)
+    h = hashlib.md5(json.dumps(linhas, ensure_ascii=False, sort_keys=True).encode('utf-8'))
+    return {'n': len(linhas), 'v': h.hexdigest()}
 # ---- Metas ------------------------------------------------------------------
 def _meta_to_dict(m):
     return {
