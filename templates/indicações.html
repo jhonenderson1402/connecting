@@ -1,0 +1,750 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  /* ── Filtros ── */
+  .in-filtros{ display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:14px;
+               background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+               padding:12px 14px; }
+  .in-fg{ display:flex; flex-direction:column; gap:5px; }
+  .in-fg.cresce{ flex:1; min-width:220px; }
+  .in-fg label{ font-size:9px; font-weight:800; letter-spacing:.14em; color:var(--muted-fg); }
+  .in-busca{ width:100%; height:34px; background:var(--secondary); border:1px solid var(--border);
+             color:var(--fg); border-radius:8px; padding:0 11px; font-size:12px; font-family:inherit;
+             outline:none; }
+  .in-busca:focus{ border-color:var(--primary); }
+  .in-limpa{ height:34px; padding:0 12px; border-radius:8px; cursor:pointer; font-size:11.5px;
+             font-weight:700; background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.4);
+             color:var(--destructive); font-family:inherit; }
+  .in-baixar{ display:flex; gap:8px; margin-left:auto; }
+  .in-bx{ height:34px; padding:0 13px; border-radius:8px; cursor:pointer; font-size:12px; font-weight:650;
+          background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.35); color:var(--green);
+          display:inline-flex; align-items:center; gap:7px; font-family:inherit; }
+  .in-bx:hover{ background:rgba(34,197,94,.2); }
+  .in-bx svg{ width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:1.8;
+              stroke-linecap:round; stroke-linejoin:round; }
+
+  /* ── Indicadores ── */
+  .in-kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
+  @media(max-width:768px){ .in-kpis{ grid-template-columns:repeat(2,1fr); } }
+  .in-per{ font-size:9px; color:var(--muted-fg); letter-spacing:.04em; margin-top:2px; }
+  .in-k-tax small{ font-size:12px; font-weight:600; color:var(--muted-fg); margin-left:5px; }
+
+  /* ── Abas ── */
+  .in-barra{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .in-abas{ display:flex; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:3px; }
+  .in-aba{ border:none; background:none; color:var(--muted-fg); font-size:12px; font-weight:600;
+           padding:7px 13px; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:7px;
+           font-family:inherit; }
+  .in-aba .n{ font-size:10px; font-weight:800; border-radius:20px; padding:1px 7px;
+              background:var(--secondary); color:var(--muted-fg); }
+  .in-aba.on{ background:var(--secondary); color:var(--fg); }
+  .in-aba.on[data-s=pendente] .n{ background:var(--primary); color:var(--primary-fg); }
+  .in-aba.on[data-s=aprovada] .n{ background:#16a34a; color:#fff; }
+  .in-aba.on[data-s=recusada] .n{ background:#dc2626; color:#fff; }
+  .in-rodape{ margin-left:auto; font-size:11px; color:var(--muted-fg); display:flex; align-items:center; gap:7px; }
+  .in-vivo{ width:6px; height:6px; border-radius:50%; background:var(--green);
+            animation:inPulsa 2s ease-in-out infinite; }
+  @keyframes inPulsa{ 0%,100%{ opacity:1 } 50%{ opacity:.25 } }
+
+  /* ── Aviso do token ── */
+  .in-token{ display:none; align-items:center; gap:9px; margin-bottom:12px; padding:9px 12px;
+             border-radius:var(--radius); font-size:11.5px; background:var(--card);
+             border:1px solid var(--border); border-left:2px solid var(--primary); color:var(--muted-fg); }
+  .in-token.on{ display:flex; }
+  .in-token b{ color:var(--fg); }
+  .in-token a{ color:var(--primary); font-weight:700; }
+
+  /* ── Tabela ── */
+  .in-wrap{ overflow-x:auto; scrollbar-width:thin; scrollbar-color:hsl(220,10%,26%) transparent; }
+  .in-wrap::-webkit-scrollbar{ height:8px; }
+  .in-wrap::-webkit-scrollbar-thumb{ background:hsl(220,10%,24%); border-radius:8px; }
+  .in-table{ width:100%; border-collapse:separate; border-spacing:0; min-width:1180px; background:var(--card); }
+  .in-table thead th{ background:var(--primary); color:var(--primary-fg); font-weight:800;
+                      text-transform:uppercase; font-size:8.5px; letter-spacing:.3px; padding:9px 10px;
+                      text-align:left; white-space:nowrap; border-right:1px solid rgba(0,0,0,.08); }
+  .in-table thead th:last-child{ border-right:none; }
+  .in-table tbody td{ padding:9px 10px; background:var(--card); vertical-align:middle;
+                      border-bottom:1px solid var(--border); font-size:11.5px; white-space:nowrap; }
+  .in-table tbody tr{ cursor:pointer; }
+  .in-table tbody tr.alt td{ background:var(--secondary); }
+  .in-table tbody tr:hover td{ background:hsl(220,10%,17%); }
+  body.tema-claro .in-table tbody tr:hover td{ background:#f1f1ee; }
+  .in-table tbody tr.sel td{ background:rgba(255,187,0,.08); }
+  .in-table tbody tr:last-child td{ border-bottom:none; }
+  .in-quando .d{ display:block; font-size:9px; color:var(--muted-fg); }
+  .in-quando .h{ display:block; font-size:13px; font-weight:700; color:var(--fg); }
+  .in-nm{ font-weight:650; color:var(--fg); }
+  .in-mut{ color:var(--muted-fg); font-size:10px; }
+  .in-lk{ color:#60a5fa; font-weight:650; text-decoration:none; border-bottom:1px dashed rgba(96,165,250,.45); font-size:10.5px; }
+  .in-lk:hover{ color:#93c5fd; border-bottom-style:solid; }
+  .in-st{ display:inline-flex; align-items:center; gap:5px; font-size:8.5px; font-weight:800;
+          letter-spacing:.09em; text-transform:uppercase; padding:4px 9px; border-radius:999px; white-space:nowrap; }
+  .in-st::before{ content:''; width:5px; height:5px; border-radius:50%; background:currentColor; }
+  .in-st.pendente{ background:rgba(255,187,0,.12); color:var(--primary); border:1px solid rgba(255,187,0,.32); }
+  .in-st.processando{ background:rgba(96,165,250,.12); color:#60a5fa; border:1px solid rgba(96,165,250,.32); }
+  .in-st.aprovada{ background:rgba(34,197,94,.1); color:var(--green); border:1px solid rgba(34,197,94,.28); }
+  .in-st.recusada{ background:rgba(239,68,68,.08); color:var(--destructive); border:1px solid rgba(239,68,68,.3); }
+  .in-st.erro{ background:rgba(251,146,60,.12); color:#fb923c; border:1px solid rgba(251,146,60,.35); }
+  .in-acoes{ display:flex; gap:6px; justify-content:flex-end; }
+  .in-acoes .btn{ height:28px; padding:0 11px; font-size:11px; }
+  .in-feito{ font-size:9.5px; color:var(--muted-fg); text-align:right; line-height:1.4; }
+  .in-feito b{ display:block; color:var(--fg); font-weight:600; font-size:10.5px; }
+  .in-vazio{ text-align:center; padding:38px; color:var(--muted-fg); font-style:italic; font-size:11.5px; }
+
+  /* ── Painel lateral ── */
+  .in-fundo{ position:fixed; inset:0; background:rgba(0,0,0,.45); opacity:0; pointer-events:none;
+             transition:opacity .2s; z-index:900; }
+  .in-fundo.ab{ opacity:1; pointer-events:auto; }
+  .in-dr{ position:fixed; top:0; right:0; bottom:0; width:480px; max-width:100vw; background:var(--card);
+          border-left:1px solid var(--border); box-shadow:-20px 0 50px rgba(0,0,0,.5);
+          transform:translateX(100%); transition:transform .25s cubic-bezier(.4,0,.2,1);
+          display:flex; flex-direction:column; z-index:901; }
+  .in-dr.ab{ transform:none; }
+  .in-drh{ padding:18px 20px; border-bottom:1px solid var(--border); display:flex;
+           align-items:flex-start; justify-content:space-between; gap:12px; }
+  .in-drh h2{ font-size:16px; font-weight:750; color:var(--fg); margin:0; }
+  .in-drh .in-mut{ margin-top:4px; font-size:11px; }
+  .in-x{ background:var(--secondary); border:1px solid var(--border); color:var(--muted-fg);
+         width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:13px; flex:none; }
+  .in-drb{ flex:1; overflow:auto; padding:16px 20px 24px; scrollbar-width:thin;
+           scrollbar-color:hsl(220,10%,26%) transparent; }
+  .in-drb::-webkit-scrollbar{ width:8px; }
+  .in-drb::-webkit-scrollbar-thumb{ background:hsl(220,10%,24%); border-radius:8px; }
+  .in-sec{ display:flex; align-items:center; gap:10px; font-size:9.5px; font-weight:800;
+           letter-spacing:.15em; color:var(--primary); margin:20px 0 9px; }
+  .in-sec::after{ content:''; flex:1; height:1px; background:var(--border); }
+  .in-sec:first-child{ margin-top:0; }
+  .in-cp{ display:grid; grid-template-columns:150px 1fr; background:var(--secondary);
+          border:1px solid var(--border); border-radius:10px; padding:2px 13px; font-size:12px; margin:0; }
+  .in-cp dt{ color:var(--muted-fg); font-size:11px; padding:8px 0; border-bottom:1px solid var(--border);
+             white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .in-cp dd{ padding:8px 0 8px 10px; border-bottom:1px solid var(--border); color:var(--fg);
+             font-weight:600; word-break:break-word; margin:0; }
+  .in-cp dt:last-of-type, .in-cp dd:last-of-type{ border-bottom:none; }
+  .in-obs{ background:var(--secondary); border:1px solid var(--border); border-radius:10px;
+           padding:11px 13px; font-size:12px; color:var(--muted-fg); }
+  .in-aviso{ background:rgba(251,146,60,.1); border:1px solid rgba(251,146,60,.35); color:#fdba74;
+             border-radius:9px; padding:10px 12px; font-size:11.5px; line-height:1.5; margin-bottom:14px;
+             word-break:break-word; }
+  body.tema-claro .in-aviso{ color:#c2410c; }
+  .in-tl{ border-left:2px solid var(--border); margin-left:4px; padding-left:14px; display:flex;
+          flex-direction:column; gap:10px; font-size:11.5px; color:var(--fg); }
+  .in-tl div{ position:relative; }
+  .in-tl > div::before{ content:''; position:absolute; left:-19px; top:4px; width:8px; height:8px;
+                        border-radius:50%; background:var(--c,#71717a); }
+  .in-drf{ padding:14px 20px; border-top:1px solid var(--border); display:flex; gap:10px; }
+  .in-drf .btn{ height:38px; flex:1; justify-content:center; font-size:12.5px; }
+  .in-rec{ display:none; flex-direction:column; gap:8px; padding:0 20px 14px; }
+  .in-rec.ab{ display:flex; }
+  .in-rec textarea{ background:var(--secondary); border:1px solid rgba(239,68,68,.35); border-radius:9px;
+                    color:var(--fg); font:12px inherit; font-family:inherit; padding:9px 11px;
+                    min-height:64px; resize:vertical; outline:none; }
+  .in-rec textarea:focus{ border-color:var(--destructive); }
+
+  /* ── Conversa copiada: um mini WhatsApp ── */
+  .in-chat{ border:1px solid #1f2c33; border-radius:12px; overflow:hidden; background:#0b141a; }
+  .in-chat-hd{ display:flex; align-items:center; gap:10px; padding:10px 12px; background:#1a242b;
+               border-bottom:1px solid #1f2c33; }
+  .in-chat-hd .ca{ width:32px; height:32px; border-radius:50%; background:#2a3942; color:#d1d7db;
+                   font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex:none; }
+  .in-chat-hd b{ display:block; font-size:12.5px; color:#e9edef; font-weight:600; }
+  .in-chat-hd span{ display:block; font-size:10.5px; color:#8696a0; margin-top:1px; }
+  .in-chat-hd .qt{ margin-left:auto; font-size:10px; font-weight:700; color:#8696a0; background:#202c33;
+                   border-radius:20px; padding:3px 9px; white-space:nowrap; }
+  .in-conv{ padding:14px 12px 12px; display:flex; flex-direction:column; gap:4px; background-color:#0b141a;
+            background-image:radial-gradient(rgba(255,255,255,.025) 1px,transparent 1px); background-size:14px 14px; }
+  .in-conv .mm{ position:relative; max-width:80%; padding:6px 9px 5px; border-radius:9px; font-size:12.5px;
+                line-height:1.42; color:#e9edef; box-shadow:0 1px .5px rgba(0,0,0,.25); white-space:pre-wrap;
+                word-break:break-word; }
+  .in-conv .mm.in{ background:#202c33; align-self:flex-start; }
+  .in-conv .mm.out{ background:#005c4b; align-self:flex-end; }
+  .in-conv .mm.in:not(.seg){ border-top-left-radius:2px; margin-top:4px; }
+  .in-conv .mm.out:not(.seg){ border-top-right-radius:2px; margin-top:4px; }
+  .in-conv .mm small{ float:right; font-size:10px; color:rgba(233,237,239,.6); margin:6px 0 -3px 10px; line-height:1; }
+  .in-conv .dia{ align-self:center; font-size:10.5px; font-weight:600; color:#8696a0; background:#182229;
+                 border-radius:7px; padding:4px 11px; margin:2px 0 8px; }
+  .in-chat-pe{ padding:8px 12px; border-top:1px solid #1f2c33; background:#111b21; font-size:10.5px;
+               color:#8696a0; display:flex; justify-content:space-between; }
+</style>
+
+<div class="page-content">
+  <div class="page-header">
+    <div>
+      <div class="title-bar">
+        <div class="title-accent"></div>
+        <h1 class="page-title">Indicações</h1>
+      </div>
+      <p class="page-subtitle" style="margin-left:14px;text-transform:none">
+        Enviadas pela extensão · a líder aprova e a negociação é criada no RD</p>
+    </div>
+  </div>
+
+  <div class="in-token" id="in-token"></div>
+
+  <div class="in-filtros">
+    <div class="in-fg"><label>ANO</label><select id="in-ano"></select></div>
+    <div class="in-fg"><label>MÊS</label><select id="in-mes"></select></div>
+    <div class="in-fg"><label>DIA</label><select id="in-dia"></select></div>
+    <div class="in-fg"><label>UNIDADE</label><select id="in-uni"></select></div>
+    <div class="in-fg"><label>OPERADORA</label><select id="in-op"></select></div>
+    <div class="in-fg cresce"><label>BUSCAR</label>
+      <input class="in-busca" id="in-q" autocomplete="off"
+             placeholder="Indicado, quem indicou, operadora ou telefone..."></div>
+    <button class="in-limpa" id="in-limpa" style="display:none">✕ Limpar filtros (<span id="in-limpa-n">0</span>)</button>
+    <div class="in-baixar">
+      <button class="in-bx" id="in-xls"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="m9 9 6 6M15 9l-6 6"/></svg>Excel</button>
+      <button class="in-bx" id="in-pdf"><svg viewBox="0 0 24 24"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5Z"/><path d="M14 3.5v5h5M9 14h6M9 17h4"/></svg>PDF</button>
+    </div>
+  </div>
+
+  <div class="in-kpis">
+    <div class="stat-card"><div class="stat-icon">⏳</div><div>
+      <div class="stat-value" id="in-k-pend" style="color:var(--primary)">0</div>
+      <div class="stat-label">Pendentes</div><div class="in-per"></div></div></div>
+    <div class="stat-card"><div class="stat-icon">✅</div><div>
+      <div class="stat-value" id="in-k-apr" style="color:var(--green)">0</div>
+      <div class="stat-label">Aprovadas</div><div class="in-per"></div></div></div>
+    <div class="stat-card"><div class="stat-icon">✕</div><div>
+      <div class="stat-value" id="in-k-rec" style="color:var(--destructive)">0</div>
+      <div class="stat-label">Recusadas</div><div class="in-per"></div></div></div>
+    <div class="stat-card"><div class="stat-icon">%</div><div>
+      <div class="stat-value in-k-tax" id="in-k-tax" style="color:#60a5fa">0%</div>
+      <div class="stat-label">Taxa de aprovação</div><div class="in-per"></div></div></div>
+  </div>
+
+  <div class="in-barra">
+    <div class="in-abas" id="in-abas">
+      <button class="in-aba on" data-s="pendente">Pendentes <span class="n">0</span></button>
+      <button class="in-aba" data-s="aprovada">Aprovadas <span class="n">0</span></button>
+      <button class="in-aba" data-s="recusada">Recusadas <span class="n">0</span></button>
+    </div>
+    <span class="in-rodape"><span class="in-vivo"></span><span id="in-rodape">Carregando...</span></span>
+  </div>
+
+  <div class="card table-card">
+    <div class="in-wrap">
+      <table class="in-table">
+        <thead><tr>
+          <th>Enviada em</th><th>Operadora</th><th>Indicado</th><th>Telefone</th><th>Unidade</th>
+          <th>Funil / Etapa</th><th>Quem indicou</th><th>Negociação</th><th>Status</th><th></th>
+        </tr></thead>
+        <tbody id="in-body"><tr><td colspan="10" class="in-vazio">Carregando...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="in-fundo" id="in-fundo"></div>
+<aside class="in-dr" id="in-dr">
+  <div class="in-drh">
+    <div><h2 id="in-d-nome">—</h2><div class="in-mut" id="in-d-sub">—</div></div>
+    <button class="in-x" id="in-d-x" title="Fechar">✕</button>
+  </div>
+  <div class="in-drb" id="in-d-corpo"></div>
+  <div class="in-rec" id="in-rec">
+    <textarea id="in-rec-mot" placeholder="Motivo da recusa (a operadora vê na extensão)"></textarea>
+    <button class="btn btn-danger" id="in-rec-ok">Confirmar recusa</button>
+  </div>
+  <div class="in-drf" id="in-d-pe">
+    <button class="btn btn-outline" id="in-d-no">✕ Recusar</button>
+    <button class="btn btn-primary" id="in-d-ok">✓ Aprovar e criar no RD</button>
+  </div>
+</aside>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* Indicações — enviadas pela extensão, aprovadas pela líder.
+   O servidor manda o ano inteiro (sem as conversas); mês, dia, unidade,
+   operadora e busca são filtrados aqui. A conversa só vem ao abrir uma. */
+var IN_ITENS = [], IN_ABA = 'pendente', IN_ABERTA = null, IN_RD = false, IN_OCUPADO = false;
+var IN_ANO_CARREGADO = null;
+var IN_RD_DEAL = 'https://crm.rdstation.com/app/deals/';
+var IN_MESES = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO',
+                'SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+var HOJE = new Date();
+var IN_ANO_PADRAO = String(HOJE.getFullYear());
+var IN_MES_PADRAO = String(HOJE.getMonth() + 1).padStart(2, '0');
+
+function $in(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+/* O servidor grava em UTC sem o fuso no texto: sem o 'Z' o navegador leria
+   como hora local e tudo apareceria 3 horas adiantado. */
+function paraData(iso){
+  if(!iso) return null;
+  var s = String(iso);
+  if(!/[zZ]$|[+-]\d\d:?\d\d$/.test(s)) s += 'Z';
+  var d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+}
+function p2(n){ return String(n).padStart(2, '0'); }
+function dm(d){ return p2(d.getDate()) + '/' + p2(d.getMonth() + 1); }
+function hm(d){ return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+function dmh(iso){ var d = paraData(iso); return d ? dm(d) + ' ' + hm(d) : '—'; }
+function dmah(iso){ var d = paraData(iso); return d ? dm(d) + '/' + d.getFullYear() + ' ' + hm(d) : ''; }
+function iniciais(n){
+  return String(n || '').trim().split(/\s+/).map(function(p){ return p[0] || ''; }).join('').slice(0, 2).toUpperCase();
+}
+function telBonito(t){
+  var d = String(t || '').replace(/\D/g, '');
+  if(d.length >= 12 && d.indexOf('55') === 0) d = d.slice(2);
+  if(d.length === 11) return '(' + d.slice(0,2) + ') ' + d.slice(2,7) + '-' + d.slice(7);
+  if(d.length === 10) return '(' + d.slice(0,2) + ') ' + d.slice(2,6) + '-' + d.slice(6);
+  return t || '';
+}
+/* pendente, processando e erro ficam todos na aba Pendentes */
+function grupo(st){ return (st === 'aprovada' || st === 'recusada') ? st : 'pendente'; }
+function chaveOp(x){ return x.operadora_id ? String(x.operadora_id) : 'n:' + (x.operadora || ''); }
+function chaveUni(x){ return x.unidade_id ? String(x.unidade_id) : (x.unidade ? 't:' + x.unidade : ''); }
+function campo(x, re){
+  var c = (x.campos || []).filter(function(c){ return re.test(c.rotulo || ''); })[0];
+  return c ? c.valor : '';
+}
+function linkRd(id, txt){
+  return '<a class="in-lk" href="' + IN_RD_DEAL + encodeURIComponent(id) +
+         '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' + txt + ' ↗</a>';
+}
+
+/* ── Carregar ─────────────────────────────────────────────────────────── */
+async function carregar(){
+  if(IN_OCUPADO) return;
+  IN_OCUPADO = true;
+  var ano = $in('in-ano').value || IN_ANO_PADRAO;
+  try{
+    var r = await fetch('/api/indicacoes?ano=' + encodeURIComponent(ano));
+    if(r.status === 401){ window.location.href = '/login'; return; }
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.error || ('http ' + r.status));
+    IN_ITENS = (d.itens || []).map(function(x){
+      var q = paraData(x.criado_em);
+      x._data = q ? (q.getFullYear() + '-' + p2(q.getMonth() + 1) + '-' + p2(q.getDate())) : '';
+      return x;
+    });
+    IN_ANO_CARREGADO = ano;
+    IN_RD = !!d.rd_ligado;
+    var tk = $in('in-token');
+    if(IN_RD){ tk.className = 'in-token'; tk.innerHTML = ''; }
+    else{
+      tk.className = 'in-token on';
+      tk.innerHTML = '🔑 <span><b>Você ainda não cadastrou seu token do RD.</b> ' +
+        'A negociação nasce no RD com o token de quem aprova — cadastre na ' +
+        '<a href="/troca-crm">aba Troca CRM</a> para poder aprovar.</span>';
+    }
+    montaOpcoes();
+    pinta();
+    var ag = new Date();
+    $in('in-rodape').style.color = '';
+    $in('in-rodape').textContent = 'atualizado às ' + hm(ag) + ':' + p2(ag.getSeconds()) +
+      ' · se refaz sozinha a cada 30 segundos';
+  }catch(e){
+    $in('in-rodape').style.color = '#f87171';
+    $in('in-rodape').textContent = 'Não consegui atualizar — o que está na tela pode estar velho.';
+  }finally{
+    IN_OCUPADO = false;
+  }
+}
+
+/* ── Filtros ──────────────────────────────────────────────────────────── */
+function montaFixos(){
+  var anoAt = HOJE.getFullYear(), h = '';
+  for(var a = anoAt; a >= 2026; a--) h += '<option value="' + a + '">' + a + '</option>';
+  $in('in-ano').innerHTML = h;
+  $in('in-ano').value = IN_ANO_PADRAO;
+  $in('in-mes').innerHTML = '<option value="">Ano inteiro</option>' + IN_MESES.map(function(m, i){
+    return '<option value="' + p2(i + 1) + '">' + m + '</option>';
+  }).join('');
+  $in('in-mes').value = IN_MES_PADRAO;
+  $in('in-uni').innerHTML = '<option value="">Todas as unidades</option>';
+  $in('in-op').innerHTML = '<option value="">Todas as operadoras</option>';
+  $in('in-dia').innerHTML = '<option value="">Mês inteiro</option>';
+  ligaDropdown('in-ano', 'DIGITE O ANO');
+  ligaDropdown('in-mes', 'DIGITE O MÊS');
+  ligaDropdown('in-dia', 'DIGITE O DIA');
+  ligaDropdown('in-uni', 'DIGITE A UNIDADE');
+  ligaDropdown('in-op',  'DIGITE A OPERADORA');
+}
+/* Unidade e operadora: só as que aparecem no ano. Mês e dia com indicação
+   ficam dourados. Escolha atual é mantida. */
+function montaOpcoes(){
+  var ano = $in('in-ano').value, mes = $in('in-mes').value;
+  var unis = {}, ops = {}, mt = {}, dt = {};
+  IN_ITENS.forEach(function(x){
+    var k = chaveUni(x);
+    if(k) unis[k] = x.unidade_nome || x.unidade || '—';
+    ops[chaveOp(x)] = x.operadora || '—';
+    if(x._data.slice(0, 4) === ano){
+      mt[x._data.slice(5, 7)] = 1;
+      if(mes && x._data.slice(5, 7) === mes) dt[+x._data.slice(8)] = 1;
+    }
+  });
+  function enche(id, vazio, mapa){
+    var sel = $in(id), atual = sel.value;
+    var ks = Object.keys(mapa).sort(function(a, b){ return mapa[a].localeCompare(mapa[b]); });
+    if(atual && !mapa[atual]) atual = '';      // não existe no ano escolhido
+    sel.innerHTML = '<option value="">' + vazio + '</option>' + ks.map(function(k){
+      return '<option value="' + esc(k) + '">' + esc(mapa[k]) + '</option>';
+    }).join('');
+    sel.value = atual;
+    atualizaDropdown(id);
+  }
+  enche('in-uni', 'Todas as unidades', unis);
+  enche('in-op', 'Todas as operadoras', ops);
+  [].forEach.call($in('in-mes').options, function(o){
+    if(mt[o.value]) o.dataset.tem = '1'; else delete o.dataset.tem;
+  });
+  atualizaDropdown('in-mes');
+  var sd = $in('in-dia'), ant = sd.value;
+  if(!mes){
+    sd.innerHTML = '<option value="">Mês inteiro</option>';
+    sd.disabled = true;
+  } else {
+    sd.disabled = false;
+    var ult = new Date(+ano, +mes, 0).getDate(), h = '<option value="">Mês inteiro</option>';
+    for(var i = 1; i <= ult; i++)
+      h += '<option value="' + p2(i) + '"' + (dt[i] ? ' data-tem="1"' : '') + '>' + p2(i) + '</option>';
+    sd.innerHTML = h;
+    if(ant && +ant <= ult) sd.value = ant;
+  }
+  atualizaDropdown('in-dia');
+}
+function filtrados(todasAbas){
+  var a = $in('in-ano').value, m = $in('in-mes').value, d = $in('in-dia').value;
+  var u = $in('in-uni').value, o = $in('in-op').value;
+  var q = $in('in-q').value.trim().toUpperCase();
+  var qd = q.replace(/\D/g, '');
+  return IN_ITENS.filter(function(x){
+    if(!todasAbas && grupo(x.status) !== IN_ABA) return false;
+    if(x._data.slice(0, 4) !== a) return false;
+    if(m && x._data.slice(5, 7) !== m) return false;
+    if(m && d && x._data.slice(8) !== d) return false;
+    if(u && chaveUni(x) !== u) return false;
+    if(o && chaveOp(x) !== o) return false;
+    if(q){
+      var txt = (x.indicado_nome + ' ' + x.operadora + ' ' + x.indicante_nome).toUpperCase();
+      if(txt.indexOf(q) < 0 && !(qd.length >= 4 && String(x.indicado_telefone).indexOf(qd) >= 0)) return false;
+    }
+    return true;
+  });
+}
+function nFiltros(){
+  var n = ['in-dia', 'in-uni', 'in-op'].filter(function(id){ return $in(id).value; }).length;
+  if($in('in-q').value.trim()) n++;
+  if($in('in-ano').value !== IN_ANO_PADRAO || $in('in-mes').value !== IN_MES_PADRAO) n++;
+  return n;
+}
+function rotuloPeriodo(){
+  var a = $in('in-ano').value, m = $in('in-mes').value, d = $in('in-dia').value;
+  if(!m) return 'ANO ' + a;
+  if(!d) return IN_MESES[+m - 1] + ' ' + a;
+  return d + '/' + m + '/' + a;
+}
+
+/* ── Tabela ───────────────────────────────────────────────────────────── */
+function celStatus(x){
+  var r = {pendente:'Pendente', processando:'Criando no RD', erro:'Erro no RD',
+           aprovada:'Aprovada', recusada:'Recusada'}[x.status] || x.status;
+  return '<span class="in-st ' + esc(x.status) + '">' + esc(r) + '</span>';
+}
+function celAcoes(x){
+  if(x.status === 'aprovada' || x.status === 'recusada'){
+    return '<td class="in-feito"><b>' + (esc(x.resolvido_por) || '—') + '</b>' + dmh(x.resolvido_em) + '</td>';
+  }
+  if(x.status === 'processando') return '<td class="in-feito">aguarde...</td>';
+  return '<td><div class="in-acoes">' +
+    '<button class="btn ' + (x.status === 'erro' ? 'btn-outline' : 'btn-primary') + '" data-ap="' + x.id + '"' +
+      (IN_RD ? '' : ' disabled title="Cadastre seu token do RD na aba Troca CRM"') + '>' +
+      (x.status === 'erro' ? '↻ Tentar de novo' : '✓ Aprovar') + '</button>' +
+    '<button class="btn btn-outline" data-rc="' + x.id + '">Recusar</button></div></td>';
+}
+function pinta(){
+  var base = filtrados(true), c = {pendente:0, aprovada:0, recusada:0};
+  base.forEach(function(x){ c[grupo(x.status)]++; });
+  document.querySelectorAll('.in-aba').forEach(function(t){ t.querySelector('.n').textContent = c[t.dataset.s]; });
+  $in('in-k-pend').textContent = c.pendente;
+  $in('in-k-apr').textContent = c.aprovada;
+  $in('in-k-rec').textContent = c.recusada;
+  var dec = c.aprovada + c.recusada;
+  $in('in-k-tax').innerHTML = (dec ? Math.round(c.aprovada * 100 / dec) : 0) + '%<small>' + c.aprovada + ' de ' + dec + '</small>';
+  document.querySelectorAll('.in-per').forEach(function(e){ e.textContent = rotuloPeriodo(); });
+  var nf = nFiltros();
+  $in('in-limpa').style.display = nf ? '' : 'none';
+  $in('in-limpa-n').textContent = nf;
+
+  var ls = filtrados(false), tb = $in('in-body');
+  if(!ls.length){
+    tb.innerHTML = '<tr><td colspan="10" class="in-vazio">Nenhuma indicação ' +
+      ({pendente:'pendente', aprovada:'aprovada', recusada:'recusada'})[IN_ABA] + ' neste filtro.</td></tr>';
+    return;
+  }
+  tb.innerHTML = ls.map(function(x, i){
+    var d = paraData(x.criado_em);
+    var neg = x.rd_deal_id ? linkRd(x.rd_deal_id, 'Abrir no RD')
+            : '<span class="in-mut">' + (x.status === 'recusada' ? 'Não criada' : 'Sai ao aprovar') + '</span>';
+    var bai = (x.bairro_nome && x.bairro_nome !== x.unidade_nome) ? '<div class="in-mut">' + esc(x.bairro_nome) + '</div>' : '';
+    return '<tr class="' + (i % 2 ? 'alt' : '') + (IN_ABERTA === x.id ? ' sel' : '') + '" data-id="' + x.id + '">' +
+      '<td class="in-quando"><span class="d">' + (d ? dm(d) : '') + '</span><span class="h">' + (d ? hm(d) : '—') + '</span></td>' +
+      '<td>' + (esc(x.operadora) || '—') + '</td>' +
+      '<td class="in-nm">' + esc(x.indicado_nome) + '</td>' +
+      '<td>' + esc(telBonito(x.indicado_telefone)) + '</td>' +
+      '<td>' + (esc(x.unidade_nome) || '<span class="in-mut">—</span>') + bai + '</td>' +
+      '<td>' + (esc(x.funil) || '—') + '<div class="in-mut">' + esc(x.etapa) + '</div></td>' +
+      '<td>' + (esc(x.indicante_nome) || '—') +
+        (x.indicante_deal_id ? '<div>' + linkRd(x.indicante_deal_id, 'negociação dele') + '</div>' : '') + '</td>' +
+      '<td>' + neg + '</td>' +
+      '<td>' + celStatus(x) + '</td>' + celAcoes(x) + '</tr>';
+  }).join('');
+}
+
+/* ── Painel lateral ───────────────────────────────────────────────────── */
+function linha(rot, val){
+  return '<dt title="' + esc(rot) + '">' + esc(rot) + '</dt><dd>' +
+         (val ? esc(val) : '<span class="in-mut">—</span>') + '</dd>';
+}
+/* Resumo WhatsApp: uma linha por mensagem, "[hora, data] Autor: texto".
+   "Eu" é a operadora; o resto é o cliente. Linha fora do formato (a
+   operadora pode ter editado) vira balão do cliente. */
+function lerResumo(txt){
+  var out = [], diaAnt = '';
+  String(txt || '').split(/\r?\n/).forEach(function(l){
+    l = l.trim(); if(!l) return;
+    var m = l.match(/^\[([^\]]+)\]\s*([^:]+):\s*([\s\S]*)$/);
+    if(!m){ out.push({q:'in', t:l, h:''}); return; }
+    var ph = m[1].split(','), h = (ph[0] || '').trim(), dia = (ph[1] || '').trim().slice(0, 5);
+    if(dia && dia !== diaAnt){ out.push({d:dia}); diaAnt = dia; }
+    out.push({q: /^eu$/i.test(m[2].trim()) ? 'out' : 'in', t:m[3], h:h});
+  });
+  return out;
+}
+function conversaHtml(x){
+  var c = lerResumo(x.resumo), n = c.filter(function(m){ return !m.d; }).length;
+  if(!n) return '<div class="in-obs">A operadora não copiou a conversa (Resumo WhatsApp em branco).</div>';
+  var ant = null;
+  var corpo = c.map(function(m){
+    if(m.d){ ant = null; return '<span class="dia">' + esc(m.d) + '</span>'; }
+    var seg = (ant === m.q) ? ' seg' : ''; ant = m.q;
+    return '<div class="mm ' + m.q + seg + '">' + esc(m.t) + (m.h ? '<small>' + esc(m.h) + '</small>' : '') + '</div>';
+  }).join('');
+  return '<div class="in-chat"><div class="in-chat-hd"><span class="ca">' + esc(iniciais(x.indicante_nome || x.indicado_nome)) + '</span>' +
+    '<div><b>' + esc(x.indicante_nome || 'Conversa') + '</b><span>conversa de quem indicou</span></div>' +
+    '<span class="qt">' + n + ' mensagens</span></div>' +
+    '<div class="in-conv">' + corpo + '</div>' +
+    '<div class="in-chat-pe"><span>Campo "Resumo WhatsApp" da extensão</span><span>' + esc(dmh(x.criado_em)) + '</span></div></div>';
+}
+function desenhaPainel(x, comConversa){
+  $in('in-d-nome').textContent = x.indicado_nome || '—';
+  $in('in-d-sub').textContent = 'Enviada por ' + (x.operadora || '—') + ' em ' + dmh(x.criado_em);
+  var h = '';
+  if(x.status === 'erro' && x.erro) h += '<div class="in-aviso">⚠ ' + esc(x.erro) + '</div>';
+  if(x.status === 'aprovada' && x.erro) h += '<div class="in-aviso">Criada no RD, com aviso: ' + esc(x.erro) + '</div>';
+  var cps = (x.campos || []).map(function(c){ return linha(c.rotulo, c.valor); }).join('');
+  h += '<div class="in-sec">QUEM INDICOU</div><dl class="in-cp">' +
+       linha('Cliente da conversa', x.indicante_nome) +
+       '<dt>Negociação dele</dt><dd>' + (x.indicante_deal_id ? linkRd(x.indicante_deal_id, 'Abrir no RD') : '<span class="in-mut">—</span>') + '</dd></dl>' +
+     '<div class="in-sec">INFORMAÇÕES DO INDICADO</div><dl class="in-cp">' +
+       linha('Nome do indicado', x.indicado_nome) + linha('Telefone', telBonito(x.indicado_telefone)) +
+       linha('Cargo', x.indicado_cargo) + linha('E-mail', x.indicado_email) +
+       linha('Grau de parentesco', x.grau_parentesco) + '</dl>' +
+     '<div class="in-sec">NEGOCIAÇÃO</div><dl class="in-cp">' +
+       linha('Nome da negociação', x.indicado_nome) + linha('Fonte', x.fonte) + linha('Funil de vendas', x.funil) +
+       linha('Etapa', x.etapa) + linha('Responsável', x.responsavel) + linha('Unidade', x.unidade_nome || x.unidade) +
+       '<dt>Link no RD</dt><dd>' + (x.rd_deal_id ? linkRd(x.rd_deal_id, 'Abrir no RD')
+          : '<span class="in-mut">' + (x.status === 'recusada' ? 'Não criada' : 'Sai ao aprovar') + '</span>') + '</dd></dl>' +
+     '<div class="in-sec">CAMPOS PERSONALIZADOS</div>' +
+       (cps ? '<dl class="in-cp">' + cps + '</dl>' : '<div class="in-obs">Nenhum preenchido.</div>') +
+     '<div class="in-sec">CONVERSA COPIADA</div>' +
+       (comConversa ? conversaHtml(x) : '<div class="in-obs">Carregando a conversa...</div>') +
+     '<div class="in-sec">HISTÓRICO</div><div class="in-tl">' +
+       '<div style="--c:#60a5fa"><b>Enviada pela extensão</b> · ' + esc(x.operadora) +
+         '<div class="in-mut">' + esc(dmh(x.criado_em)) + '</div></div>' +
+       (x.status === 'erro' ? '<div style="--c:#fb923c"><b>Tentativa de aprovação falhou</b> · ' + esc(x.resolvido_por) +
+         '<div class="in-mut">' + esc(dmh(x.resolvido_em)) + '</div></div>' : '') +
+       (x.status === 'processando' ? '<div style="--c:#60a5fa"><b>Criando no RD</b> · ' + esc(x.resolvido_por) + '</div>' : '') +
+       (x.status === 'aprovada' ? '<div style="--c:#22c55e"><b>Aprovada</b> · ' + esc(x.resolvido_por) +
+         '<div class="in-mut">' + esc(dmh(x.resolvido_em)) + ' · criada no RD</div></div>' : '') +
+       (x.status === 'recusada' ? '<div style="--c:#f87171"><b>Recusada</b> · ' + esc(x.resolvido_por) +
+         '<div class="in-mut">' + esc(dmh(x.resolvido_em)) + ' · ' + esc(x.motivo) + '</div></div>' : '') +
+     '</div>';
+  $in('in-d-corpo').innerHTML = h;
+  var aberta = (x.status === 'pendente' || x.status === 'erro');
+  $in('in-d-pe').style.display = aberta ? '' : 'none';
+  if(!aberta) $in('in-rec').classList.remove('ab');
+  var ok = $in('in-d-ok');
+  ok.disabled = !IN_RD;
+  ok.title = IN_RD ? '' : 'Cadastre seu token do RD na aba Troca CRM';
+  ok.textContent = x.status === 'erro' ? '↻ Tentar de novo no RD' : '✓ Aprovar e criar no RD';
+}
+async function abre(id, recusar){
+  var x = IN_ITENS.filter(function(i){ return i.id === id; })[0];
+  if(!x) return;
+  IN_ABERTA = id;
+  $in('in-rec').classList.toggle('ab', !!recusar);
+  $in('in-rec-mot').value = '';
+  desenhaPainel(x, false);
+  $in('in-dr').classList.add('ab');
+  $in('in-fundo').classList.add('ab');
+  pinta();
+  if(recusar) setTimeout(function(){ $in('in-rec-mot').focus(); }, 50);
+  try{
+    var r = await fetch('/api/indicacoes/' + id);
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.error || ('http ' + r.status));
+    if(IN_ABERTA !== id) return;
+    d.unidade_nome = x.unidade_nome; d.bairro_nome = x.bairro_nome;
+    desenhaPainel(d, true);
+  }catch(e){
+    if(IN_ABERTA === id) showToast(e.message || 'Não consegui abrir a indicação.', 'error');
+  }
+}
+function fecha(){
+  IN_ABERTA = null;
+  $in('in-dr').classList.remove('ab');
+  $in('in-fundo').classList.remove('ab');
+  pinta();
+}
+
+/* ── Aprovar / recusar ────────────────────────────────────────────────── */
+async function aprova(id, bt){
+  if(bt){ bt.disabled = true; bt.textContent = 'Criando no RD...'; }
+  try{
+    var r = await fetch('/api/indicacoes/' + id + '/aprovar', {method:'POST'});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.error || ('http ' + r.status));
+    if(d.status === 'aprovada') showToast('Aprovada · negociação criada no RD.', 'success');
+    else if(d.status === 'erro') showToast(d.erro || 'O RD recusou.', 'error');
+    else showToast('Esta indicação já tinha sido resolvida.', 'success');
+  }catch(e){
+    showToast(e.message || 'Não consegui aprovar.', 'error');
+  }
+  await carregar();
+  if(IN_ABERTA === id) abre(id);
+}
+async function recusa(id){
+  var mot = $in('in-rec-mot').value.trim();
+  if(!mot){ showToast('Escreva o motivo: a operadora vê na extensão.', 'error'); $in('in-rec-mot').focus(); return; }
+  var bt = $in('in-rec-ok');
+  bt.disabled = true;
+  try{
+    var r = await fetch('/api/indicacoes/' + id + '/recusar', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({motivo: mot})});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.error || ('http ' + r.status));
+    showToast('Indicação recusada.', 'success');
+    $in('in-rec').classList.remove('ab');
+  }catch(e){
+    showToast(e.message || 'Não consegui recusar.', 'error');
+  }finally{
+    bt.disabled = false;
+  }
+  await carregar();
+  if(IN_ABERTA === id) abre(id);
+}
+
+/* ── Baixar: o que está no filtro, as três abas juntas, com a coluna Status.
+   A conversa e as patologias NÃO vão para o arquivo. ─────────────────── */
+var COLS_EXP = [
+  ['Enviada em', function(x){ return dmah(x.criado_em); }], ['Operadora', 'operadora'],
+  ['Indicado', 'indicado_nome'], ['Telefone', function(x){ return telBonito(x.indicado_telefone); }],
+  ['Unidade', function(x){ return x.unidade_nome || x.unidade; }], ['Bairro', 'bairro_nome'],
+  ['Funil', 'funil'], ['Etapa', 'etapa'], ['Fonte', 'fonte'], ['Responsável', 'responsavel'],
+  ['Quem indicou', 'indicante_nome'],
+  ['Negociação de quem indicou', function(x){ return x.indicante_deal_id ? IN_RD_DEAL + x.indicante_deal_id : ''; }],
+  ['Grau de parentesco', 'grau_parentesco'],
+  ['Data de agendamento', function(x){ return campo(x, /data.*agend/i); }],
+  ['Horário', function(x){ return campo(x, /hor[aá]rio/i); }],
+  ['Status', function(x){ return String(x.status).toUpperCase(); }],
+  ['Decidido por', function(x){ return grupo(x.status) === 'pendente' ? '' : x.resolvido_por; }],
+  ['Decidido em', function(x){ return grupo(x.status) === 'pendente' ? '' : dmah(x.resolvido_em); }],
+  ['Motivo da recusa', 'motivo'],
+  ['Negociação no RD', function(x){ return x.rd_deal_id ? IN_RD_DEAL + x.rd_deal_id : ''; }]
+];
+function valExp(x, c){ var v = typeof c[1] === 'function' ? c[1](x) : x[c[1]]; return v == null ? '' : String(v); }
+function baixaExcel(){
+  var ls = filtrados(true);
+  if(!ls.length){ showToast('Nada para baixar neste filtro.', 'error'); return; }
+  var csv = 'Indicações · ' + rotuloPeriodo() + '\n\n' + COLS_EXP.map(function(c){ return c[0]; }).join(';') + '\n' +
+    ls.map(function(x){
+      return COLS_EXP.map(function(c){
+        var v = valExp(x, c);
+        return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+      }).join(';');
+    }).join('\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8'}));
+  a.download = 'indicacoes_' + rotuloPeriodo().replace(/[^\wÀ-ú]+/g, '_') + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  showToast(ls.length + ' indicações baixadas.', 'success');
+}
+function baixaPdf(){
+  var ls = filtrados(true);
+  if(!ls.length){ showToast('Nada para baixar neste filtro.', 'error'); return; }
+  var c = {pendente:0, aprovada:0, recusada:0};
+  ls.forEach(function(x){ c[grupo(x.status)]++; });
+  function pc(n){ return ls.length ? Math.round(n * 100 / ls.length) : 0; }
+  var cols = [COLS_EXP[0], COLS_EXP[1], COLS_EXP[2], COLS_EXP[4], COLS_EXP[10], COLS_EXP[15], COLS_EXP[16]];
+  var su = $in('in-uni'), so = $in('in-op');
+  var w = window.open('', '_blank');
+  if(!w){ showToast('O navegador bloqueou a janela do PDF.', 'error'); return; }
+  w.document.write('<html><head><title>Indicações · ' + esc(rotuloPeriodo()) + '</title><style>' +
+    'body{font-family:Arial,sans-serif;padding:28px;color:#111}h1{margin:0;color:#b8860b}.s{color:#666;font-size:12px;margin:4px 0 18px}' +
+    '.k{display:flex;gap:10px;margin-bottom:18px}.k div{flex:1;border:1px solid #ddd;border-radius:8px;padding:10px;font-size:12px}.k b{font-size:20px;display:block}' +
+    'table{width:100%;border-collapse:collapse;font-size:11px}th{background:#faf6e9;text-align:left;padding:6px}td{padding:6px;border-bottom:1px solid #eee}' +
+    '</style></head><body><h1>Indicações</h1><div class="s">' + esc(rotuloPeriodo()) +
+    (su.value ? ' · ' + esc(su.options[su.selectedIndex].textContent) : '') +
+    (so.value ? ' · ' + esc(so.options[so.selectedIndex].textContent) : '') + '</div>' +
+    '<div class="k"><div><b>' + ls.length + '</b>Total</div><div><b>' + c.pendente + '</b>Pendentes</div>' +
+    '<div><b>' + c.aprovada + ' (' + pc(c.aprovada) + '%)</b>Aprovadas</div>' +
+    '<div><b>' + c.recusada + ' (' + pc(c.recusada) + '%)</b>Recusadas</div></div>' +
+    '<table><thead><tr>' + cols.map(function(x){ return '<th>' + x[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    ls.map(function(x){ return '<tr>' + cols.map(function(k){ return '<td>' + esc(valExp(x, k)) + '</td>'; }).join('') + '</tr>'; }).join('') +
+    '</tbody></table></body></html>');
+  w.document.close();
+  setTimeout(function(){ w.print(); }, 300);
+}
+function limpaFiltros(){
+  var mudouAno = $in('in-ano').value !== IN_ANO_PADRAO;
+  $in('in-ano').value = IN_ANO_PADRAO;
+  $in('in-mes').value = IN_MES_PADRAO;
+  $in('in-dia').value = ''; $in('in-uni').value = ''; $in('in-op').value = ''; $in('in-q').value = '';
+  ['in-ano', 'in-mes', 'in-dia', 'in-uni', 'in-op'].forEach(atualizaDropdown);
+  if(mudouAno) carregar(); else { montaOpcoes(); pinta(); }
+}
+
+/* ── Ligações ─────────────────────────────────────────────────────────── */
+montaFixos();
+$in('in-abas').addEventListener('click', function(e){
+  var t = e.target.closest('.in-aba'); if(!t) return;
+  IN_ABA = t.dataset.s;
+  document.querySelectorAll('.in-aba').forEach(function(b){ b.classList.toggle('on', b === t); });
+  pinta();
+});
+$in('in-q').addEventListener('input', pinta);
+$in('in-ano').addEventListener('change', function(){ $in('in-dia').value = ''; carregar(); });
+$in('in-mes').addEventListener('change', function(){ $in('in-dia').value = ''; montaOpcoes(); pinta(); });
+['in-dia', 'in-uni', 'in-op'].forEach(function(id){ $in(id).addEventListener('change', pinta); });
+$in('in-xls').addEventListener('click', baixaExcel);
+$in('in-pdf').addEventListener('click', baixaPdf);
+$in('in-limpa').addEventListener('click', limpaFiltros);
+$in('in-body').addEventListener('click', function(e){
+  var a = e.target.closest('[data-ap]'), r = e.target.closest('[data-rc]');
+  if(a){ e.stopPropagation(); if(!a.disabled) aprova(+a.dataset.ap, a); return; }
+  if(r){ e.stopPropagation(); abre(+r.dataset.rc, true); return; }
+  var tr = e.target.closest('tr[data-id]');
+  if(tr) abre(+tr.dataset.id);
+});
+$in('in-d-x').addEventListener('click', fecha);
+$in('in-fundo').addEventListener('click', fecha);
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && IN_ABERTA !== null) fecha(); });
+$in('in-d-ok').addEventListener('click', function(){ if(IN_ABERTA !== null) aprova(IN_ABERTA, this); });
+$in('in-d-no').addEventListener('click', function(){
+  $in('in-rec').classList.add('ab'); $in('in-rec-mot').focus();
+});
+$in('in-rec-ok').addEventListener('click', function(){ if(IN_ABERTA !== null) recusa(IN_ABERTA); });
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) carregar(); });
+carregar();
+setInterval(function(){ if(!document.hidden) carregar(); }, 30000);
+</script>
+{% endblock %}
