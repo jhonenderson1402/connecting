@@ -596,6 +596,59 @@
     0%,35%{ box-shadow:inset 0 0 0 2px #fbbf24; background-color:rgba(251,191,36,.28); }
     100%{ box-shadow:inset 0 0 0 2px rgba(251,191,36,0); }
   }
+    /* ══════ Cor nas caixas (igual ao balde do Excel) ══════
+     Fica no FIM do <style> de propósito: a cor escolhida ganha do listrado,
+     do hover e do vermelho da linha repetida (o número da linha continua
+     vermelho). Marcada, a caixa mostra a cor com um véu por cima. */
+  .conf-table tbody tr td.cel[data-cor],
+  .conf-table tbody tr:hover td.cel[data-cor],
+  .conf-table tbody tr.dup.dup td.cel[data-cor]{ background:var(--cor) !important; }
+  .conf-table tbody tr td.cel.sel[data-cor]{
+    background:linear-gradient(rgba(0,0,0,.16),rgba(0,0,0,.16)), var(--cor) !important; }
+  .conf-table tbody tr td.cel.sel.selanc[data-cor]{ background:var(--cor) !important; }
+  .conf-table tbody tr.lsel.lsel td.cel[data-cor]{
+    background:linear-gradient(rgba(26,115,232,.16),rgba(26,115,232,.16)), var(--cor) !important; }
+  .conf-table tbody tr td.cel[data-cor] input.obs-edit,
+  .conf-table tbody tr td.cel.sel[data-cor]:not(.selanc) input.obs-edit{ background:transparent !important; }
+  .conf-table tbody tr td.cel[data-cor] input.obs-edit:focus{ background:#ffffff !important; }
+  /* botão na linha de estatísticas: a esquerda repete a última cor, a seta abre a paleta */
+  .stat-cor{ padding:0 !important; gap:0 !important; overflow:hidden; align-items:stretch !important;
+    background:#1f1f1f; border:1px solid #2f2f2f; }
+  .stat-cor button{ border:none; background:none; color:#d4d4d8; font:inherit; cursor:pointer;
+    display:flex; align-items:center; gap:7px; padding:5px 10px 5px 13px; }
+  .stat-cor button:hover{ background:#2a2a2a; color:#fbbf24; }
+  .stat-cor .seta{ border-left:1px solid #2f2f2f; padding:5px 9px; }
+  .stat-cor .bal{ display:flex; flex-direction:column; align-items:center; gap:1px; line-height:1; }
+  .stat-cor .bal svg{ width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.8;
+    stroke-linecap:round; stroke-linejoin:round; }
+  .stat-cor .bal b{ display:block; width:15px; height:4px; border-radius:2px; }
+  /* paleta e a barrinha que aparece em cima do bloco marcado */
+  .cor-pal{ position:fixed; z-index:9999; width:236px; background:#1a1a1a; border:1px solid #2a2a2a;
+    border-radius:11px; padding:10px; box-shadow:0 14px 34px rgba(0,0,0,.7); font-family:Inter,sans-serif; }
+  .cor-pal .t{ font-size:9px; font-weight:800; letter-spacing:.14em; color:#71717a; margin:0 2px 8px; }
+  .cor-pal .t b{ color:#fbbf24; }
+  .cor-pal .grade{ display:grid; grid-template-columns:repeat(6,1fr); gap:7px; }
+  .cor-sw{ border:1px solid rgba(0,0,0,.25); cursor:pointer; padding:0; position:relative; }
+  .cor-pal .cor-sw{ width:100%; aspect-ratio:1; border-radius:7px; transition:transform .1s; }
+  .cor-sw:hover{ box-shadow:0 0 0 2px #fbbf24; }
+  .cor-pal .cor-sw:hover{ transform:scale(1.12); }
+  .cor-pal .cor-sw.ult::after{ content:'✓'; position:absolute; inset:0; display:grid; place-items:center;
+    font-size:12px; font-weight:800; color:#18181b; }
+  .cor-pal .sem{ margin-top:9px; width:100%; padding:7px; border-radius:7px; cursor:pointer;
+    background:#141414; border:1px solid #2a2a2a; color:#a1a1aa; font:700 11.5px Inter,sans-serif;
+    display:flex; align-items:center; justify-content:center; gap:8px; }
+  .cor-pal .sem:hover{ color:#f87171; border-color:rgba(248,113,113,.5); }
+  .cor-pal .sem i{ width:14px; height:14px; border-radius:3px; border:1px solid #52525b;
+    background:linear-gradient(135deg,transparent 45%,#f87171 45%,#f87171 55%,transparent 55%),#fff; }
+  .cor-mini{ position:fixed; z-index:9000; display:flex; align-items:center; gap:4px; padding:4px 5px;
+    border-radius:9px; background:#1a1a1a; border:1px solid #2f2f2f;
+    box-shadow:0 8px 22px rgba(0,0,0,.55); font-family:Inter,sans-serif; }
+  .cor-mini .q{ font-size:10.5px; color:#a1a1aa; padding:0 6px 0 4px; white-space:nowrap; }
+  .cor-mini .cor-sw{ width:20px; height:20px; border-radius:5px; }
+  .cor-mini .mais, .cor-mini .tira{ height:22px; padding:0 8px; border-radius:6px; border:1px solid #2f2f2f;
+    background:#141414; color:#d4d4d8; font:700 11px Inter,sans-serif; cursor:pointer; }
+  .cor-mini .tira{ color:#a1a1aa; font-weight:500; }
+  .cor-mini .tira:hover{ color:#f87171; }
   </style>
   <div class="page-content">
     <div class="page-header">
@@ -1508,7 +1561,7 @@
        proposito: ele ja e editavel pelo bloco CONF-EDITMAIN la em cima, que
        alem de salvar tira formula do Excel e marca #ERROR em vermelho. */
     const ed = (campo, val, extra) =>
-      `<td class="ed cel" contenteditable="true" spellcheck="false" data-c="${campo}" data-id="${r.id}" data-r="${i}"${extra||''}>${esc(val||'')}</td>`;
+      `<td class="ed cel" contenteditable="true" spellcheck="false" data-c="${campo}" data-id="${r.id}" data-r="${i}"${corAttr(r, campo)}${extra||''}>${esc(val||'')}</td>`;
     return `<tr data-id="${r.id}">
       <td class="td-num" title="Arraste para mudar a linha de lugar">${PODE_PUNIR ? botaoPun(r.id) : ''}${i+1}</td>
       ${ed('mes', r.mes)}
@@ -1517,15 +1570,15 @@
       ${ed('tmk', r.tmk)}
       ${ed('unidade', r.unidade)}
       ${ed('horario', r.horario)}
-      <td class="cel" data-c="contato" data-id="${r.id}" data-r="${i}">${esc(r.contato)}</td>
-        <td class="td-flag cel" data-c="flag" data-id="${r.id}" data-r="${i}">
+      <td class="cel" data-c="contato" data-id="${r.id}" data-r="${i}"${corAttr(r, 'contato')}>${esc(r.contato)}</td>
+        <td class="td-flag cel" data-c="flag" data-id="${r.id}" data-r="${i}"${corAttr(r, 'flag')}>
           <button type="button" class="fdd-bt ${fCls}" onclick="abreFlag(event,this)">${esc(rotuloFlag(r.flag))}</button>
           <select class="flag-select ${fCls}" onchange="updateFlag(${r.id},this)" style="display:none">
             <option value="" ${!r.flag?'selected':''}>— Selecionar —</option>
             ${opts}
           </select>
         </td>
-        <td class="td-obs cel" data-c="observacao" data-id="${r.id}" data-r="${i}"><input type="text" class="obs-edit" value="${esc(r.observacao||'')}" placeholder="Anotação..." onchange="saveObs(${r.id}, this.value, this)" style="width:100%;min-width:150px;border:1px solid #d1d5db;border-radius:5px;padding:4px 6px;font-size:11px;background:#fff;color:#111"/></td>        <td class="td-lix">
+        <td class="td-obs cel" data-c="observacao" data-id="${r.id}" data-r="${i}"${corAttr(r, 'observacao')}><input type="text" class="obs-edit" value="${esc(r.observacao||'')}" placeholder="Anotação..." onchange="saveObs(${r.id}, this.value, this)" style="width:100%;min-width:150px;border:1px solid #d1d5db;border-radius:5px;padding:4px 6px;font-size:11px;background:#fff;color:#111"/></td>        <td class="td-lix">
           <button type="button" class="lix" title="Excluir esta linha" onclick="apagaLinha(${r.id})">
             <svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.5 7v12.3A1.7 1.7 0 0 0 8.2 21h7.6a1.7 1.7 0 0 0 1.7-1.7V7"/><path d="M10.5 11v6M13.5 11v6"/></svg>
           </button>
@@ -1574,6 +1627,10 @@
         <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
         Desfazer <span class="n"></span>
       </button>
+        <span class="conf-stat-chip stat-cor" title="Cor de preenchimento das caixas marcadas">
+        <button type="button" onclick="pintaCor(COR_ULT)" title="Pintar com a última cor"><span class="bal"><svg viewBox="0 0 24 24"><path d="m5 13 7-7 7 7-7 7Z"/><path d="M19 13c0 2 2 3 2 5a2 2 0 0 1-4 0c0-2 2-3 2-5Z"/></svg><b id="cor-ult-b" style="background:${COR_ULT}"></b></span>Cor</button>
+        <button type="button" class="seta" onclick="abreCorPal(event, this)" title="Escolher a cor">▾</button>
+      </span>
       <button type="button" class="conf-stat-chip stat-dup" id="bt-dup" onclick="alternaDup()" style="display:none" title="Linhas com o mesmo CLIENTE (nome)"></button>
       <button type="button" class="conf-stat-chip stat-cfg" onclick="abreFlagPick(event)" title="Escolher quais flags aparecem nesta linha">⚙ FLAGS</button>
       <span class="conf-aovivo" id="conf-aovivo" title="A tabela se atualiza sozinha quando alguém mexe neste dia">AO VIVO</span>`;
@@ -1767,7 +1824,7 @@ async function desfaz(){
       atendente: l.atendente || ATENDENTE || '',
       mes: l.mes, data_str: l.data_str, cliente: l.cliente, tmk: l.tmk,
       unidade: l.unidade, horario: l.horario, contato: l.contato,
-      flag: l.flag || '', observacao: l.observacao || ''
+      flag: l.flag || '', observacao: l.observacao || '', cores: l.cores || {}
     };
     try{
       var res = await fetch('/api/confirmacoes', {
@@ -1792,7 +1849,8 @@ async function desfaz(){
 
   /* lote: dezenas de linhas voltam com um Ctrl+Z só */
   if(it.tipo === 'lote'){ await desfazLote(it); return; }
-
+  /* cor: todas as caixas pintadas voltam à cor de antes, de uma vez */
+  if(it.tipo === 'cor'){ await desfazCor(it); return; }
   /* linha arrastada: volta a ordem de antes */
   if(it.tipo === 'ordem'){
     if(!(await salvaOrdem(it.ids))){ showToast('Não consegui desfazer.', 'error'); return; }
@@ -4461,7 +4519,9 @@ document.addEventListener('keydown', function(e){
       /* clicou fora da tabela: larga a marcação — menos quando o clique foi num
          menu que só está aberto por causa dela */
       if(!e.target.closest('.fdd-menu') && !e.target.closest('.ffd') &&
-         !e.target.closest('.flagpick') && !e.target.closest('.modal')) selcLimpa();
+         !e.target.closest('.flagpick') && !e.target.closest('.modal') &&
+         !e.target.closest('.cor-pal') && !e.target.closest('.cor-mini') &&
+         !e.target.closest('.stat-cor')) selcLimpa();
       return;
     }
     /* no meio do preenchimento em lote, clicar na propria caixa so mexe o cursor */
@@ -5247,6 +5307,199 @@ document.addEventListener('keydown', function(e){
   if(PODE_PUNIR) document.addEventListener('DOMContentLoaded', function(){
     document.body.classList.add('pode-punir');
   });
+    /* ══════ Cor nas caixas (igual ao balde do Excel) ══════════════════════════
+     Marca as caixas (clica e arrasta, ou Shift+clique) e escolhe a cor: pela
+     barrinha que aparece em cima do bloco, ou pelo botão 🎨 Cor na linha de
+     cima (a parte da esquerda repete a última cor). Fica gravada no banco:
+     todo mundo que abre esta atendente vê, e chega nos outros pelo ao vivo.
+     Só a cor muda — nenhum dado da confirmação é tocado. Um Ctrl+Z desfaz a
+     pintura inteira. Vale também para uma caixa só (clique simples). */
+  var CORES_CAMPOS = ['mes', 'data_str', 'cliente', 'tmk', 'unidade', 'horario',
+                      'contato', 'flag', 'observacao'];
+  var CORES = ['#fff2cc', '#d9ead3', '#cfe2f3', '#f4cccc', '#fce5cd', '#d9d2e9',
+               '#ffd966', '#93c47d', '#6fa8dc', '#e06666', '#f6b26b', '#8e7cc3'];
+  var COR_ULT = '#ffd966';
+  try{
+    var _cu = localStorage.getItem('confCorUlt');
+    if(CORES.indexOf(_cu) >= 0) COR_ULT = _cu;
+  }catch(e){}
+  function corOk(c){ return /^#[0-9a-f]{6}$/.test(String(c || '')); }
+
+  /* atributos da <td> pintada, usados pelo renderTable */
+  function corAttr(r, campo){
+    var c = r && r.cores ? r.cores[campo] : '';
+    return corOk(c) ? ' data-cor="1" style="--cor:' + c + '"' : '';
+  }
+  function corPoeTd(td, cor){
+    if(corOk(cor)){ td.setAttribute('data-cor', '1'); td.style.setProperty('--cor', cor); }
+    else { td.removeAttribute('data-cor'); td.style.removeProperty('--cor'); }
+  }
+
+  /* põe a cor nos dados da tela e nas caixas, sem refazer a tabela
+     (a marcação e a rolagem ficam onde estão) */
+  function corAplica(lista){
+    var porId = {};
+    allConf.forEach(function(r){ porId[r.id] = r; });
+    var trs = {};
+    document.querySelectorAll('#conf-tbody tr[data-id]').forEach(function(tr){ trs[tr.dataset.id] = tr; });
+    lista.forEach(function(m){
+      var r = porId[m.id];
+      if(r){
+        var d = Object.assign({}, r.cores || {});
+        if(m.cor) d[m.campo] = m.cor; else delete d[m.campo];
+        r.cores = d;
+      }
+      var tr = trs[m.id];
+      var td = tr ? tr.querySelector('td.cel[data-c="' + m.campo + '"]') : null;
+      if(td) corPoeTd(td, m.cor);
+    });
+  }
+
+  /* [{id,campo,cor}] → [{cor,campo,ids}]: vai ao servidor em poucos grupos */
+  function corGrupos(lista){
+    var g = {}, out = [];
+    lista.forEach(function(m){
+      var k = m.cor + '|' + m.campo;
+      if(!g[k]){ g[k] = {cor:m.cor, campo:m.campo, ids:[]}; out.push(g[k]); }
+      g[k].ids.push(m.id);
+    });
+    return out;
+  }
+  async function corGrava(lista){
+    try{
+      var res = await fetch('/api/confirmacoes/cores', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({grupos: corGrupos(lista)})
+      });
+      return res.ok;
+    }catch(e){ return false; }
+  }
+
+  async function pintaCor(cor){
+    cor = corOk(cor) ? cor : '';
+    corFechaPal(); corEscondeMini();
+    if(!selcAtiva()){ showToast('Marque as caixas primeiro (clique e arraste).', 'error'); return; }
+    var cols = selcCols().filter(function(c){ return CORES_CAMPOS.indexOf(c) >= 0; });
+    var novo = [], antes = [];
+    for(var i = selcIni(); i <= selcFim(); i++){
+      var r = filtered[i];
+      if(!r) continue;
+      cols.forEach(function(c){
+        var era = (r.cores && r.cores[c]) || '';
+        if(era === cor) return;
+        novo.push({id:r.id, campo:c, cor:cor});
+        antes.push({id:r.id, campo:c, cor:era});
+      });
+    }
+    if(cor){
+      COR_ULT = cor;
+      try{ localStorage.setItem('confCorUlt', cor); }catch(e){}
+      var b = document.getElementById('cor-ult-b');
+      if(b) b.style.background = cor;
+    }
+    if(!novo.length){ showToast(cor ? 'Essas caixas já estão com essa cor.' : 'Essas caixas já estão sem cor.'); return; }
+    corAplica(novo);                       /* aparece na hora; se falhar, volta */
+    if(!(await corGrava(novo))){
+      corAplica(antes);
+      showToast('Não consegui gravar a cor. Nada mudou.', 'error');
+      return;
+    }
+    empilha({tipo:'cor', itens:antes});
+    showToast((cor ? novo.length + ' caixa(s) pintada(s).' : 'Cor tirada de ' + novo.length + ' caixa(s).') +
+              ' Ctrl+Z desfaz.');
+  }
+
+  async function desfazCor(it){
+    var volta = it.itens;
+    var agora = volta.map(function(m){
+      var r = allConf.find(function(x){ return x.id === m.id; });
+      return {id:m.id, campo:m.campo, cor:(r && r.cores && r.cores[m.campo]) || ''};
+    });
+    corAplica(volta);
+    if(!(await corGrava(volta))){
+      corAplica(agora);
+      empilha(it);
+      showToast('Não consegui desfazer a cor.', 'error');
+      return;
+    }
+    showToast('A cor de ' + volta.length + ' caixa(s) voltou como estava.');
+  }
+
+  /* ── paleta ────────────────────────────────────────────────────────── */
+  function corFechaPal(){ var p = document.getElementById('cor-pal'); if(p) p.remove(); }
+  function abreCorPal(ev, ancora){
+    if(ev) ev.stopPropagation();
+    if(document.getElementById('cor-pal')){ corFechaPal(); return; }
+    var n = selcAtiva() ? selcTam() * selcCols().length : 0;
+    var p = document.createElement('div');
+    p.id = 'cor-pal'; p.className = 'cor-pal';
+    p.innerHTML = '<div class="t">COR DE PREENCHIMENTO' +
+        (n ? ' · <b>' + n + (n === 1 ? ' caixa' : ' caixas') + '</b>' : '') + '</div>' +
+      '<div class="grade">' + CORES.map(function(c){
+        return '<button type="button" class="cor-sw' + (c === COR_ULT ? ' ult' : '') +
+               '" data-cor="' + c + '" style="background:' + c + '" title="' + c + '"></button>';
+      }).join('') + '</div>' +
+      '<button type="button" class="sem"><i></i>Sem cor</button>';
+    p.addEventListener('click', function(e){
+      var s = e.target.closest('.cor-sw');
+      if(s){ pintaCor(s.dataset.cor); return; }
+      if(e.target.closest('.sem')) pintaCor('');
+    });
+    document.body.appendChild(p);
+    var r = ancora.getBoundingClientRect();
+    var alto = p.offsetHeight || 200;
+    p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 250)) + 'px';
+    p.style.top = (r.bottom + 6 + alto > window.innerHeight ? Math.max(8, r.top - alto - 6) : r.bottom + 6) + 'px';
+  }
+
+  /* ── barrinha em cima do bloco marcado ─────────────────────────────── */
+  function corEscondeMini(){ var m = document.getElementById('cor-mini'); if(m) m.remove(); }
+  function corMostraMini(){
+    corEscondeMini();
+    if(!selcBloco()) return;
+    var cols = selcCols();
+    var tl = selcCel(cols[0], selcIni());
+    if(!tl) return;
+    var q = selcTam() * cols.length;
+    var m = document.createElement('div');
+    m.id = 'cor-mini'; m.className = 'cor-mini';
+    m.innerHTML = '<span class="q">' + q + ' caixas</span>' +
+      CORES.slice(0, 6).map(function(c){
+        return '<button type="button" class="cor-sw" data-cor="' + c + '" style="background:' + c + '" title="' + c + '"></button>';
+      }).join('') +
+      '<button type="button" class="mais">mais ▾</button><button type="button" class="tira">sem cor</button>';
+    m.addEventListener('click', function(e){
+      var s = e.target.closest('.cor-sw');
+      if(s){ pintaCor(s.dataset.cor); return; }
+      if(e.target.closest('.tira')){ pintaCor(''); return; }
+      var mais = e.target.closest('.mais');
+      if(mais) abreCorPal(e, mais);
+    });
+    document.body.appendChild(m);
+    var r = tl.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + 'px';
+    m.style.top = Math.max(8, r.top - (m.offsetHeight || 30) - 6) + 'px';
+  }
+  /* soltou o mouse com um bloco marcado: mostra a barrinha */
+  document.addEventListener('mouseup', function(e){
+    if(e.target.closest && (e.target.closest('.cor-mini') || e.target.closest('.cor-pal'))) return;
+    setTimeout(function(){
+      if(selcBloco() && !document.body.classList.contains('selarrasta')) corMostraMini();
+    }, 0);
+  });
+  /* qualquer outro clique, tecla ou rolagem: some (a paleta só no clique fora) */
+  document.addEventListener('mousedown', function(e){
+    var t = e.target;
+    if(t.closest && (t.closest('.cor-mini') || t.closest('.cor-pal'))) return;
+    corEscondeMini();
+    if(!(t.closest && t.closest('.stat-cor'))) corFechaPal();
+  }, true);
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Shift' || e.key === 'Control' || e.key === 'Meta' || e.key === 'Alt') return;
+    corEscondeMini();
+    if(e.key === 'Escape') corFechaPal();
+  }, true);
+  window.addEventListener('scroll', function(){ corEscondeMini(); corFechaPal(); }, true);
     /* ══════ Tempo real, célula por célula (igual ao Excel) ════════════════════
      A cada 2 segundos a tela pergunta ao servidor a "impressao digital" do
      dia (um numero pequeno). So quando ela muda — alguem mexeu neste dia, em
@@ -5286,7 +5539,7 @@ document.addEventListener('keydown', function(e){
   }
   /* coisas abertas que se perderiam se a tabela inteira fosse refeita */
   function avTravado(){
-    if(document.querySelector('.modal-overlay.show, #flagpick, .pun-pop, .fdd-menu.abre, .cdd-menu.open')) return true;
+    if(document.querySelector('.modal-overlay.show, #flagpick, .pun-pop, .fdd-menu.abre, .cdd-menu.open, #cor-pal')) return true;
     if(typeof _fcol !== 'undefined' && _fcol) return true;
     var b = document.body.classList;
     return b.contains('selarrasta') || b.contains('mv-arrasta') || b.contains('ls-arrasta');
@@ -5339,7 +5592,9 @@ document.addEventListener('keydown', function(e){
     novo.forEach(function(r){
       var o = porId[r.id];
       var tr = tb ? tb.querySelector('tr[data-id="' + r.id + '"]') : null;
+      if(avTrocaCores(o, r, tr)) res.mudou = true;
       Object.keys(r).forEach(function(c){
+        if(c === 'cores') return;
         var nv = avTxt(r[c]);
         if(nv === avTxt(o[c])) return;
         if(AV_CAMPOS.indexOf(c) < 0){ o[c] = r[c]; return; }
@@ -5356,6 +5611,20 @@ document.addEventListener('keydown', function(e){
     if(refazDup && typeof marcaDup === 'function') marcaDup();
     renderStats();
     return res;
+      }
+
+  /* Cor das caixas: compara coluna por coluna e repinta só o que mudou.
+     A cor não depende de foco — muda até na caixa que a pessoa está editando. */
+  function avTrocaCores(o, r, tr){
+    var a = o.cores || {}, b = r.cores || {}, mudou = false;
+    CORES_CAMPOS.forEach(function(c){
+      if((a[c] || '') === (b[c] || '')) return;
+      var td = tr ? tr.querySelector('td.cel[data-c="' + c + '"]') : null;
+      if(td){ corPoeTd(td, b[c] || ''); avPisca(td); }
+      mudou = true;
+    });
+    o.cores = Object.assign({}, b);
+    return mudou;
   }
 
   /* Linha nova, apagada ou trocada de lugar: refaz a tabela inteira. */
