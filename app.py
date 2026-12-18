@@ -294,6 +294,7 @@ PERM_ROTAS = (
     ('/leads-hxh',          'leadshh'),
     ('/fechamento',         'fechamento'),
     ('/troca-crm',          'crm'),
+    ('/indicacoes',         'crm'),
     ('/employees',          'funcionarios'),
     ('/configuracao',       'ajustes'),
 )
@@ -3329,6 +3330,377 @@ def api_ext_minhas_trocas():
         return jsonify({'error': 'email obrigatorio'}), 400
     return jsonify({'ok': True,
                     'trocas': db.get_crm_trocas_do_solicitante(email, 30)})
+# ── Indicacoes (vindas da extensao, aprovadas pela lider) ────────────────────
+# A operadora preenche a indicacao na extensao e ela cai aqui, parada. So
+# quando uma lider aprova e que a negociacao nasce no RD, com o token DELA —
+# o mesmo da Troca CRM. Ate la nada vai para o CRM.
+RD_APP_DEAL = 'https://crm.rdstation.com/app/deals/'
+
+def _rd_envia(metodo, caminho, corpo, token, timeout=20):
+    """Chamada na API do RD. Devolve (status, texto). Nunca levanta erro e
+    nunca devolve o token, nem dentro de mensagem de erro."""
+    tk = str(token or '').strip()
+    url = (RD_API + caminho + ('&' if '?' in caminho else '?')
+           + 'token=' + quote(tk, safe=''))
+    dados = None if corpo is None else _json.dumps(corpo).encode('utf-8')
+    req = urllib.request.Request(url, data=dados, method=metodo, headers={
+        'Content-Type': 'application/json', 'Accept': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            st, txt = r.status, r.read(300000).decode('utf-8', 'replace')
+    except urllib.error.HTTPError as e:
+        try:
+            st, txt = e.code, e.read(2000).decode('utf-8', 'replace')
+        except Exception:
+            st, txt = e.code, ''
+    except Exception as e:
+        st, txt = 0, str(e)
+    if tk:
+        txt = txt.replace(tk, '***')
+    return st, txt
+
+def _rd_formatos_tel(numero):
+    """Os jeitos que o RD pode ter guardado o numero (com/sem 55, com/sem 9)."""
+    import re as _re
+    d = _re.sub(r'\D', '', str(numero or ''))
+    if not d:
+        return []
+    sem55 = d[2:] if d.startswith('55') and len(d) >= 12 else d
+    ddd, resto = sem55[:2], sem55[2:]
+    sem9 = resto[1:] if len(resto) == 9 and resto[0] == '9' else resto
+    com9 = '9' + resto if len(resto) == 8 else resto
+    out = []
+    for b in (ddd + resto, ddd + sem9, ddd + com9):
+        for x in (b, '55' + b):
+            if x not in out:
+                out.append(x)
+    return out
+
+def _rd_recem_criada(nome, token):
+    """O RD as vezes responde 4xx DEPOIS de ter criado. Antes de repetir o
+    envio, pergunta se a negociacao ja nasceu (mesmo nome, ultimos 3 min)."""
+    from datetime import timezone
+    limpo = str(nome or '').strip()
+    if not limpo:
+        return ''
+    st, txt = _rd_envia('GET', 'deals?name=' + quote(limpo, safe='') + '&limit=20',
+                        None, token, timeout=12)
+    if not (200 <= st < 300):
+        return ''
+    try:
+        d = _json.loads(txt or '{}')
+    except Exception:
+        return ''
+    lista = d.get('deals') if isinstance(d, dict) else (d if isinstance(d, list) else [])
+    agora = datetime.now(timezone.utc)
+    for x in (lista or []):
+        if not isinstance(x, dict) or str(x.get('name') or '').strip() != limpo:
+            continue
+        try:
+            quando = datetime.fromisoformat(str(x.get('created_at') or '').replace('Z', '+00:00'))
+            if quando.tzinfo is None:
+                quando = quando.replace(tzinfo=timezone.utc)
+        except Exception:
+            continue
+        if (agora - quando).total_seconds() < 180:
+            return str(x.get('id') or x.get('_id') or '')
+    return ''
+
+def _rd_cria_indicacao(p, token):
+    """Cria a negociacao no RD do mesmo jeito que a extensao criava.
+
+    p e o pacote que a extensao mandou (nome, etapaId, userId, fonteId,
+    telefone, campos...). Devolve (ok, deal_id, texto). Quando ok, o texto
+    e um aviso do que nao entrou (anotacao, parentesco); quando nao, o erro.
+    """
+    if not str(token or '').strip():
+        return False, '', 'Você ainda não cadastrou seu token do RD (aba Troca CRM).'
+    if not isinstance(p, dict) or not p.get('etapaId') or not str(p.get('nome') or '').strip():
+        return False, '', 'Indicação sem etapa ou sem nome: peça para a operadora enviar de novo.'
+    nome = str(p.get('nome')).strip()
+    deal = {'name': nome, 'deal_stage_id': p.get('etapaId'),
+            'deal_custom_fields': p.get('camposPersonalizados') or []}
+    if p.get('userId'):
+        deal['user_id'] = p.get('userId')
+    cf_contato = [x for x in (p.get('camposContato') or [])
+                  if isinstance(x, dict) and x.get('custom_field_id') and x.get('value')]
+    contato = {'name': str(p.get('contatoNome') or nome).strip(),
+               'phones': ([{'phone': p.get('telefone'), 'type': 'cellphone'}]
+                          if p.get('telefone') else [])}
+    if cf_contato:
+        contato['contact_custom_fields'] = cf_contato
+    if p.get('contatoCargo'):
+        contato['title'] = p.get('contatoCargo')
+    if p.get('contatoEmail'):
+        contato['emails'] = [{'email': p.get('contatoEmail')}]
+    corpo = {'deal': deal, 'contacts': [contato]}
+    if p.get('fonteId'):
+        corpo['deal_source'] = {'_id': p.get('fonteId')}
+
+    st, txt = _rd_envia('POST', 'deals', corpo, token)
+    deal_id, aviso = '', []
+
+    def recusou_sem_criar():
+        nonlocal deal_id
+        if 200 <= st < 300 or not (400 <= st < 500):
+            return False
+        deal_id = _rd_recem_criada(nome, token)
+        if deal_id:
+            aviso.append('O RD reclamou mas criou: ' + (txt or '')[:200])
+        return not deal_id
+
+    # Formato antigo, com os campos personalizados fora de "deal".
+    if recusou_sem_criar():
+        d2 = dict(deal)
+        cps = d2.pop('deal_custom_fields', [])
+        st2, txt2 = _rd_envia('POST', 'deals', dict(corpo, deal=d2, deal_custom_fields=cps), token)
+        if 200 <= st2 < 300:
+            st, txt = st2, txt2
+    # Ultima tentativa: sem o e-mail. Melhor criar sem ele do que nao criar.
+    if contato.get('emails') and recusou_sem_criar():
+        c3 = dict(contato)
+        c3.pop('emails', None)
+        st3, txt3 = _rd_envia('POST', 'deals', dict(corpo, contacts=[c3]), token)
+        if 200 <= st3 < 300:
+            st, txt = st3, txt3
+            aviso.append('O RD recusou o e-mail; criei sem ele.')
+
+    if not deal_id:
+        if not (200 <= st < 300):
+            if st in (401, 403):
+                return False, '', ('Seu token não tem permissão para criar esta '
+                                   'negociação (%s). %s' % (st, (txt or '')[:250])).strip()
+            if st == 0:
+                return False, '', 'Não consegui falar com o RD: %s' % (txt or '')[:200]
+            return False, '', ('RD respondeu %s. %s' % (st, (txt or '')[:300])).strip()
+        try:
+            r = _json.loads(txt or '{}')
+            deal_id = str(r.get('id') or r.get('_id') or '') if isinstance(r, dict) else ''
+        except Exception:
+            deal_id = ''
+        if not deal_id:
+            deal_id = _rd_recem_criada(nome, token)
+        if not deal_id:
+            return False, '', 'O RD aceitou mas não devolveu o id da negociação. Confira no RD antes de tentar de novo.'
+
+    # A conversa vai como anotacao, para cair no Historico do RD.
+    partes = []
+    if p.get('grauParentesco'):
+        partes.append('Grau de parentesco: %s.' % p.get('grauParentesco'))
+    v = p.get('vinculo')
+    if isinstance(v, dict) and v.get('nome') and v.get('tipo'):
+        partes.append('Outra pessoa no mesmo número: %s — %s%s%s.' % (
+            v.get('nome'), str(v.get('tipo')).lower(),
+            (' (%s)' % v['grau']) if v.get('grau') else '',
+            (' de %s' % v['titular']) if v.get('titular') else ''))
+    if str(p.get('conversa') or '').strip():
+        partes.append(str(p.get('conversa')).strip())
+    if partes:
+        act = {'deal_id': deal_id, 'text': '\n\n'.join(partes)[:20000]}
+        if p.get('userId'):
+            act['user_id'] = p.get('userId')
+        sa, ta = _rd_envia('POST', 'activities', {'activity': act}, token)
+        if not (200 <= sa < 300):
+            aviso.append('Anotação recusada (%s): %s' % (sa, (ta or '')[:160]))
+
+    # Campos da ficha do contato (ex.: Grau de Parentesco): grava direto nela.
+    if cf_contato and p.get('telefone'):
+        cid = ''
+        for tel in _rd_formatos_tel(p.get('telefone')):
+            sc, tc = _rd_envia('GET', 'contacts?phone=' + quote(tel, safe='') + '&limit=5',
+                               None, token, timeout=12)
+            if 200 <= sc < 300:
+                try:
+                    lst = (_json.loads(tc or '{}') or {}).get('contacts') or []
+                except Exception:
+                    lst = []
+                if lst:
+                    cid = str(lst[0].get('id') or lst[0].get('_id') or '')
+                    break
+        if cid:
+            sp, tp = _rd_envia('PUT', 'contacts/' + quote(cid, safe=''),
+                               {'contact': {'contact_custom_fields': cf_contato}}, token)
+            if not (200 <= sp < 300):
+                aviso.append('Ficha do contato recusou (%s): %s' % (sp, (tp or '')[:160]))
+        else:
+            aviso.append('Contato não encontrado para gravar o parentesco.')
+    return True, deal_id, ' '.join(aviso)
+
+def _ind_permitido():
+    """Mesma chave da Troca CRM. As rotas /api ficam abertas no guarda geral,
+    mas aqui tem conversa de cliente: fecha tambem."""
+    return _pode_tela('crm')
+
+@app.route('/indicacoes')
+@login_required
+def indicacoes_page():
+    return render_template('indicacoes.html')
+
+@app.route('/api/indicacoes', methods=['GET'])
+@login_required
+def api_indicacoes():
+    if not _ind_permitido():
+        return _err('Sem permissao para esta tela.', 403)
+    try:
+        ano = int(request.args.get('ano') or datetime.utcnow().year)
+    except (TypeError, ValueError):
+        ano = datetime.utcnow().year
+    ano = max(2020, min(ano, 2100))
+    # Grava em UTC; a tela filtra pela hora local. Um dia de folga nas pontas
+    # para nao perder quem mandou na virada do ano.
+    desde = '%d-12-31' % (ano - 1)
+    ate = '%d-01-02' % (ano + 1)
+    meu = db.status_crm_token(session.get('user_id'))
+    return jsonify({
+        'ano':          ano,
+        'itens':        db.get_indicacoes(desde=desde, ate=ate),
+        'pendentes':    db.count_indicacoes_pendentes(),
+        'rd_ligado':    bool(meu.get('configurado')) and db.cifra_ligada(),
+        'meu_token':    meu,
+    })
+
+@app.route('/api/indicacoes/pendentes', methods=['GET'])
+@login_required
+def api_indicacoes_pendentes():
+    """So o numero, para o contador da barra lateral."""
+    if not _ind_permitido():
+        return jsonify({'n': 0})
+    return jsonify({'n': db.count_indicacoes_pendentes()})
+
+@app.route('/api/indicacoes/<int:iid>', methods=['GET'])
+@login_required
+def api_indicacao(iid):
+    if not _ind_permitido():
+        return _err('Sem permissao para esta tela.', 403)
+    i = db.get_indicacao(iid)
+    if not i:
+        return _err('Indicação não encontrada.', 404)
+    i.pop('rd_payload', None)        # ids do RD nao interessam a tela
+    return jsonify(i)
+
+@app.route('/api/indicacoes/<int:iid>/aprovar', methods=['POST'])
+@limiter.limit("30 per minute")
+@login_required
+def api_indicacao_aprovar(iid):
+    if not _ind_permitido():
+        return _err('Sem permissao para esta tela.', 403)
+    uid = session.get('user_id')
+    quem = session.get('username') or ''
+    token = db.get_crm_token(uid) if uid else None
+    if not token:
+        return _err('Cadastre seu token do RD (aba Troca CRM) para aprovar: '
+                    'é com ele que a negociação nasce no RD.', 400)
+    i, motivo = db.trava_indicacao(iid, quem)
+    if not i:
+        return _err('Indicação não encontrada.', 404)
+    if motivo == 'processando':
+        return _err('Outra líder está aprovando esta indicação agora.', 409)
+    if motivo in ('aprovada', 'recusada'):
+        i.pop('resumo', None)
+        i.pop('rd_payload', None)
+        return jsonify(i)
+    try:
+        ok, deal_id, texto = _rd_cria_indicacao(i.get('rd_payload') or {}, token)
+    except Exception as e:
+        ok, deal_id, texto = False, '', 'Erro inesperado ao falar com o RD: %s' % e
+    if ok:
+        db.marca_uso_crm_token(uid)
+        return jsonify(db.resolve_indicacao(iid, 'aprovada', quem, erro=texto,
+                                            rd_deal_id=deal_id,
+                                            rd_deal_url=RD_APP_DEAL + str(deal_id)))
+    return jsonify(db.resolve_indicacao(iid, 'erro', quem, erro=texto))
+
+@app.route('/api/indicacoes/<int:iid>/recusar', methods=['POST'])
+@login_required
+def api_indicacao_recusar(iid):
+    if not _ind_permitido():
+        return _err('Sem permissao para esta tela.', 403)
+    dados = request.get_json(silent=True) or {}
+    motivo = str(dados.get('motivo') or '').strip()
+    if not motivo:
+        return _err('Escreva o motivo: a operadora vê na extensão.')
+    i = db.resolve_indicacao(iid, 'recusada', session.get('username') or '', motivo=motivo)
+    if not i:
+        return _err('Indicação não encontrada.', 404)
+    if i.get('status') == 'processando':
+        return _err('Outra líder está aprovando esta indicação agora.', 409)
+    return jsonify(i)
+
+@app.route('/api/externo/indicacao', methods=['POST'])
+@limiter.limit("60 per minute")
+def api_ext_indicacao():
+    """A extensao manda a indicacao aqui (X-API-Key = EXTN_API_KEY).
+
+    Vem o que a operadora preencheu, em texto para a lider ler, e o pacote
+    com os ids do RD, que so e usado quando a lider aprovar.
+    """
+    if not _extn_auth_ok():
+        return jsonify({'error': 'unauthorized'}), 401
+    if (request.content_length or 0) > 400000:
+        return jsonify({'error': 'indicacao grande demais'}), 413
+    import re as _re
+    d = request.get_json(silent=True) or {}
+    ind = d.get('indicado') if isinstance(d.get('indicado'), dict) else {}
+    pac = d.get('payload') if isinstance(d.get('payload'), dict) else {}
+    pac = {k: v for k, v in pac.items() if k != 'telemetria'}
+
+    def _t(v, tam):
+        return str(v or '').strip()[:tam]
+    tel = _re.sub(r'\D', '', str(ind.get('telefone') or pac.get('telefone') or ''))[:20]
+    nome = _t(ind.get('nome') or pac.get('nome'), 300)
+    if not _t(d.get('operadora'), 200):
+        return jsonify({'error': 'operadora obrigatoria'}), 400
+    if not nome:
+        return jsonify({'error': 'nome do indicado obrigatorio'}), 400
+    if len(tel) < 10:
+        return jsonify({'error': 'telefone do indicado obrigatorio'}), 400
+    if not _t(ind.get('grau'), 60):
+        return jsonify({'error': 'grau de parentesco obrigatorio'}), 400
+    if not pac.get('etapaId'):
+        return jsonify({'error': 'etapa obrigatoria'}), 400
+    pac['nome'] = nome                      # o nome da negociacao e o do indicado
+    campos = []
+    for c in (d.get('campos') or [])[:60]:
+        if isinstance(c, dict) and _t(c.get('rotulo'), 120) and _t(c.get('valor'), 1000):
+            campos.append({'rotulo': _t(c.get('rotulo'), 120), 'valor': _t(c.get('valor'), 1000)})
+    novo, duplicado = db.create_indicacao(dict(
+        operadora         = _t(d.get('operadora'), 200),
+        operadora_email   = _t(d.get('operadora_email'), 200).lower(),
+        unidade           = _t(d.get('unidade'), 100),
+        indicante_deal_id = _t(d.get('indicante_deal_id'), 60),
+        indicante_nome    = _t(d.get('indicante_nome'), 300),
+        indicado_nome     = nome,
+        indicado_telefone = tel,
+        indicado_cargo    = _t(ind.get('cargo'), 200),
+        indicado_email    = _t(ind.get('email'), 200),
+        grau_parentesco   = _t(ind.get('grau'), 60),
+        fonte             = _t(d.get('fonte'), 120),
+        funil             = _t(d.get('funil'), 120),
+        etapa             = _t(d.get('etapa'), 120),
+        responsavel       = _t(d.get('responsavel'), 200),
+        campos            = campos,
+        resumo            = str(d.get('resumo') or pac.get('conversa') or '')[:60000],
+        rd_payload        = pac,
+        status            = 'pendente',
+    ))
+    if not novo:
+        return jsonify({'error': 'nao consegui gravar a indicacao'}), 500
+    if duplicado:
+        # Nao e erro: esse telefone ja tem indicacao esperando a lider.
+        return jsonify({'ok': True, 'id': novo['id'], 'duplicado': True}), 409
+    return jsonify({'ok': True, 'id': novo['id']}), 201
+
+@app.route('/api/externo/minhas-indicacoes', methods=['GET'])
+@limiter.limit("60 per minute")
+def api_ext_minhas_indicacoes():
+    """O andamento das indicacoes DAQUELA operadora. Sem e-mail, nada."""
+    if not _extn_auth_ok():
+        return jsonify({'error': 'unauthorized'}), 401
+    email = (request.args.get('email') or '').strip().lower()
+    if not email:
+        return jsonify({'error': 'email obrigatorio'}), 400
+    return jsonify({'ok': True,
+                    'indicacoes': db.get_indicacoes_da_operadora(email, 30)})
 # ── Historico: quem mudou o que, e quando ────────────────────────────────────
 # Cada salvamento compara o dia ANTES e DEPOIS e grava so o que mudou, campo a
 # campo, com o usuario e a hora. Em vez de mexer em cada rota, embrulha as
