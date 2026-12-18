@@ -273,91 +273,50 @@ def init_db():
     ensure_default_locais_hh()
     ensure_default_flags()
 def _run_migrations():
-    """Aplica migrações incrementais no banco existente (idempotente)."""
+    """Aplica migrações incrementais no banco existente (idempotente).
+
+    Antes de criar uma coluna, pergunta ao banco se ela ja existe. Antes o
+    ALTER TABLE rodava sempre e o banco respondia "already exists": nao
+    quebrava nada, mas enchia o log de erro a cada Implantar — e em dobro,
+    porque sobem dois processos.
+    """
+    from sqlalchemy import inspect as _sa_inspect
+    COLUNAS = (
+        ('metas',        'meta_dia',      'DOUBLE PRECISION DEFAULT 0'),
+        ('metas',        'meta_hora',     'DOUBLE PRECISION DEFAULT 0'),
+        ('metas',        'meta_comp_dia', 'DOUBLE PRECISION DEFAULT 0'),
+        ('users',        'role',          "VARCHAR(50) DEFAULT 'all'"),
+        ('users',        'permissoes',    "TEXT DEFAULT ''"),
+        ('confirmacoes', 'atendente',     "VARCHAR(200) DEFAULT ''"),
+        ('confirmacoes', 'ordem',         'INTEGER'),
+        ('employees',    'funcao',        "VARCHAR DEFAULT 'ATENDENTE'"),
+        ('unidades',     'regiao',        "VARCHAR(100) DEFAULT ''"),
+        ('unidades',     'agend_dia',     "VARCHAR(10) DEFAULT ''"),
+        ('unidades',     'tv_mostrar',    'INTEGER DEFAULT 1'),
+        ('unidades',     'tv_somar',      'INTEGER DEFAULT 1'),
+        ('ocorrencias',  'data_fim',      "VARCHAR(10) DEFAULT ''"),
+        ('crm_tokens',   'rd_nome',       "VARCHAR(200) DEFAULT ''"),
+        ('crm_tokens',   'rd_email',      "VARCHAR(200) DEFAULT ''"),
+        ('crm_tokens',   'rd_org',        "VARCHAR(200) DEFAULT ''"),
+    )
+    try:
+        insp = _sa_inspect(engine)
+        tabelas = set(insp.get_table_names())
+        existentes = {t: {c['name'] for c in insp.get_columns(t)}
+                      for t in {x[0] for x in COLUNAS} if t in tabelas}
+    except Exception as e:
+        print("[migration] nao consegui ler as colunas:", e, flush=True)
+        return
     with engine.connect() as conn:
-        try:
-            conn.execute(text("ALTER TABLE metas ADD COLUMN meta_dia DOUBLE PRECISION DEFAULT 0"))
-            conn.commit()
-            print("[migration] Coluna 'meta_dia' adicionada à tabela metas.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora
-        try:
-            conn.execute(text("ALTER TABLE metas ADD COLUMN meta_hora DOUBLE PRECISION DEFAULT 0"))
-            conn.commit()
-            print("[migration] Coluna 'meta_hora' adicionada à tabela metas.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora
-        try:
-            conn.execute(text("ALTER TABLE metas ADD COLUMN meta_comp_dia DOUBLE PRECISION DEFAULT 0"))
-            conn.commit()
-            print("[migration] Coluna 'meta_comp_dia' adicionada à tabela metas.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora      
-        # Migração 1: adiciona coluna 'role' na tabela users se não existir
-        try:
-            conn.execute(text("ALTER TABLE users ADD COLUMN role VARCHAR(50) DEFAULT 'all'"))
-            conn.commit()
-            print("[migration] Coluna 'role' adicionada à tabela users.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora
-        try:
-            conn.execute(text("ALTER TABLE users ADD COLUMN permissoes TEXT DEFAULT ''"))
-            conn.commit()
-            print("[migration] Coluna 'permissoes' adicionada à tabela users.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora
-        # Migração 2: adiciona coluna 'atendente' na tabela confirmacoes se não existir
-        try:
-            conn.execute(text("ALTER TABLE confirmacoes ADD COLUMN atendente VARCHAR(200) DEFAULT ''"))
-            conn.commit()
-            print("[migration] Coluna 'atendente' adicionada à tabela confirmacoes.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora
-        # Migração: posicao manual das linhas da confirmacao (so acrescenta, nao mexe em nada)
-        try:
-            conn.execute(text("ALTER TABLE confirmacoes ADD COLUMN ordem INTEGER"))
-            conn.commit()
-            print("[migration] Coluna 'ordem' adicionada à tabela confirmacoes.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora
-        # Migração: adiciona coluna 'funcao' na tabela employees se não existir
-        try:
-            conn.execute(text("ALTER TABLE employees ADD COLUMN funcao VARCHAR DEFAULT 'ATENDENTE'"))
-            conn.commit()
-            print("[migration] Coluna 'funcao' adicionada à tabela employees.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora
-        # Migração: adiciona coluna 'regiao' na tabela unidades se não existir
-        try:
-            conn.execute(text("ALTER TABLE unidades ADD COLUMN regiao VARCHAR(100) DEFAULT ''"))
-            conn.commit()
-            print("[migration] Coluna 'regiao' adicionada à tabela unidades.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora
-        # Migração: 'agend_dia' marca a unidade que agenda para um dia fixo
-        try:
-            conn.execute(text("ALTER TABLE unidades ADD COLUMN agend_dia VARCHAR(10) DEFAULT ''"))
-            conn.commit()
-            print("[migration] Coluna 'agend_dia' adicionada à tabela unidades.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora
-        # Migração: 'tv_mostrar' e 'tv_somar' — o modo TV do Resumo Geral.
-        # Nascem em 1 para o painel continuar igual ate alguem desmarcar.
-        for _col in ('tv_mostrar', 'tv_somar'):
+        for tabela, coluna, tipo in COLUNAS:
+            if tabela not in existentes or coluna in existentes[tabela]:
+                continue          # ja existe: nao pede de novo
             try:
-                conn.execute(text(
-                    "ALTER TABLE unidades ADD COLUMN " + _col + " INTEGER DEFAULT 1"))
+                conn.execute(text("ALTER TABLE %s ADD COLUMN %s %s" % (tabela, coluna, tipo)))
                 conn.commit()
-                print("[migration] Coluna '" + _col + "' adicionada à tabela unidades.")
+                print("[migration] Coluna '%s' adicionada à tabela %s." % (coluna, tabela))
             except Exception:
-                conn.rollback()  # Coluna já existe, ignora
-        # Migração: coluna 'data_fim' em ocorrencias (atestado de varios dias)        
-        try:
-            conn.execute(text("ALTER TABLE ocorrencias ADD COLUMN data_fim VARCHAR(10) DEFAULT ''"))
-            conn.commit()
-            print("[migration] Coluna 'data_fim' adicionada à tabela ocorrencias.")
-        except Exception:
-            conn.rollback()  # Coluna já existe, ignora
+                conn.rollback()   # o outro processo criou no mesmo instante
         # Registro antigo vira periodo de um dia so (fim = inicio)
         try:
             conn.execute(text("UPDATE ocorrencias SET data_fim = data "
@@ -365,20 +324,6 @@ def _run_migrations():
             conn.commit()
         except Exception:
             conn.rollback()
-        # Migração: nome, e-mail e empresa do dono do token do RD.
-        # A tabela crm_tokens ja existe em producao, e create_all nao
-        # acrescenta coluna em tabela existente.
-        for _col in ('rd_nome', 'rd_email', 'rd_org'):
-            try:
-                conn.execute(text(
-                    "ALTER TABLE crm_tokens ADD COLUMN %s VARCHAR(200) DEFAULT ''" % _col))
-                conn.commit()
-                print("[migration] Coluna '%s' adicionada à tabela crm_tokens." % _col)
-            except Exception:
-                conn.rollback()  # Coluna já existe, ignora
-        # Migração 3: cria a tabela 'metas' se não existir (Base.metadata.create_all já cobre,
-        # mas garantimos aqui para bancos que rodaram create_all antes deste modelo existir).
-        # Nada a fazer além do create_all; deixado como marcador.
 def ensure_default_admin():
     """Se nao houver nenhum usuario, cria o admin inicial (papel 'admin')."""
     import secrets
