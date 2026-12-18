@@ -101,6 +101,8 @@ class Confirmacao(Base):
     created_at = Column(String(40), default=lambda: datetime.utcnow().isoformat())
     # posicao escolhida a mao na tela (arrastar a linha). Vazio = ordem por horario.
     ordem     = Column(Integer, nullable=True)
+      # cor de fundo de cada caixa, igual ao balde do Excel: {"cliente":"#ffd966",...}
+    cores     = Column(Text, default='')
     __table_args__ = (
         Index('idx_conf_mes', 'mes'),        Index('idx_conf_data', 'data_str'),
         Index('idx_conf_atendente', 'atendente'),
@@ -289,6 +291,7 @@ def _run_migrations():
         ('users',        'permissoes',    "TEXT DEFAULT ''"),
         ('confirmacoes', 'atendente',     "VARCHAR(200) DEFAULT ''"),
         ('confirmacoes', 'ordem',         'INTEGER'),
+        ('confirmacoes', 'cores',         "TEXT DEFAULT ''"),
         ('employees',    'funcao',        "VARCHAR DEFAULT 'ATENDENTE'"),
         ('unidades',     'regiao',        "VARCHAR(100) DEFAULT ''"),
         ('unidades',     'agend_dia',     "VARCHAR(10) DEFAULT ''"),
@@ -1606,8 +1609,28 @@ def _conf_to_dict(c):
         'cliente': c.cliente, 'tmk': c.tmk, 'unidade': c.unidade,
         'horario': c.horario, 'contato': c.contato, 'flag': c.flag,
         'observacao': c.observacao or '',
+        'cores': _cores_le(c.cores),
         'created_at': c.created_at,
     }
+# Cor das caixas (igual ao balde do Excel). Mora numa coluna so, em JSON:
+# {"cliente":"#ffd966","flag":"#f4cccc"}. Caixa sem cor nao entra.
+CORES_CAMPOS = ('mes', 'data_str', 'cliente', 'tmk', 'unidade', 'horario',
+                'contato', 'flag', 'observacao')
+_COR_RE = re.compile(r'^#[0-9a-f]{6}$')
+def _cores_le(v):
+    if isinstance(v, dict):
+        d = v
+    else:
+        try:
+            d = json.loads(v or '{}')
+        except (TypeError, ValueError):
+            return {}
+    if not isinstance(d, dict):
+        return {}
+    return {k: str(c).lower() for k, c in d.items()
+            if k in CORES_CAMPOS and _COR_RE.match(str(c).lower())}
+def _cores_txt(d):
+    return json.dumps(d, sort_keys=True, separators=(',', ':')) if d else ''
 def get_confirmacoes(mes=None, data_str=None, tmk=None, atendente=None):
     with SessionLocal() as s:
         # Linhas com posicao escolhida vem primeiro, nessa posicao; as que nunca
@@ -1629,6 +1652,8 @@ def create_confirmacao(data):
     with SessionLocal() as s:
         c = Confirmacao(**{k: v for k, v in data.items() if k in
             ('atendente','mes','data_str','cliente','tmk','unidade','horario','contato','flag','observacao')})
+        if data.get('cores'):
+            c.cores = _cores_txt(_cores_le(data.get('cores')))
         s.add(c)
         s.commit()
         s.refresh(c)
@@ -1641,6 +1666,52 @@ def update_confirmacao(cid, data):
     with SessionLocal() as s:
         s.execute(update(Confirmacao).where(Confirmacao.id == cid).values(**vals))
         s.commit()
+def pinta_confirmacoes(grupos):
+    """Pinta (ou tira a cor de) varias caixas de uma vez.
+    grupos: [{"cor": "#ffd966" ou "" para tirar, "campo": "cliente", "ids": [1, 2]}]
+    So mexe na cor: nenhum dado da confirmacao e tocado. Cada linha e lida e
+    gravada travada (FOR UPDATE), entao duas pessoas pintando caixas diferentes
+    da mesma linha ao mesmo tempo nao apagam a cor uma da outra.
+    Devolve quantas linhas mudaram."""
+    novo = {}
+    for g in grupos or []:
+        if not isinstance(g, dict):
+            raise ValueError('Grupo inválido.')
+        campo = g.get('campo')
+        cor = str(g.get('cor') or '').strip().lower()
+        if campo not in CORES_CAMPOS:
+            raise ValueError('Coluna inválida.')
+        if cor and not _COR_RE.match(cor):
+            raise ValueError('Cor inválida.')
+        ids = g.get('ids')
+        if not isinstance(ids, list):
+            raise ValueError('ids inválidos.')
+        for x in ids:
+            try:
+                novo.setdefault(int(x), {})[campo] = cor
+            except (TypeError, ValueError):
+                raise ValueError('ids inválidos.')
+    if not novo:
+        return 0
+    todos = list(novo)
+    n = 0
+    with SessionLocal() as s:
+        for p in range(0, len(todos), 1000):
+            q = (select(Confirmacao).where(Confirmacao.id.in_(todos[p:p + 1000]))
+                 .order_by(Confirmacao.id).with_for_update())
+            for c in s.scalars(q).all():
+                d = _cores_le(c.cores)
+                for campo, cor in novo[c.id].items():
+                    if cor:
+                        d[campo] = cor
+                    else:
+                        d.pop(campo, None)
+                t = _cores_txt(d)
+                if t != (c.cores or ''):
+                    c.cores = t
+                    n += 1
+        s.commit()
+    return n
 def delete_confirmacao(cid):
     with SessionLocal() as s:
         s.execute(delete(Confirmacao).where(Confirmacao.id == cid))
@@ -1675,7 +1746,7 @@ def versao_confirmacoes(data_str, atendente=None):
     if _eh_postgres():
         sql = ("SELECT count(*) AS n, md5(coalesce(string_agg(concat_ws('|', id, mes, "
                "data_str, cliente, tmk, unidade, horario, contato, flag, observacao, "
-               "ordem, atendente), chr(10) ORDER BY id), '')) AS v "
+               "ordem, atendente, cores), chr(10) ORDER BY id), '')) AS v "
                "FROM confirmacoes WHERE data_str = :d"
                + (" AND atendente = :a" if atendente else ""))
         try:
