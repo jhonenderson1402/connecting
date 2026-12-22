@@ -959,9 +959,10 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
       <div class="c"><img src="/static/logo.png" alt="Connecting"></div>
       <div class="d">
         <div class="bigtot">
-          <div class="bl"><div class="k">Leads</div><div class="v" id="ag-tvld">—</div></div>
-          <div class="bl pri"><div class="k">Agendamentos</div><div class="v" id="ag-tot2">0</div></div>
-          <div class="bl"><div class="k">Conversão</div><div class="v" id="ag-tvcv">—</div></div>
+          <div class="bl"><div class="k">Leads recebidos</div><div class="v" id="ag-tvld">—</div><div class="det">unidades com leads lançados</div></div>
+          <div class="bl pri"><div class="k">Agendamentos</div><div class="v" id="ag-tot2">0</div>
+            <div class="tv-ml"><div class="tv-bm"><i id="ag-tvbm"></i></div><b id="ag-tvpct"></b></div><div class="det" id="ag-tvmeta"></div></div>
+          <div class="bl"><div class="k">Conversão</div><div class="v" id="ag-tvcv">—</div><div class="det">leads que viraram agendamento</div></div>
         </div>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
         <div class="rel"><b id="ag-hora">00:00:00</b><span id="ag-data">—</span></div>
       </div>
@@ -970,6 +971,13 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
     <div class="ag-palco" id="ag-palco">
       <div class="ag-grade" id="ag-grade"><div class="loading">Carregando...</div></div>
     </div>
+
+    <!-- aviso: alguém lançou 5 ou mais de uma vez no Hora a Hora (só na TV) -->
+    <div class="tv-pb" id="tv-pb"><div class="pb-caixa">
+      <span class="pb-ic"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/></svg></span>
+      <div class="pb-txt"><p class="pb-t">Parabéns pelos <b id="tv-pb-v">5</b> agendamentos</p>
+        <p class="pb-n" id="tv-pb-n"></p><span class="pb-u" id="tv-pb-u"></span></div>
+      <span class="pb-brilho"></span></div></div>
 
     <!-- comemoracao de meta batida -->
     <div id="tg-intro">
@@ -1317,6 +1325,185 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
   #tg-intro.fundo #tg-video{ opacity:1; filter:saturate(.9) contrast(1.05); }
   </style>
 
+  <style id="tv-novo">
+  /* ══ Modo TV de Agendamentos — modelo combinado no sábado.
+     Só vale em TELA CHEIA e segue o tema do sistema (claro ou escuro).
+     O Resumo Geral normal não muda. A comemoração de meta continua a de antes. ══ */
+  .ag-uni td.bar, .ag-uni td.mais, .tv-pb{ display:none; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni td.ags{ border-radius:0 7px 7px 0; }
+
+  #ag-card:fullscreen{
+    --tf:#060708; --tp1:#1c1f26; --tp2:#16181e; --tt:#F4F4F5; --ts:#8B93A3;
+    --tl:rgba(255,255,255,.08); --ttop:rgba(255,255,255,.13); --tc:rgba(255,255,255,.045); --tpos:rgba(255,255,255,.07);
+    --tsom:0 1px 0 rgba(255,255,255,.05) inset, 0 6px 14px rgba(0,0,0,.55), 0 22px 46px -16px rgba(0,0,0,.95);
+    --tok:#4ade80; --tokbg:rgba(34,197,94,.14); --tno:#f87171; --tnobg:rgba(239,68,68,.14);
+    --touro:#FFC933; --tourocl:rgba(255,187,0,.14); --touromd:rgba(255,187,0,.26);
+    background:radial-gradient(1200px 600px at 100% -10%, rgba(255,187,0,.08), transparent 60%), var(--tf) !important;
+    color:var(--tt); padding:1.3vh 1.2vw 1.2vh !important;
+  }
+  body.tema-claro #ag-card:fullscreen{
+    --tf:#F3F5F8; --tp1:#FFFFFF; --tp2:#FFFFFF; --tt:#1E2432; --ts:#6A7284;
+    --tl:#E4E7EC; --ttop:#E4E7EC; --tc:#F6F7F9; --tpos:#F1F3F6;
+    --tsom:0 2px 4px rgba(30,36,50,.05), 0 14px 34px -14px rgba(30,36,50,.22);
+    --tok:#16804F; --tokbg:#E9F7F0; --tno:#C62828; --tnobg:#FDECEC;
+    --touro:#8F6A00; --tourocl:#FFF7DB; --touromd:#FFE9A8;
+    background:radial-gradient(1200px 600px at 100% -10%, #FFF6D8, transparent 60%), var(--tf) !important;
+  }
+
+  /* ── topo: título e "ao vivo" | logo | relógio; embaixo os três números ── */
+  #ag-card:fullscreen .ag-tvhead{
+    display:grid !important; grid-template-columns:1fr auto 1fr;
+    grid-template-areas:"e c r" "t t t"; column-gap:1vw; row-gap:1vh;
+    padding:0 !important; margin:0 0 1vh !important; border:0 !important;
+  }
+  #ag-card:fullscreen .ag-tvhead .e{ grid-area:e; }
+  #ag-card:fullscreen .ag-tvhead .c{ grid-area:c; }
+  #ag-card:fullscreen .ag-tvhead .c img{ height:7.4vh; }
+  #ag-card:fullscreen .ag-tvhead .d{ display:contents; }
+  #ag-card:fullscreen .ag-tvhead .rel{ grid-area:r; justify-self:end; }
+  #ag-card:fullscreen .ag-tvhead .rel b{ font-size:3.6vh; color:var(--tt); }
+  #ag-card:fullscreen .ag-tvhead .rel span{ font-size:1.3vh; color:var(--ts); }
+  #ag-card:fullscreen .ag-tvhead .tit b{ font-size:2.6vh; font-weight:780; letter-spacing:-.02em; color:var(--tt); }
+  #ag-card:fullscreen .ag-tvhead .tit span{ font-size:1.35vh; font-weight:500; letter-spacing:0; text-transform:none;
+                                           color:var(--ts); margin-top:.3vh; }
+  #ag-card:fullscreen .ag-tvhead .vivo{ height:auto; padding:.4vh 1.1vh; border:0; border-radius:3vh;
+                                       background:rgba(34,197,94,.13); }
+  #ag-card:fullscreen .ag-tvhead .vivo span{ font-size:1.3vh; letter-spacing:0; text-transform:none; }
+
+  #ag-card:fullscreen .ag-tvhead .bigtot{
+    grid-area:t; display:grid; grid-template-columns:1fr 1.6fr 1fr; gap:1vw;
+    height:auto; border:0; border-radius:0; overflow:visible; background:none; box-shadow:none;
+  }
+  #ag-card:fullscreen .ag-tvhead .bigtot .bl{
+    position:relative; overflow:hidden; min-width:0; padding:1vh 1.3vw; border-radius:1.6vh;
+    background:linear-gradient(180deg, var(--tp1), var(--tp2));
+    border:1px solid var(--tl); border-top-color:var(--ttop); box-shadow:var(--tsom);
+  }
+  #ag-card:fullscreen .ag-tvhead .bigtot .k{ font-size:1.4vh; font-weight:650; letter-spacing:0;
+                                            text-transform:none; color:var(--ts); }
+  #ag-card:fullscreen .ag-tvhead .bigtot .v{ display:block; height:auto; margin-top:.2vh; font-size:4.2vh;
+                                            font-weight:800; letter-spacing:-.03em; line-height:1; color:var(--tt); }
+  #ag-card:fullscreen .ag-tvhead .bigtot .v.ok{ color:var(--tok); }
+  #ag-card:fullscreen .ag-tvhead .bigtot .v.no{ color:var(--tno); }
+  #ag-card:fullscreen .ag-tvhead .bigtot .det{ font-size:1.25vh; color:var(--ts); margin-top:.4vh; }
+  #ag-card:fullscreen .ag-tvhead .bigtot .bl.pri{
+    border:0; background:linear-gradient(135deg, #FFD54F, #FFBB00 55%, #D9A000);
+    box-shadow:0 1px 0 rgba(255,255,255,.4) inset, 0 2vh 4vh -2vh rgba(255,187,0,.6);
+  }
+  #ag-card:fullscreen .ag-tvhead .bigtot .bl.pri::after{ content:''; position:absolute; right:-6vh; top:-6vh;
+                                            width:22vh; height:22vh; border-radius:50%; background:rgba(255,255,255,.1); }
+  #ag-card:fullscreen .ag-tvhead .bigtot .bl.pri .k,
+  #ag-card:fullscreen .ag-tvhead .bigtot .bl.pri .det{ color:rgba(26,20,5,.72); opacity:1; }
+  #ag-card:fullscreen .ag-tvhead .bigtot .bl.pri .det b{ color:#1A1405; }
+  #ag-card:fullscreen .ag-tvhead .bigtot .bl.pri .v{ font-size:5.4vh; color:#1A1405; }
+  #ag-card:fullscreen .tv-ml{ display:flex; align-items:center; gap:1vw; margin-top:.6vh; max-width:40vw; }
+  #ag-card:fullscreen .tv-bm{ flex:1; height:.7vh; border-radius:1vh; background:rgba(26,20,5,.14); overflow:hidden; }
+  #ag-card:fullscreen .tv-bm i{ display:block; height:100%; width:0; border-radius:1vh; background:#1A1405;
+                                transition:width 1s cubic-bezier(.2,.8,.2,1); }
+  #ag-card:fullscreen .tv-ml b{ font-size:2.6vh; font-weight:800; color:#1A1405; line-height:1; }
+
+  /* ── caixa de cada unidade ── */
+  #ag-card:fullscreen .ag-uni,
+  #ag-card:fullscreen .ag-uni.lider{
+    position:relative; border-radius:16px; background:linear-gradient(180deg, var(--tp1), var(--tp2));
+    border:1px solid var(--tl); border-top-color:var(--ttop);
+  }
+  #ag-card:fullscreen .ag-uni:not(.tg-voando){ box-shadow:var(--tsom); min-width:0; }
+  #ag-card:fullscreen .ag-uni-h,
+  #ag-card:fullscreen .ag-uni.lider .ag-uni-h{ padding:12px 14px 2px; background:none; border-bottom:0; }
+  #ag-card:fullscreen .ag-uni-h .nm{ font-size:17px; font-weight:800; letter-spacing:.01em; color:var(--tt); }
+
+  /* Leads · Agend · CV% lado a lado */
+  #ag-card:fullscreen .ag-lac{ margin:8px 14px 8px; border:0; border-radius:10px; overflow:hidden;
+                               background:none; box-shadow:inset 0 0 0 1px var(--tl); }
+  #ag-card:fullscreen .ag-lac > div{ align-items:flex-start; padding:6px 10px 7px; background:var(--tc); }
+  #ag-card:fullscreen .ag-lac > div + div{ border-left:1px solid var(--tl); }
+  #ag-card:fullscreen .ag-lac .k{ font-size:11px; font-weight:650; letter-spacing:0; text-transform:none; color:var(--ts); }
+  #ag-card:fullscreen .ag-lac > div{ min-width:0; overflow:hidden; }
+  #ag-card:fullscreen .ag-lac .k, #ag-card:fullscreen .ag-lac .v{ max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #ag-card:fullscreen .ag-lac .v{ font-size:26px; font-weight:800; letter-spacing:-.03em; line-height:1.05; color:var(--tt); }
+  #ag-card:fullscreen .ag-lac > div:has(.v.ok){ background:var(--tokbg); }
+  #ag-card:fullscreen .ag-lac > div:has(.v.no){ background:var(--tnobg); }
+  #ag-card:fullscreen .ag-lac .v.ok{ color:var(--tok); }
+  #ag-card:fullscreen .ag-lac .v.no{ color:var(--tno); }
+
+  /* a lista vira linhas com medalha (1º, 2º, 3º) e uma barrinha embaixo do nome */
+  #ag-card:fullscreen .ag-uni table{ display:block; padding:6px 8px 8px; border-top:1px solid var(--tl); }
+  #ag-card:fullscreen .ag-uni thead{ display:none; }
+  #ag-card:fullscreen .ag-uni tbody{ display:flex; flex-direction:column; gap:2px; }
+  #ag-card:fullscreen .ag-uni tbody tr{ display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center;
+                                        gap:8px; padding:4px 8px 5px; border-radius:8px; position:relative; }
+  #ag-card:fullscreen .ag-uni tbody td{ padding:0; border:0; width:auto; max-width:none; min-width:0;
+                                        font-size:15px; background:none; }
+  #ag-card:fullscreen .ag-uni td.pos{ width:24px; height:24px; border-radius:7px; display:grid; place-items:center;
+                                      font-size:12px; font-weight:800; background:var(--tpos); color:var(--ts); }
+  #ag-card:fullscreen .ag-uni tbody tr:nth-child(1) td.pos{ background:linear-gradient(145deg,#FFDD70,#FFBB00); color:#1A1405; }
+  #ag-card:fullscreen .ag-uni tbody tr:nth-child(2) td.pos{ background:var(--touromd); color:var(--touro); }
+  #ag-card:fullscreen .ag-uni tbody tr:nth-child(3) td.pos{ background:var(--tourocl); color:var(--touro); }
+  #ag-card:fullscreen .ag-uni td.nome,
+  #ag-card:fullscreen .ag-uni tr.top1 td.nome{ font-weight:650; color:var(--tt); }
+  #ag-card:fullscreen .ag-uni td.ags,
+  #ag-card:fullscreen .ag-uni td.ags.tem{ font-size:16px; font-weight:800; color:var(--tt); }
+  #ag-card:fullscreen .ag-uni td.ags.zero{ color:var(--ts); opacity:.6; }
+  #ag-card:fullscreen .ag-uni td.bar{ display:block; position:absolute; left:40px; right:8px; bottom:0; height:2px; }
+  #ag-card:fullscreen .ag-uni td.bar i{ display:block; height:100%; border-radius:2px; background:var(--touromd); }
+
+  /* agendamento novo: a linha acende em dourado e o +N sobe */
+  #ag-card:fullscreen .ag-uni tr.novo{ animation:tvChega 2.4s cubic-bezier(.2,.8,.2,1); }
+  #ag-card:fullscreen .ag-uni tr.novo td{ animation:none; }
+  @keyframes tvChega{ 0%{ background:rgba(255,187,0,.45); transform:scale(1.02) } 25%{ transform:none } 100%{ background:transparent } }
+  #ag-card:fullscreen .ag-uni td.mais{ display:block; position:absolute; right:44px; top:2px; font-size:13px;
+                                       font-weight:800; color:var(--touro); opacity:0; animation:tvSobe 1.6s ease-out; }
+  @keyframes tvSobe{ 0%{ opacity:0; transform:translateY(6px) } 20%{ opacity:1 } 100%{ opacity:0; transform:translateY(-22px) } }
+
+  /* meta no pé da caixa */
+  #ag-card:fullscreen .ag-meta{ margin-top:auto; padding:8px 14px 10px; border-top:1px solid var(--tl); background:var(--tc); }
+  #ag-card:fullscreen .ag-meta .k{ font-size:12px; font-weight:500; letter-spacing:0; text-transform:none; color:var(--ts); }
+  #ag-card:fullscreen .ag-meta-in{ width:3.2em; height:auto; padding:0; border:0; background:none; text-align:left;
+                                   font-size:13px; color:var(--tt); pointer-events:none; }
+  #ag-card:fullscreen .ag-meta-sv{ display:none; }
+  #ag-card:fullscreen .ag-meta .falta{ font-size:12px; font-weight:600; color:var(--ts) !important; }
+  #ag-card:fullscreen .ag-meta .falta small{ font-size:12px; font-weight:600; letter-spacing:0; text-transform:lowercase; color:var(--ts); }
+  #ag-card:fullscreen .ag-meta .ok{ font-size:12px; letter-spacing:0; text-transform:none; color:var(--tok); }
+  #ag-card:fullscreen .ag-meta .semmeta{ font-size:11px; letter-spacing:0; text-transform:none; }
+  #ag-card:fullscreen .ag-barra{ height:7px; border-radius:7px; background:var(--tpos); }
+  #ag-card:fullscreen .ag-barra i{ border-radius:7px; background:linear-gradient(90deg,#FFD966,#FFBB00) !important; }
+  #ag-card:fullscreen .ag-uni.bateu .ag-barra i{ background:linear-gradient(90deg,#3CC489,#1F9D62) !important; }
+  #ag-card:fullscreen .ag-uni.bateu .ag-meta{ background:var(--tokbg); }
+  #ag-card:fullscreen .ag-uni-f{ display:none; }
+
+  /* meta batida: selo e a caixa piscando verde */
+  #ag-card:fullscreen .ag-uni.bateu .ag-uni-h::after{ content:'META ✓'; position:absolute; top:10px; right:12px;
+      font-size:11px; font-weight:800; color:#fff; background:#1F9D62; border-radius:20px; padding:3px 9px; }
+  #ag-card:fullscreen .ag-uni.bateu:not(.tg-voando){ animation:tvBateu 1.6s ease-in-out infinite; }
+  @keyframes tvBateu{
+    0%,100%{ border-color:rgba(34,197,94,.55); box-shadow:0 0 0 2px rgba(34,197,94,.35), var(--tsom) }
+    50%{ border-color:#22c55e; box-shadow:0 0 0 6px rgba(34,197,94,.7), 0 0 40px 8px rgba(34,197,94,.45) }
+  }
+
+  /* aviso "Parabéns pelos X agendamentos" */
+  #ag-card:fullscreen .tv-pb{ display:block; position:fixed; left:50%; top:13vh; z-index:8800; opacity:0; pointer-events:none;
+      transform:translate(-50%,-3vh) scale(.85); transition:opacity .35s ease, transform .55s cubic-bezier(.2,1.4,.4,1); }
+  #ag-card:fullscreen .tv-pb.on{ opacity:1; transform:translate(-50%,0) scale(1); }
+  .tv-pb .pb-caixa{ position:relative; overflow:hidden; display:grid; grid-template-columns:auto 1fr; align-items:center;
+      column-gap:1.6vw; padding:2.4vh 3.2vw 2.4vh 2.2vw; border-radius:2.4vh; min-width:34vw; color:#1A1405;
+      background:linear-gradient(135deg,#FFE27A,#FFBB00 55%,#E6A300);
+      box-shadow:0 3vh 7vh -2vh rgba(160,110,0,.55), 0 0 0 .4vh rgba(255,255,255,.7); }
+  .tv-pb .pb-ic{ width:10vh; height:10vh; border-radius:50%; display:grid; place-items:center; background:#1A1405; color:#FFD54F; }
+  .tv-pb.on .pb-ic{ animation:pbPula 1s cubic-bezier(.3,1.6,.5,1) .15s both; }
+  .tv-pb .pb-ic svg{ width:5vh; height:5vh; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .tv-pb .pb-txt{ display:flex; flex-direction:column; align-items:flex-start; padding-left:1.6vw; border-left:.3vh solid rgba(26,20,5,.18); }
+  .tv-pb .pb-t{ margin:0; font-size:2.6vh; font-weight:600; line-height:1.2; white-space:nowrap; color:rgba(26,20,5,.78); }
+  .tv-pb .pb-t b{ font-weight:800; color:#1A1405; }
+  .tv-pb .pb-n{ margin:.4vh 0 0; font-size:5vh; font-weight:800; line-height:1.05; white-space:nowrap; }
+  .tv-pb .pb-u{ margin-top:1vh; padding:.4vh 1.1vh; border-radius:1vh; background:rgba(26,20,5,.12);
+      font-size:1.6vh; font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
+  .tv-pb .pb-brilho{ position:absolute; top:0; bottom:0; left:-30%; width:25%; transform:skewX(-20deg);
+      background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent); }
+  .tv-pb.on .pb-brilho{ animation:pbBrilho 1.6s ease-in-out .5s 2; }
+  @keyframes pbBrilho{ to{ left:120% } }
+  @keyframes pbPula{ 0%{ transform:scale(0) rotate(-30deg) } 100%{ transform:none } }
+  </style>
   <script>
   /* ── Agendamentos do dia: busca enxuta, ajuste a tela e modo TV ── */
   (function(){
@@ -1400,6 +1587,41 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
         c.className = 'v' + (cv === null ? '' : (cv >= 50 ? ' ok' : ' no'));
       }
     }
+    /* ── Modo TV: barra da meta no número grande de Agendamentos ── */
+    function tvMeta(feito, meta, modo){
+      var bm = document.getElementById('ag-tvbm'), pc = document.getElementById('ag-tvpct'),
+          tx = document.getElementById('ag-tvmeta');
+      if(!bm || !pc || !tx) return;
+      var f = function(v){ return (typeof nBR === 'function') ? nBR(v) : v; };
+      var qual = (modo === 'mes') ? 'do mês' : 'do dia';
+      if(!(meta > 0)){ bm.style.width = '0'; pc.textContent = ''; tx.textContent = 'Meta ' + qual + ' não cadastrada'; return; }
+      var p = Math.round(feito / meta * 100);
+      bm.style.width = Math.min(100, p) + '%';
+      pc.textContent = p + '%';
+      tx.innerHTML = (feito >= meta)
+        ? 'Meta ' + qual + ' batida · <b>' + p + '% da meta</b>'
+        : 'Meta ' + qual + ' ' + f(meta) + ' · faltam ' + f(meta - feito) + ' · <b>falta ' + (100 - p) + '% para concluir</b>';
+    }
+    /* ── "Parabéns pelos X agendamentos": alguém lançou 5 ou mais de uma vez.
+       Só na TV, um de cada vez, e espera a comemoração de meta terminar. ── */
+    var PB_MIN = 5, pbFila = [], pbAtivo = false, ultimaUrl = null;
+    function tvParabens(nome, qtd, uni){
+      if(qtd < PB_MIN || !emTV()) return;
+      pbFila.push({ n:nome, q:qtd, u:uni });
+      if(!pbAtivo) pbProximo();
+    }
+    function pbProximo(){
+      if(tgOcupado){ setTimeout(pbProximo, 1000); return; }
+      var it = pbFila.shift();
+      if(!it){ pbAtivo = false; return; }
+      pbAtivo = true;
+      document.getElementById('tv-pb-v').textContent = it.q;
+      document.getElementById('tv-pb-n').textContent = it.n;
+      document.getElementById('tv-pb-u').textContent = it.u;
+      var el = document.getElementById('tv-pb');
+      el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+      setTimeout(function(){ el.classList.remove('on'); setTimeout(pbProximo, 600); }, 6000);
+    }
     function desenha(dados, modo){
       var unidades = (dados && dados.unidades) || [];
       var comGente = unidades.filter(function(u){ return (u.pessoas || []).length > 0; });
@@ -1410,6 +1632,7 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
         grade.innerHTML = '<div class="ag-vazio">Nenhum lançamento no Hora a Hora hoje.</div>';
         if(!emTV()) palco.style.height = '90px';
         total(0);
+        tvMeta(0, 0, modo);
         primeira = false;
         return [];
       }
@@ -1418,6 +1641,7 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
       comGente.forEach(function(u){ if((u.total||0) > maior) maior = u.total||0; });
 
       var soma = 0;      // o cartao normal: soma todas as unidades
+      var metaTV = 0;    // meta somada das unidades marcadas para a TV
       var somaTV = 0;    // a tela cheia: so as marcadas em "somar no modo tela"
       var ldTV = 0, agLdTV = 0;   // leads e agendamentos das unidades COM leads
       // MANAUS recebe sozinha os leads de MANOA e MANAUS CENTRO: o AGEND GERAL
@@ -1450,17 +1674,24 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
             (cvu === null ? '—' : cvu + '%') + '</span></div>' +
         '</div>';
         var pes = u.pessoas || [];
+        var maxP = 1;
+        pes.forEach(function(p){ if((p.ags || 0) > maxP) maxP = p.ags; });
         var linhas = pes.map(function(p, i){
           var ch = u.unidade + '||' + p.nome;
-          var mudou = (!primeira && anterior[ch] !== undefined && anterior[ch] !== p.ags);
+          var antes = anterior[ch];
+          var mudou = (!primeira && antes !== undefined && antes !== p.ags);
+          var ganhou = mudou ? (p.ags - antes) : 0;
           anterior[ch] = p.ags;
+          if(ganhou >= 5) tvParabens(p.nome, ganhou, u.unidade);
           var cls = [];
           if(i === 0 && p.ags > 0) cls.push('top1');
           if(mudou) cls.push('novo');
           return '<tr' + (cls.length ? ' class="' + cls.join(' ') + '"' : '') + '>' +
                  '<td class="pos">' + (i+1) + '</td>' +
                  '<td class="nome">' + esc(p.nome) + '</td>' +
-                 '<td class="ags ' + (p.ags > 0 ? 'tem' : 'zero') + '">' + p.ags + '</td></tr>';
+                 '<td class="ags ' + (p.ags > 0 ? 'tem' : 'zero') + '">' + p.ags + '</td>' +
+                 (ganhou > 0 ? '<td class="mais">+' + ganhou + '</td>' : '') +
+                 '<td class="bar"><i style="width:' + Math.round((p.ags || 0) / maxP * 100) + '%"></i></td></tr>';
         }).join('');
         var comAg = pes.filter(function(p){ return p.ags > 0; }).length;
         var lider = ((u.total||0) === maior && maior > 0) ? ' lider' : '';
@@ -1496,6 +1727,7 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
         }
 
         var bateu = (meta > 0 && feito >= meta) ? ' bateu' : '';
+        if(u.tv_somar !== false) metaTV += meta;
         return '<div class="ag-uni' + lider + fora + bateu + '" data-uni="' + esc(u.unidade) + '">' +
                  '<div class="ag-uni-h"><span class="nm">' + esc(u.unidade) + '</span>' +
                    '<span class="vn-n">' + (u.total || 0) + '</span></div>' +
@@ -1510,6 +1742,7 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
       }).join('');
 
       total(soma, somaTV, ldTV, agLdTV);
+      tvMeta(somaTV, metaTV, modo);
       primeira = false;
       ajusta();
       return comGente;
@@ -2004,6 +2237,7 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
         var r = await fetch(al.url, ctl ? { signal: ctl.signal } : undefined);
         if(r.ok){
           var dados = await r.json();
+          if(al.url !== ultimaUrl){ anterior = {}; ultimaUrl = al.url; }
           var vistas = desenha(dados, al.modo);
           confereVersao(dados && dados.v);
 
