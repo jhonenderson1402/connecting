@@ -1504,6 +1504,89 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
   @keyframes pbBrilho{ to{ left:120% } }
   @keyframes pbPula{ 0%{ transform:scale(0) rotate(-30deg) } 100%{ transform:none } }
   </style>
+  <style id="ag-normal-igual-tv">
+  /* ══ Agendamentos no Resumo Geral (fora da tela cheia) com as caixas iguais às do Modo TV:
+     Leads · Agend · Conversão no alto, lista com medalha e barrinha, meta no pé,
+     selo META ✓ e brilho verde quando bate. Segue o tema (claro/escuro). ══ */
+  .page-content #ag-card:not(:fullscreen) .ag-uni{
+    padding:0; border-radius:16px; overflow:hidden; position:relative; min-width:0;
+  }
+  .page-content #ag-card:not(:fullscreen) .ag-uni-h{ padding:12px 14px 2px; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni-h .nm{ font-size:14px; font-weight:800; letter-spacing:.01em; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni-h .vn-n{ display:none; }
+
+  /* Leads · Agend · Conversão lado a lado */
+  .page-content #ag-card:not(:fullscreen) .ag-lac{
+    display:grid; order:1; margin:8px 14px 8px; border:0; border-radius:10px; overflow:hidden;
+    background:none; box-shadow:inset 0 0 0 1px var(--vn-linha);
+  }
+  .page-content #ag-card:not(:fullscreen) .ag-lac > div{ align-items:flex-start; padding:5px 9px 6px; min-width:0;
+    overflow:hidden; background:var(--vn-ic); }
+  .page-content #ag-card:not(:fullscreen) .ag-lac > div + div{ border-left:1px solid var(--vn-linha); }
+  .page-content #ag-card:not(:fullscreen) .ag-lac .k,
+  .page-content #ag-card:not(:fullscreen) .ag-lac .v{ max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .page-content #ag-card:not(:fullscreen) .ag-lac .k{ font-size:10px; font-weight:650; letter-spacing:0; text-transform:none;
+    color:var(--vn-suave); }
+  .page-content #ag-card:not(:fullscreen) .ag-lac .v{ font-size:21px; font-weight:800; letter-spacing:-.03em; line-height:1.1;
+    color:var(--fg); }
+  .page-content #ag-card:not(:fullscreen) .ag-lac > div:has(.v.ok){ background:rgba(34,197,94,.14); }
+  .page-content #ag-card:not(:fullscreen) .ag-lac > div:has(.v.no){ background:rgba(239,68,68,.14); }
+  .page-content #ag-card:not(:fullscreen) .ag-lac .v.ok{ color:#4ade80; }
+  .page-content #ag-card:not(:fullscreen) .ag-lac .v.no{ color:#f87171; }
+  body.tema-claro .page-content #ag-card:not(:fullscreen) .ag-lac > div:has(.v.ok){ background:#E9F7F0; }
+  body.tema-claro .page-content #ag-card:not(:fullscreen) .ag-lac > div:has(.v.no){ background:#FDECEC; }
+  body.tema-claro .page-content #ag-card:not(:fullscreen) .ag-lac .v.ok{ color:#16804F; }
+  body.tema-claro .page-content #ag-card:not(:fullscreen) .ag-lac .v.no{ color:#C62828; }
+
+  /* a lista: medalha 1º/2º/3º, barrinha embaixo do nome, até 10 nomes */
+  .page-content #ag-card:not(:fullscreen) .ag-uni table{ display:block; order:2; width:auto; box-sizing:border-box; margin:0; padding:6px 8px 8px;
+    border-top:1px solid var(--vn-linha); }
+  .page-content #ag-card:not(:fullscreen) .ag-uni tbody{ display:flex; flex-direction:column; gap:2px; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni tbody tr{ display:grid; grid-template-columns:22px minmax(0,1fr) auto;
+    align-items:center; gap:8px; padding:4px 8px 5px; border-radius:8px; position:relative; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni tbody tr:nth-child(n+6){ display:grid; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni tbody tr:nth-child(n+11){ display:none; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni tbody td,
+  .page-content #ag-card:not(:fullscreen) .ag-uni tbody tr:first-child td{ padding:0; border:0; border-radius:0;
+    background:none; width:auto; max-width:none; min-width:0; font-size:12.5px; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni td.pos{ width:22px; height:22px; border-radius:7px; display:grid;
+    place-items:center; text-align:center; font-size:11px; font-weight:800; background:var(--vn-ic); color:var(--vn-suave); }
+  .page-content #ag-card:not(:fullscreen) .ag-uni tbody tr:nth-child(1) td.pos{ background:linear-gradient(145deg,#FFDD70,#FFBB00);
+    color:#1A1405; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni tbody tr:nth-child(2) td.pos{ background:var(--vn-md); color:var(--vn-ouro-tx); }
+  .page-content #ag-card:not(:fullscreen) .ag-uni tbody tr:nth-child(3) td.pos{ background:var(--vn-cl); color:var(--vn-ouro-tx); }
+  .page-content #ag-card:not(:fullscreen) .ag-uni td.nome,
+  .page-content #ag-card:not(:fullscreen) .ag-uni tr.top1 td.nome{ font-weight:650; color:var(--fg); }
+  .page-content #ag-card:not(:fullscreen) .ag-uni td.ags,
+  .page-content #ag-card:not(:fullscreen) .ag-uni td.ags.tem{ font-size:13px; font-weight:800; color:var(--fg); }
+  .page-content #ag-card:not(:fullscreen) .ag-uni td.ags.zero{ color:var(--vn-suave); opacity:.6; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni td.bar{ display:block; position:absolute; left:38px; right:8px; bottom:0; height:2px; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni td.bar i{ display:block; height:100%; border-radius:2px; background:var(--vn-md); }
+
+  /* agendamento novo: a linha acende em dourado e o +N sobe */
+  .page-content #ag-card:not(:fullscreen) .ag-uni tr.novo{ animation:tvChega 2.4s cubic-bezier(.2,.8,.2,1); }
+  .page-content #ag-card:not(:fullscreen) .ag-uni tr.novo td{ animation:none; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni td.mais{ display:block; position:absolute; right:38px; top:2px; font-size:12px;
+    font-weight:800; color:var(--vn-ouro-tx); opacity:0; animation:tvSobe 1.6s ease-out; }
+
+  /* meta no pé da caixa */
+  .page-content #ag-card:not(:fullscreen) .ag-meta{ order:3; margin-top:auto; padding:8px 14px 10px;
+    border-top:1px solid var(--vn-linha); background:var(--vn-ic); }
+  .page-content #ag-card:not(:fullscreen) .ag-meta .l{ margin:0 0 6px; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni.bateu .ag-meta{ background:rgba(34,197,94,.13); }
+  body.tema-claro .page-content #ag-card:not(:fullscreen) .ag-uni.bateu .ag-meta{ background:#E9F7F0; }
+  .page-content #ag-card:not(:fullscreen) .vn-leads{ display:none; }
+
+  /* meta batida: selo e a caixa piscando verde */
+  .page-content #ag-card:not(:fullscreen) .ag-uni.bateu .ag-uni-h::after{ content:'META ✓'; position:absolute; top:10px; right:12px;
+    font-size:10.5px; font-weight:800; color:#fff; background:#1F9D62; border-radius:20px; padding:3px 9px; }
+  .page-content #ag-card:not(:fullscreen) .ag-uni.bateu:not(.tg-voando){ border-color:rgba(34,197,94,.55) !important;
+    border-top-color:rgba(34,197,94,.55) !important; animation:agNormBateu 1.6s ease-in-out infinite; }
+  @keyframes agNormBateu{
+    0%,100%{ box-shadow:0 0 0 2px rgba(34,197,94,.35), var(--vn-s1) }
+    50%{ box-shadow:0 0 0 5px rgba(34,197,94,.6), 0 0 30px 6px rgba(34,197,94,.35) }
+  }
+  </style>
   <script>
   /* ── Agendamentos do dia: busca enxuta, ajuste a tela e modo TV ── */
   (function(){
@@ -4316,4 +4399,3 @@ function recomputeTotal(){
 })();
 </script>
 {% endblock %}
-
