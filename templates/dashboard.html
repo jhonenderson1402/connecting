@@ -718,12 +718,128 @@ body.tema-claro .page-content{--vn-ouro-tx:#8F6A00;--vn-cl:#FFF7DB;--vn-md:#FFE9
   display:flex;justify-content:space-between;font-size:11.5px;color:var(--vn-suave)}
 .page-content #ag-card:not(:fullscreen) .vn-leads b{color:var(--vn-azul);font-weight:700}
 
-/* ── Ranking, Líderes e Unidades: só acabamento até as próximas etapas ── */
-.page-content > .card:not(#ag-card):not(:fullscreen){border-radius:16px;border:1px solid var(--vn-linha);box-shadow:var(--vn-s2)}
-.page-content > .card:not(#ag-card):not(:fullscreen) .rank-tv-bt{border-radius:10px;transition:all .18s}
-.page-content .unit-card{border-radius:14px;box-shadow:var(--vn-s1);
-  transition:transform .25s var(--vn-curva),box-shadow .25s,border-color .25s}
-.page-content .unit-card:hover{transform:translateY(-3px);box-shadow:var(--vn-s3);border-color:rgba(255,187,0,.4)}
+/* ── Ranking: cartão com abas "Por unidade" e "Rank geral" (fora da tela cheia) ── */
+.vn-abas,.vn-sub{display:none}
+.page-content > .card:not(#ag-card):not(:fullscreen){padding:0;border-radius:16px;border:1px solid var(--vn-linha);
+  background:var(--vn-papel);box-shadow:var(--vn-s2)}
+.page-content > .card:not(#ag-card):not(:fullscreen) > .card-header{margin:0;padding:16px 20px;gap:12px;border-bottom:1px solid var(--vn-linha)}
+.page-content > .card:not(#ag-card):not(:fullscreen) .vn-ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;
+  background:var(--vn-cl);color:var(--vn-ouro-tx);flex:none}
+.page-content > .card:not(#ag-card):not(:fullscreen) .vn-ic svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.page-content > .card:not(#ag-card):not(:fullscreen) .card-title{font-size:16px;font-weight:720}
+.page-content > .card:not(:fullscreen) .vn-sub{display:inline;font-size:12.5px;color:var(--vn-suave)}
+.page-content #rank-card:not(:fullscreen) .rank-tv-bt{width:34px;height:34px;border-radius:9px;background:var(--vn-papel);
+  border:1px solid var(--vn-linha);box-shadow:var(--vn-s1);transition:transform .15s,box-shadow .2s,border-color .2s}
+.page-content #rank-card:not(:fullscreen) .rank-tv-bt:hover{transform:translateY(-1px);box-shadow:var(--vn-s2)}
+.page-content #rank-card:not(:fullscreen) #rank-col-btn{height:34px !important;border-radius:9px !important;padding:0 12px !important;
+  font-size:12.5px !important;background:var(--vn-papel) !important;box-shadow:var(--vn-s1)}
+
+/* as abas, com profundidade */
+.page-content #rank-card:not(:fullscreen) .vn-abas{display:flex;gap:4px;padding:16px 26px 0;position:relative;z-index:2}
+.vn-aba{position:relative;border:1px solid transparent;border-bottom:none;background:var(--vn-ic);color:var(--vn-suave);
+  padding:11px 18px 12px;border-radius:12px 12px 0 0;cursor:pointer;font:inherit;font-weight:650;font-size:13.5px;
+  display:flex;align-items:center;gap:8px;transform:translateY(4px);box-shadow:inset 0 -6px 8px -8px rgba(0,0,0,.45);
+  transition:transform .28s var(--vn-curva),background .2s,color .2s,box-shadow .28s}
+.vn-aba:hover{color:var(--fg);transform:translateY(2px)}
+.vn-aba .q{font-size:11px;font-weight:700;background:var(--vn-papel);color:var(--vn-suave);border-radius:20px;padding:1px 7px}
+.vn-aba.on{background:var(--vn-papel);color:var(--fg);border-color:var(--vn-linha);transform:translateY(1px);
+  box-shadow:0 -8px 18px -10px rgba(0,0,0,.4)}
+.vn-aba.on::before{content:'';position:absolute;left:12px;right:12px;top:-1px;height:3px;border-radius:0 0 3px 3px;
+  background:linear-gradient(90deg,#FFD54F,#FFBB00)}
+.vn-aba.on::after{content:'';position:absolute;left:0;right:0;bottom:-2px;height:4px;background:var(--vn-papel)}
+.vn-aba.on .q{background:var(--vn-cl);color:var(--vn-ouro-tx)}
+body.tema-claro .vn-aba{background:#E8EBF0;box-shadow:inset 0 -6px 8px -8px rgba(30,36,50,.35)}
+body.tema-claro .vn-aba.on{background:#fff;box-shadow:0 -8px 18px -10px rgba(30,36,50,.28)}
+
+/* o painel embaixo das abas */
+.page-content #rank-card:not(:fullscreen) #ranking-grid{margin:0 20px 20px;padding:16px;border:1px solid var(--vn-linha);border-radius:14px;
+  background:var(--vn-papel);box-shadow:var(--vn-s3);position:relative;z-index:1;gap:12px !important;
+  animation:vnAparece .35s ease}
+.page-content #rank-card:not(:fullscreen):not(.vn-geral) #rank-geral-box{display:none !important}
+.page-content #rank-card.vn-geral:not(:fullscreen) .rank-unit-box:not(#rank-geral-box){display:none !important}
+.page-content #rank-card.vn-geral:not(:fullscreen) #ranking-grid{grid-template-columns:1fr !important}
+/* caixa sem ninguém não ocupa espaço */
+.page-content #rank-card:not(:fullscreen) .rank-unit-box:has(> .no-data){display:none !important}
+
+/* cada caixa de unidade */
+.page-content #rank-card:not(:fullscreen) .rank-unit-box{border:1px solid var(--vn-linha) !important;border-radius:12px !important;
+  background:var(--vn-papel) !important;box-shadow:var(--vn-s1);transition:box-shadow .2s,border-color .2s}
+.page-content #rank-card:not(:fullscreen) .rank-unit-box:hover{box-shadow:var(--vn-s2);border-color:rgba(255,187,0,.35) !important}
+.page-content #rank-card:not(:fullscreen) .rank-unit-title{font-size:12.5px !important;font-weight:750 !important;letter-spacing:.02em;
+  color:var(--fg) !important;padding:10px 12px !important;background:var(--vn-ic)}
+.page-content #rank-card:not(:fullscreen) #rank-geral-box .rank-unit-title{color:var(--vn-ouro-tx) !important;background:var(--vn-cl)}
+.page-content #rank-card:not(:fullscreen) .rank-header-row{display:grid;gap:8px !important;padding:7px 12px !important}
+.page-content #rank-card:not(:fullscreen) .rank-header-row span{font-size:9.5px !important;font-weight:700;letter-spacing:.04em;color:var(--vn-suave) !important}
+.page-content #rank-card:not(:fullscreen) .rank-row{gap:8px !important;padding:6px 12px !important;border-top:1px solid var(--vn-linha) !important}
+.page-content #rank-card:not(:fullscreen) .rank-header-row + .rank-row{border-top:0 !important}
+.page-content #rank-card:not(:fullscreen) .rank-row:nth-of-type(even){background:transparent}
+.page-content #rank-card:not(:fullscreen) .rank-row:hover{background:var(--vn-hover)}
+.page-content #rank-card:not(:fullscreen) .rank-name{font-size:12.5px !important;font-weight:500 !important;color:var(--fg) !important}
+.page-content #rank-card:not(:fullscreen) .rank-ag,
+.page-content #rank-card:not(:fullscreen) .rank-creal{font-size:12.5px !important;font-weight:800 !important}
+.page-content #rank-card:not(:fullscreen) .rank-leads,.page-content #rank-card:not(:fullscreen) .rank-comp,
+.page-content #rank-card:not(:fullscreen) .rank-vendas,.page-content #rank-card:not(:fullscreen) .rank-conv,
+.page-content #rank-card:not(:fullscreen) .rank-pun{font-size:11.5px !important}
+/* posição vira medalha: 1º ouro, 2º e 3º dourado mais claro */
+.page-content #rank-card:not(:fullscreen) .rank-pos{width:20px;height:20px;border-radius:6px;display:grid !important;place-items:center;
+  font-size:10px !important;font-weight:800 !important;background:var(--vn-ic);color:var(--vn-suave) !important}
+.page-content #rank-card:not(:fullscreen) .rank-unit-box > .rank-row:nth-child(3) .rank-pos{background:linear-gradient(145deg,#FFDD70,#FFBB00);color:#1A1405 !important;
+  box-shadow:0 4px 10px -5px rgba(255,187,0,.8)}
+.page-content #rank-card:not(:fullscreen) .rank-unit-box > .rank-row:nth-child(4) .rank-pos{background:var(--vn-md);color:var(--vn-ouro-tx) !important}
+.page-content #rank-card:not(:fullscreen) .rank-unit-box > .rank-row:nth-child(5) .rank-pos{background:var(--vn-cl);color:var(--vn-ouro-tx) !important}
+.page-content #rank-card.vn-geral:not(:fullscreen) #rank-geral-box .rank-name{font-size:13.5px !important}
+.page-content #rank-card.vn-geral:not(:fullscreen) #rank-geral-box .rank-row{padding:8px 14px !important}
+.page-content #rank-card.vn-geral:not(:fullscreen) #rank-geral-box .rank-header-row span{overflow:visible !important}
+
+/* ── Ranking de líderes: um cartão por líder ── */
+.vn-lideres{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;padding:18px 20px 20px}
+.vn-lider{display:flex;gap:14px;align-items:center;border:1px solid var(--vn-linha);border-radius:14px;padding:14px;
+  background:var(--vn-papel);box-shadow:var(--vn-s1);transition:transform .2s var(--vn-curva),box-shadow .2s,border-color .2s}
+.vn-lider:hover{transform:translateY(-2px);box-shadow:var(--vn-s2);border-color:rgba(255,187,0,.35)}
+.vn-lider .av{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:14px;font-weight:800;
+  background:var(--vn-ic);color:var(--vn-suave)}
+.vn-lider.l1 .av{background:linear-gradient(145deg,#FFDD70,#FFBB00);color:#1A1405;box-shadow:0 6px 14px -6px rgba(255,187,0,.7)}
+.vn-lider .info{flex:1;min-width:0}
+.vn-lider .info > b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vn-lider .u{font-size:12px;color:var(--vn-suave)}
+.vn-lider .nums{display:flex;gap:14px;margin-top:8px;font-size:11.5px;color:var(--vn-suave)}
+.vn-lider .nums strong{display:block;font-size:16px;color:var(--fg);font-variant-numeric:tabular-nums}
+.vn-lider .nums strong.cv{color:var(--vn-ouro-tx)}
+.page-content #leader-ranking > .no-data{padding:26px 20px !important}
+
+/* ── Unidades ── */
+.vn-sec-tit{font-size:16px;font-weight:720;margin:4px 0 14px;display:flex;align-items:baseline;gap:8px;color:var(--fg)}
+.vn-sec-tit small{font-size:12.5px;font-weight:500;color:var(--vn-suave)}
+.page-content .units-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.page-content .unit-card.vn-ucard{background:var(--vn-papel);border:1px solid var(--vn-linha);border-radius:16px;padding:18px;
+  box-shadow:var(--vn-s1);position:relative;overflow:hidden;transition:transform .25s var(--vn-curva),box-shadow .25s,border-color .2s}
+.vn-ucard::after{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#FFD54F,#FFBB00);
+  transform:scaleX(0);transform-origin:left;transition:transform .35s var(--vn-curva)}
+.page-content .unit-card.vn-ucard:hover{transform:translateY(-4px);box-shadow:var(--vn-s3);border-color:rgba(255,187,0,.45)}
+.vn-ucard:hover::after{transform:scaleX(1)}
+.vn-ucard .ucard-cab{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.vn-ucard .ucard-cab .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--vn-cl);color:var(--vn-ouro-tx);flex:none}
+.vn-ucard .ucard-cab .ic svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.vn-ucard .ucard-cab .uf{display:block;width:18px;height:18px;background:currentColor}
+.vn-ucard .ucard-cab b{font-size:15px;font-weight:750;display:block}
+.vn-ucard .ucard-cab .ld{font-size:12px;color:var(--vn-suave)}
+.vn-ucard .ucard-cab .abrir{margin-left:auto;font-size:12px;font-weight:650;color:var(--vn-ouro-tx);opacity:0;transform:translateX(-6px);
+  transition:all .25s var(--vn-curva);white-space:nowrap}
+.vn-ucard:hover .ucard-cab .abrir{opacity:1;transform:none}
+.vn-ucard .quatro{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.vn-ucard .quatro > div{background:var(--vn-ic);border-radius:10px;padding:9px 6px;text-align:center}
+.vn-ucard .quatro b{display:block;font-size:17px;font-weight:780;font-variant-numeric:tabular-nums;color:var(--fg)}
+.vn-ucard .quatro span{font-size:10.5px;color:var(--vn-suave)}
+.vn-ucard .quatro .cv{background:var(--vn-cl)}
+.vn-ucard .quatro .cv b{color:var(--vn-ouro-tx)}
+.vn-ucard .rels{display:grid;gap:7px}
+.vn-ucard .rel-l{display:grid;grid-template-columns:110px 1fr 40px;gap:10px;align-items:center;font-size:12px;color:var(--vn-suave)}
+.vn-ucard .rel-l .barra{height:6px;border-radius:6px;background:var(--vn-ic);overflow:hidden}
+.vn-ucard .rel-l .barra i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#FFD966,#FFBB00);transition:width .6s var(--vn-curva)}
+.vn-ucard .rel-l b{text-align:right;color:var(--fg);font-variant-numeric:tabular-nums}
+.vn-ucard .diff{margin-top:12px;padding-top:10px;border-top:1px dashed var(--vn-linha);display:flex;justify-content:space-between;
+  font-size:12px;color:var(--vn-suave)}
+.vn-ucard .diff b{color:var(--fg);font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.page-content .vn-funil,.page-content #ag-card{animation:none}}
 </style>
 <div class="page-content">
@@ -1892,8 +2008,9 @@ if(!melhor || e > melhor.e + 0.001 || (!tv && e >= melhor.e - 0.001)) melhor = {
   </script>
   <div class="card" id="rank-card">
     <div class="card-header">
-      <span>🏅</span>
-      <h2 class="card-title">Ranking por Unidade</h2>
+      <span class="vn-ic"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/></svg></span>
+      <h2 class="card-title">Ranking</h2>
+      <span class="vn-sub">quem mais agendou no período</span>
       <span style="margin-left:auto;font-size:11px;color:var(--muted-fg)" id="rank-periodo"></span>
       <!-- seletores antigos mantidos ocultos: o ranking agora segue o filtro do topo -->
       <div style="display:none">
@@ -1905,6 +2022,12 @@ if(!melhor || e > melhor.e + 0.001 || (!tv && e >= melhor.e - 0.001)) melhor = {
               title="Tela cheia — unidades">⛶</button>
       <button class="rank-tv-bt" onclick="rankModoTV('geral')"
               title="Tela cheia — Rank Geral">🏆</button>
+    </div>
+
+    <!-- abas do visual novo (somem na tela cheia) -->
+    <div class="vn-abas" id="vn-rank-abas">
+      <button type="button" class="vn-aba on" data-aba="uni">Por unidade <span class="q" id="vn-q-uni">0</span></button>
+      <button type="button" class="vn-aba" data-aba="geral">Rank geral <span class="q" id="vn-q-geral">0</span></button>
     </div>
 
     <!-- cabecalho do modo TV (so aparece em tela cheia) -->
@@ -2384,11 +2507,41 @@ if(!melhor || e > melhor.e + 0.001 || (!tv && e >= melhor.e - 0.001)) melhor = {
     periodo();
   })();
   </script>
+  <script>
+  /* ── Abas do Ranking (visual novo) ──
+     Só troca uma classe no cartão: o CSS mostra as caixas das unidades ou a
+     caixa do Rank Geral. Na tela cheia as abas somem e a TV segue igual. */
+  (function(){
+    var card = document.getElementById('rank-card');
+    var abas = document.getElementById('vn-rank-abas');
+    var grid = document.getElementById('ranking-grid');
+    if(!card || !abas || !grid) return;
+    abas.addEventListener('click', function(e){
+      var b = e.target.closest('.vn-aba');
+      if(!b) return;
+      [].forEach.call(abas.querySelectorAll('.vn-aba'), function(x){ x.classList.toggle('on', x === b); });
+      card.classList.toggle('vn-geral', b.getAttribute('data-aba') === 'geral');
+    });
+    // os números das abas: unidades com gente e pessoas no Rank Geral
+    function conta(){
+      var uni = [].filter.call(grid.querySelectorAll('.rank-unit-box'), function(x){
+        return x.id !== 'rank-geral-box' && x.querySelector('.rank-row');
+      }).length;
+      var geral = grid.querySelectorAll('#rank-geral-box .rank-row').length;
+      var a = document.getElementById('vn-q-uni'), g = document.getElementById('vn-q-geral');
+      if(a) a.textContent = uni;
+      if(g) g.textContent = geral;
+    }
+    try{ new MutationObserver(conta).observe(grid, {childList:true}); }catch(e){}
+    conta();
+  })();
+  </script>
   <!-- Ranking de Líderes -->
   <div class="card">
     <div class="card-header">
-      <span>👑</span>
-      <h2 class="card-title">Ranking de Líderes</h2>
+      <span class="vn-ic"><svg viewBox="0 0 24 24"><path d="m3 7 4.5 4L12 4l4.5 7L21 7l-2 12H5L3 7Z"/></svg></span>
+      <h2 class="card-title">Ranking de líderes</h2>
+      <span class="vn-sub">a líder conta na unidade onde o agendamento foi feito</span>
     </div>
     <div id="leader-ranking">
       <div class="loading">Carregando...</div>
@@ -2397,7 +2550,7 @@ if(!melhor || e > melhor.e + 0.001 || (!tv && e >= melhor.e - 0.001)) melhor = {
 
   <!-- Unidades -->
   <div>
-    <h2 class="section-title">UNIDADES</h2>
+    <h3 class="vn-sec-tit">Unidades <small>clique para abrir o Hora a hora</small></h3>
     <div class="units-grid" id="units-grid">
       <div class="loading">Carregando...</div>
     </div>
@@ -2790,30 +2943,32 @@ function renderUnitsGrid() {
     const leader = appts.length>0?(appts[appts.length-1].leader||''):'';
 
     const card = document.createElement('a');
-    card.className = 'unit-card';
+    card.className = 'unit-card vn-ucard';
     card.href = '/unit/' + encodeURIComponent(unit);
     const _uf = {'PARÁ':'PA','MANAUS':'AM','MANOA':'AM','MANAUS CENTRO':'AM','SÃO LUIZ':'MA','FORTALEZA':'CE','RONDONIA':'RO'}[unit];
+    const _n = v => (typeof nBR === 'function') ? nBR(v) : v;
+    const _w = v => Math.max(0, Math.min(100, v));
+    const _ic = _uf
+      ? '<span class="uf" style="-webkit-mask:url(/static/'+_uf+'.svg) center/contain no-repeat;mask:url(/static/'+_uf+'.svg) center/contain no-repeat"></span>'
+      : '<svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M10 21v-5h4v5"/></svg>';
     card.innerHTML = `
-      <div class="unit-card-header">
-        <div class="unit-icon-wrap">${_uf ? '<span style="display:inline-block;width:20px;height:20px;background:var(--primary);-webkit-mask:url(/static/'+_uf+'.svg) center/contain no-repeat;mask:url(/static/'+_uf+'.svg) center/contain no-repeat"></span>' : '<span>🏢</span>'}</div>
-        <div>
-          <div class="unit-name">${unit}</div>
-          ${leader?`<div class="unit-leader">Líder: ${leader}</div>`:''}
-        </div>
-        <span class="unit-arrow">→</span>
+      <div class="ucard-cab">
+        <span class="ic">${_ic}</span>
+        <div><b>${unit}</b><span class="ld">${leader ? 'Líder: ' + leader : '&nbsp;'}</span></div>
+        <span class="abrir">Abrir ›</span>
       </div>
-      <div class="unit-stats">
-        <div class="unit-stat"><div class="unit-stat-val blue">${leads}</div><div class="unit-stat-lbl">Leads</div></div>
-        <div class="unit-stat"><div class="unit-stat-val primary">${ag}</div><div class="unit-stat-lbl">Agendamentos</div></div>
-        <div class="unit-stat"><div class="unit-stat-val green">${comp}</div><div class="unit-stat-lbl">Comparecimentos</div></div>
-        <div class="unit-stat"><div class="unit-stat-val yellow">${conv}%</div><div class="unit-stat-lbl">Conversão</div></div>
+      <div class="quatro">
+        <div><b>${_n(leads)}</b><span>Leads</span></div>
+        <div><b>${_n(ag)}</b><span>Agend.</span></div>
+        <div><b>${_n(comp)}</b><span>Compar.</span></div>
+        <div class="cv"><b>${conv}%</b><span>Conversão</span></div>
       </div>
-      <div class="unit-stats" style="margin-top:8px">
-        <div class="unit-stat"><div class="unit-stat-val blue">${leadsXags}%</div><div class="unit-stat-lbl">Leads × Agend.</div></div>
-        <div class="unit-stat"><div class="unit-stat-val primary">${leadsXcomp}%</div><div class="unit-stat-lbl">Leads × Compar.</div></div>
-        <div class="unit-stat"><div class="unit-stat-val green">${agsXcomp}%</div><div class="unit-stat-lbl">Agend. × Compar.</div></div>
-        <div class="unit-stat"><div class="unit-stat-val yellow">${diff}</div><div class="unit-stat-lbl">Diff (entrou − saiu)</div></div>
+      <div class="rels">
+        <div class="rel-l"><span>Leads × Agend.</span><div class="barra"><i style="width:${_w(leadsXags)}%"></i></div><b>${leadsXags}%</b></div>
+        <div class="rel-l"><span>Leads × Compar.</span><div class="barra"><i style="width:${_w(leadsXcomp)}%"></i></div><b>${leadsXcomp}%</b></div>
+        <div class="rel-l"><span>Agend. × Compar.</span><div class="barra"><i style="width:${_w(agsXcomp)}%"></i></div><b>${agsXcomp}%</b></div>
       </div>
+      <div class="diff"><span>Diferença (entrou − saiu)</span><b>${_n(diff)}</b></div>
       `;
     grid.appendChild(card);
   });
@@ -2943,41 +3098,27 @@ function renderLeaderRanking() {
   const hasAny = UNITS.some(u => Object.keys(unitLeaderMap[u]).length > 0);
   if (!hasAny) { el.innerHTML = '<p class="no-data">Sem dados de líderes no período.</p>'; return; }
 
-  el.innerHTML = `<div class="units-ranking-grid">` + UNITS.map(unit => {
-    const leaders = Object.entries(unitLeaderMap[unit])
-      .map(([name,d]) => {
-        // Soma os leads das pessoas (nomes únicos) que aparecem sob esse líder
-        let leads = 0;
-        const nameSet = leaderNames[unit][name];
-        if (nameSet) nameSet.forEach(nm => { leads += Number(leadsPorTmkDash[nm])||0; });
-        return {name, leads, ...d};
-      })
-      .sort((a,b) => b.ag - a.ag);
-
-    const rows = leaders.map((l,i) => {
-      const conv = l.ag > 0 ? Math.round((l.comp/l.ag)*100) : 0;
-      const cc = conv>=50?'#22c55e':conv>=40?'#fbbf24':conv>0?'#ef4444':'#3f3f46';
-      const z = v => (Number(v)||0)===0 ? ' rank-zero' : '';
-      return `<div class="rank-row${i<3?' pod':''}">
-        <span class="rank-pos">${i+1}</span>
-        <span class="rank-name" title="${l.name}">${l.name}</span>
-        <span class="rank-leads${z(l.leads)}">${l.leads}</span>
-        <span class="rank-ag${z(l.ag)}">${l.ag}</span>
-        <span class="rank-comp${z(l.comp)}">${l.comp}</span>
-        <span class="rank-vendas${z(l.vendas)}">${l.vendas||0}</span>
-        <span class="rank-conv" style="color:${cc}">${conv}%</span>
-      </div>`;
-    }).join('');
-
-    return `<div class="rank-unit-box">
-      <div class="rank-unit-title">${unit}</div>
-      ${leaders.length === 0 ? '<p class="no-data">Sem dados</p>' : `
-      <div class="rank-header-row leader-header">
-      <span>LÍDER</span><span>LDS</span><span>AGD</span><span>CMP</span><span>VND</span><span>CNV</span>
-      </div>${rows}`}
+  // visual novo: todas as líderes num lugar só, da que mais agendou para a que menos
+  const _todos = [];
+  UNITS.forEach(unit => {
+    Object.entries(unitLeaderMap[unit]).forEach(([name, d]) => {
+      let leads = 0;
+      const nameSet = leaderNames[unit][name];
+      if (nameSet) nameSet.forEach(nm => { leads += Number(leadsPorTmkDash[nm])||0; });
+      _todos.push({name, unit, leads, ag:d.ag, comp:d.comp});
+    });
+  });
+  _todos.sort((a,b) => b.ag - a.ag);
+  el.innerHTML = '<div class="vn-lideres">' + _todos.map((l,i) => {
+    const conv = l.ag > 0 ? Math.round((l.comp/l.ag)*100) : 0;
+    const ini  = String(l.name).split(/\s+/).filter(Boolean).map(p => p[0]).join('').slice(0,2);
+    return `<div class="vn-lider${i===0?' l1':''}">
+      <div class="av">${ini}</div>
+      <div class="info"><b title="${l.name}">${i+1}º · ${l.name}</b><span class="u">${l.unit}</span>
+        <div class="nums"><span><strong>${l.leads}</strong>leads</span><span><strong>${l.ag}</strong>agend.</span>
+          <span><strong>${l.comp}</strong>comp.</span><span><strong class="cv">${conv}%</strong>conversão</span></div></div>
     </div>`;
-  }).join('') + `</div>`;
-}
+  }).join('') + '</div>';}
 
 // ══════════════ EXTRAIR DADOS ══════════════
 let extractData = null;  // guarda os dados do período atual para download
