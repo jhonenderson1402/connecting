@@ -590,77 +590,141 @@ if(document.readyState==="loading") document.addEventListener("DOMContentLoaded"
 .rank-row { grid-template-columns: 1.5rem 1fr 3.5rem 3.5rem 3.5rem 3.5rem !important; }
 .rank-leads { font-size: 11px; font-weight: 700; text-align: center; color: #3d82f6; }
 </style>
-<style id="visual-novo">/* ══ Resumo Geral: visual novo (só aparência; Modo TV e TV do Ranking não mudam) ══ */
-.page-content .page-header{align-items:flex-end}
-.page-content .page-title{font-size:26px;font-weight:800;letter-spacing:-.02em}
-.page-content .page-subtitle{font-size:12.5px;opacity:.75;margin-top:3px}
-.page-content .filter-label{font-size:10px;font-weight:700;letter-spacing:.12em}
-.page-content .extract-btn{height:38px;padding:0 16px;border-radius:10px;color:#1A1405;
-  background:linear-gradient(180deg,#FFD54F,#FFBB00);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -10px rgba(255,187,0,.85);
-  transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .2s,filter .15s}
-.page-content .extract-btn:hover{transform:translateY(-2px);filter:brightness(1.05);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 14px 24px -10px rgba(255,187,0,.95)}
-.page-content .extract-btn:active{transform:translateY(0) scale(.98)}
-
-/* cartões de números: entram subindo, um depois do outro */
-.page-content .stats-grid{gap:14px}
-.page-content .stat-card{position:relative;border-radius:14px;padding:18px 20px;
-  background:linear-gradient(180deg,#17181D,#121317);border:1px solid #24262D;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 2px 4px rgba(0,0,0,.25),0 16px 32px -20px rgba(0,0,0,.9);
-  transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s;
-  animation:vnSobe .55s cubic-bezier(.2,.8,.2,1) backwards}
-.page-content .stat-card:nth-child(2){animation-delay:.06s}
-.page-content .stat-card:nth-child(3){animation-delay:.12s}
-.page-content .stat-card:nth-child(4){animation-delay:.18s}
+<style id="visual-novo">/* ══ Resumo Geral: visual novo — etapa 1 (topo, números e Agendamentos do dia)
+   Só aparência. Tudo do cartão de agendamentos vale FORA da tela cheia:
+   o Modo TV e a TV do Ranking continuam exatamente como eram. ══ */
+.page-content{--vn-papel:var(--card);--vn-linha:var(--border);--vn-suave:var(--muted-fg);--vn-ouro:#FFBB00;--vn-ouro-tx:#FFC933;
+  --vn-cl:rgba(255,187,0,.10);--vn-md:rgba(255,187,0,.18);--vn-ic:rgba(255,255,255,.05);--vn-hover:rgba(255,187,0,.035);
+  --vn-verde:#22c55e;--vn-azul:#6EA0FF;--vn-fim1:rgba(255,187,0,.16);--vn-fim2:rgba(255,187,0,.05);
+  --vn-s1:0 1px 2px rgba(0,0,0,.30);--vn-s2:0 2px 4px rgba(0,0,0,.25),0 10px 24px -8px rgba(0,0,0,.6);
+  --vn-s3:0 4px 10px rgba(0,0,0,.30),0 24px 46px -12px rgba(0,0,0,.75);--vn-curva:cubic-bezier(.2,.8,.2,1)}
+body.tema-claro .page-content{--vn-ouro-tx:#8F6A00;--vn-cl:#FFF7DB;--vn-md:#FFE9A8;--vn-ic:#F1F3F6;--vn-hover:#FFFDF5;
+  --vn-verde:#1F9D62;--vn-azul:#2F6FE4;--vn-fim1:#FFF9E6;--vn-fim2:#FFF0C7;
+  --vn-s1:0 1px 2px rgba(30,36,50,.06),0 1px 1px rgba(30,36,50,.04);--vn-s2:0 2px 4px rgba(30,36,50,.05),0 8px 20px -6px rgba(30,36,50,.12);
+  --vn-s3:0 4px 10px rgba(30,36,50,.06),0 22px 44px -12px rgba(30,36,50,.22)}
 @keyframes vnSobe{from{opacity:0;transform:translateY(10px)}}
-.page-content .stat-card:hover{transform:translateY(-3px);border-color:rgba(255,187,0,.35);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 22px 40px -20px rgba(0,0,0,.95),0 0 0 1px rgba(255,187,0,.1)}
-.page-content .stat-icon{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-size:19px;
-  background:rgba(255,187,0,.10);box-shadow:inset 0 0 0 1px rgba(255,187,0,.22)}
-.page-content .stat-value{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.page-content .stat-label{font-size:11.5px;font-weight:600;opacity:.7}
-.page-content .stat-card:nth-child(4){background:linear-gradient(135deg,rgba(255,187,0,.16),rgba(255,187,0,.04));
-  border-color:rgba(255,187,0,.4)}
-.page-content .stat-card:nth-child(4) .stat-value{color:#FFC933}
-.page-content .stat-card:nth-child(4) .stat-icon{background:linear-gradient(145deg,#FFD54F,#FFBB00);box-shadow:0 6px 14px -6px rgba(255,187,0,.8)}
+@keyframes vnAparece{from{opacity:0}}
 
-/* cartões grandes (Agendamentos do dia, Ranking, Líderes) — só fora da tela cheia */
-.page-content > .card:not(:fullscreen){border-radius:16px;border:1px solid #24262D;
-  background:linear-gradient(180deg,#141519,#111216);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 2px 4px rgba(0,0,0,.25),0 22px 44px -26px rgba(0,0,0,.95)}
-.page-content > .card:not(:fullscreen) > .card-header{border-bottom:1px solid #23252C}
-.page-content > .card:not(:fullscreen) .card-title{font-weight:800;letter-spacing:-.01em}
-.page-content #ag-card:not(:fullscreen) .card-header .ag-tot{border-radius:10px;box-shadow:0 6px 14px -10px rgba(0,0,0,.8)}
-.page-content > .card:not(:fullscreen) .ag-tv,
-.page-content > .card:not(:fullscreen) .rank-tv-bt{border-radius:10px;transition:all .18s}
-.page-content > .card:not(:fullscreen) .ag-tv:hover,
-.page-content > .card:not(:fullscreen) .rank-tv-bt:hover{transform:translateY(-1px);box-shadow:0 8px 16px -8px rgba(255,187,0,.7)}
-.page-content #ag-card:not(:fullscreen) .ag-uni{
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 10px 22px -16px rgba(0,0,0,.95);transition:border-color .2s,box-shadow .2s}
-.page-content #ag-card:not(:fullscreen) .ag-uni:hover{border-color:rgba(255,187,0,.35);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 14px 26px -14px rgba(255,187,0,.35)}
-.page-content > .card:not(:fullscreen) .rank-unit-box{border-radius:10px;transition:border-color .2s,box-shadow .2s}
-.page-content > .card:not(:fullscreen) .rank-unit-box:hover{border-color:rgba(255,187,0,.3);box-shadow:0 12px 24px -16px rgba(0,0,0,.9)}
+/* ── topo: título, frase do período e filtros à direita ── */
+.page-content .page-header{align-items:flex-end;gap:20px}
+.page-content .page-title{font-size:28px;font-weight:750;letter-spacing:-.02em;line-height:1.1}
+.page-content .page-subtitle{font-size:13.5px;margin-top:6px;text-transform:none}
+.page-content .page-header .filter-bar{gap:10px}
+.page-content .page-header .filter-group{gap:5px}
+.page-content .page-header .filter-label{font-size:11.5px;font-weight:600;letter-spacing:0;margin-left:2px}
+.page-content .page-header .cdd-bt{height:38px;min-width:150px;border-radius:10px;padding:0 32px 0 27px;font-size:13.5px;font-weight:600;
+  background:var(--vn-papel);border:1px solid var(--vn-linha);color:var(--fg);box-shadow:var(--vn-s1);
+  transition:border-color .2s,box-shadow .2s}
+.page-content .page-header .cdd-bt::before{content:'';position:absolute;left:13px;top:50%;width:7px;height:7px;margin-top:-3.5px;
+  border-radius:50%;background:var(--vn-ouro)}
+.page-content .page-header .cdd-bt.tem{color:var(--fg);background:var(--vn-papel);border-color:var(--vn-linha)}
+.page-content .page-header .cdd-bt:hover{box-shadow:var(--vn-s2)}
+.page-content .page-header .cdd-bt.open{border-color:var(--vn-ouro);box-shadow:0 0 0 4px rgba(255,187,0,.14),var(--vn-s2)}
+.page-content .extract-btn{height:38px;padding:0 15px;border-radius:10px;color:#1A1405;display:inline-flex;align-items:center;gap:7px;
+  background:linear-gradient(180deg,#FFCB2E,#FFBB00);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 6px 16px -6px rgba(255,187,0,.6);
+  transition:transform .18s var(--vn-curva),box-shadow .2s,filter .15s}
+.page-content .extract-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.page-content .extract-btn:hover{transform:translateY(-1px);filter:brightness(1.04);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 22px -8px rgba(255,187,0,.75)}
 
-/* cartões das unidades, no fim da página */
-.page-content .unit-card{border-radius:14px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 14px 30px -20px rgba(0,0,0,.9);
-  transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s}
-.page-content .unit-card:hover{transform:translateY(-3px);border-color:rgba(255,187,0,.35);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 22px 40px -20px rgba(0,0,0,.95)}
+/* ── os quatro números ligados, como o caminho do lead ── */
+.page-content .vn-funil{display:grid;grid-template-columns:repeat(4,1fr);background:var(--vn-papel);border:1px solid var(--vn-linha);
+  border-radius:16px;box-shadow:var(--vn-s2);overflow:hidden;animation:vnSobe .5s var(--vn-curva) backwards}
+.vn-funil .etapa{position:relative;padding:20px 22px 18px 24px;transition:background .2s}
+.vn-funil .etapa:hover{background:var(--vn-hover)}
+.vn-funil .etapa + .etapa{border-left:1px solid var(--vn-linha)}
+.vn-funil .etapa + .etapa::before{content:'';position:absolute;left:-12px;top:50%;width:22px;height:22px;margin-top:-11px;
+  background:var(--vn-papel);border-top:1px solid var(--vn-linha);border-right:1px solid var(--vn-linha);transform:rotate(45deg);z-index:1}
+.vn-funil .rot{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--vn-suave)}
+.vn-funil .rot i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--vn-ic);color:var(--vn-suave)}
+.vn-funil .rot i svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.vn-funil .val{font-size:32px;font-weight:780;letter-spacing:-.02em;margin-top:10px;line-height:1;font-variant-numeric:tabular-nums;color:var(--fg)}
+.vn-funil .rel{margin-top:9px;font-size:12px;color:var(--vn-suave)}
+.vn-funil .rel b{color:var(--vn-ouro-tx)}
+.vn-funil .etapa.fim{background:linear-gradient(160deg,var(--vn-fim1),var(--vn-fim2))}
+.vn-funil .etapa.fim .rot i{background:var(--vn-ouro);color:#1A1405;box-shadow:0 5px 12px -5px rgba(255,187,0,.7)}
+.vn-funil .etapa.fim .val{color:var(--vn-ouro-tx)}
 
-/* tema claro (botão do sistema) */
-body.tema-claro .page-content .stat-card{background:#fff;border-color:#E6E8EC;
-  box-shadow:0 1px 2px rgba(30,36,50,.05),0 14px 30px -22px rgba(30,36,50,.35)}
-body.tema-claro .page-content .stat-card:nth-child(4){background:linear-gradient(135deg,#FFF6DA,#FFFDF5);border-color:#FFE08A}
-body.tema-claro .page-content .stat-card:nth-child(4) .stat-value{color:#8F6A00}
-body.tema-claro .page-content > .card:not(:fullscreen){background:#fff;border-color:#E6E8EC;
-  box-shadow:0 1px 2px rgba(30,36,50,.05),0 18px 40px -26px rgba(30,36,50,.35)}
-body.tema-claro .page-content > .card:not(:fullscreen) > .card-header{border-bottom-color:#EEF0F3}
-body.tema-claro .page-content #ag-card:not(:fullscreen) .ag-uni{box-shadow:0 8px 18px -16px rgba(30,36,50,.45)}
-body.tema-claro .page-content .unit-card{box-shadow:0 1px 2px rgba(30,36,50,.05),0 14px 30px -22px rgba(30,36,50,.35)}
-@media (prefers-reduced-motion:reduce){.page-content .stat-card{animation:none}}
+/* ── Agendamentos do dia (fora da tela cheia) ── */
+.vn-n,.vn-leads,.vn-only{display:none}
+.page-content #ag-card:not(:fullscreen){padding:0;border-radius:16px;border:1px solid var(--vn-linha);background:var(--vn-papel);
+  box-shadow:var(--vn-s2);animation:vnAparece .5s .08s ease backwards}
+.page-content #ag-card:not(:fullscreen) > .card-header{margin:0;padding:16px 20px;gap:12px;border-bottom:1px solid var(--vn-linha)}
+.page-content #ag-card:not(:fullscreen) .vn-ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;
+  background:var(--vn-cl);color:var(--vn-ouro-tx);flex:none}
+.page-content #ag-card:not(:fullscreen) .vn-ic svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.page-content #ag-card:not(:fullscreen) .card-title{font-size:16px;font-weight:720}
+.page-content #ag-card:not(:fullscreen) .card-header .ag-sub{margin-left:0;font-size:12.5px;color:var(--vn-suave)}
+.page-content #ag-card:not(:fullscreen) .vn-relogio{margin-left:auto;font-size:13px;font-weight:700;color:var(--vn-suave);
+  padding:6px 10px;border-radius:9px;background:var(--vn-ic);font-variant-numeric:tabular-nums}
+.page-content #ag-card:not(:fullscreen) .card-header .ag-tot{margin-left:0;height:auto;padding:0;border:0;background:none;box-shadow:none;
+  display:inline-flex;align-items:baseline;gap:6px}
+.page-content #ag-card:not(:fullscreen) .ag-tot .vl{font-size:22px;font-weight:780;color:var(--fg);font-variant-numeric:tabular-nums}
+.page-content #ag-card:not(:fullscreen) .ag-tot .lb{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--vn-suave)}
+.page-content #ag-card:not(:fullscreen) .card-header .ag-tv{width:auto;height:36px;margin-left:0;padding:0 14px;border-radius:9px;
+  display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--fg);
+  background:var(--vn-papel);border:1px solid var(--vn-linha);box-shadow:var(--vn-s1);transition:transform .15s,box-shadow .2s,border-color .2s}
+.page-content #ag-card:not(:fullscreen) .card-header .ag-tv svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.page-content #ag-card:not(:fullscreen) .card-header .ag-tv:hover{transform:translateY(-1px);box-shadow:var(--vn-s2);color:var(--fg)}
+.page-content #ag-card:not(:fullscreen) .ag-palco{padding:18px 20px 20px}
+.page-content #ag-card:not(:fullscreen) .ag-grade{top:18px;left:20px;gap:14px}
+
+/* caixa de cada unidade: nome e total, meta com barra, top 5 e leads */
+.page-content #ag-card:not(:fullscreen) .ag-uni{padding:14px;border-radius:14px;border:1px solid var(--vn-linha);
+  background:var(--vn-papel);overflow:visible}
+.page-content #ag-card:not(:fullscreen) .ag-uni:not(.tg-voando){box-shadow:var(--vn-s1);
+  transition:transform .22s var(--vn-curva),box-shadow .22s,border-color .2s}
+.page-content #ag-card:not(:fullscreen) .ag-uni:not(.tg-voando):hover{transform:translateY(-3px);box-shadow:var(--vn-s3);border-color:rgba(255,187,0,.45)}
+.page-content #ag-card:not(:fullscreen) .ag-uni-h{padding:0;background:none;border:0;justify-content:space-between;gap:8px}
+.page-content #ag-card:not(:fullscreen) .ag-uni-h .nm{font-size:13.5px;font-weight:750;letter-spacing:0;color:var(--fg)}
+.page-content #ag-card:not(:fullscreen) .vn-n{display:inline;font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--fg);
+  font-variant-numeric:tabular-nums}
+.page-content #ag-card:not(:fullscreen) .ag-lac,
+.page-content #ag-card:not(:fullscreen) .ag-uni-f,
+.page-content #ag-card:not(:fullscreen) .ag-uni thead{display:none}
+.page-content #ag-card:not(:fullscreen) .ag-meta{order:1;margin-top:0;padding:0;border:0;background:none}
+.page-content #ag-card:not(:fullscreen) .ag-meta .l{margin:8px 0 5px;gap:4px}
+.page-content #ag-card:not(:fullscreen) .ag-meta .k{font-size:11.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--vn-suave)}
+.page-content #ag-card:not(:fullscreen) .vn-only{display:inline}
+.page-content #ag-card:not(:fullscreen) .ag-meta-in{width:3.4em;height:auto;padding:0;border:0;border-bottom:1px dashed transparent;
+  border-radius:0;background:none;text-align:left;font-size:11.5px;font-weight:700;color:var(--fg)}
+.page-content #ag-card:not(:fullscreen) .ag-meta-in:hover{border-bottom-color:var(--vn-ouro);background:none}
+.page-content #ag-card:not(:fullscreen) .ag-meta-in:focus{border-bottom:1px solid var(--vn-ouro);background:none}
+.page-content #ag-card:not(:fullscreen) .ag-meta .falta{font-size:11.5px;font-weight:600;color:var(--vn-suave) !important}
+.page-content #ag-card:not(:fullscreen) .ag-meta .falta small{font-size:11.5px;font-weight:600;letter-spacing:0;text-transform:lowercase;
+  color:var(--vn-suave);margin-right:3px}
+.page-content #ag-card:not(:fullscreen) .ag-meta .ok{font-size:11.5px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--vn-verde)}
+.page-content #ag-card:not(:fullscreen) .ag-meta .semmeta{font-size:11px;letter-spacing:0;text-transform:none}
+.page-content #ag-card:not(:fullscreen) .ag-barra{height:8px;border-radius:8px;background:var(--vn-ic)}
+.page-content #ag-card:not(:fullscreen) .ag-barra i{border-radius:8px;background:linear-gradient(90deg,#FFD966,#FFBB00) !important;
+  transition:width .6s var(--vn-curva)}
+.page-content #ag-card:not(:fullscreen) .ag-uni.bateu .ag-barra i{background:linear-gradient(90deg,#3CC489,#1F9D62) !important}
+.page-content #ag-card:not(:fullscreen) .ag-uni.bateu .vn-n{color:var(--vn-verde)}
+.page-content #ag-card:not(:fullscreen) .ag-uni table{order:2;margin:7px 0 9px;border-collapse:separate;border-spacing:0 3px}
+.page-content #ag-card:not(:fullscreen) .ag-uni tbody tr:nth-child(n+6){display:none}
+.page-content #ag-card:not(:fullscreen) .ag-uni tbody td{padding:4px 6px;border:0;font-size:12.5px;line-height:1.3}
+.page-content #ag-card:not(:fullscreen) .ag-uni tbody tr:first-child td{background:var(--vn-cl)}
+.page-content #ag-card:not(:fullscreen) .ag-uni tbody td:first-child{border-radius:7px 0 0 7px}
+.page-content #ag-card:not(:fullscreen) .ag-uni tbody td:last-child{border-radius:0 7px 7px 0}
+.page-content #ag-card:not(:fullscreen) .ag-uni td.pos{width:24px;text-align:left;font-size:11px;font-weight:800;color:var(--vn-suave)}
+.page-content #ag-card:not(:fullscreen) .ag-uni tbody tr:first-child td.pos{color:var(--vn-ouro-tx)}
+.page-content #ag-card:not(:fullscreen) .ag-uni td.nome,
+.page-content #ag-card:not(:fullscreen) .ag-uni tr.top1 td.nome{color:var(--fg);font-weight:400}
+.page-content #ag-card:not(:fullscreen) .ag-uni td.ags,
+.page-content #ag-card:not(:fullscreen) .ag-uni td.ags.tem{color:var(--fg);font-weight:750}
+.page-content #ag-card:not(:fullscreen) .ag-uni td.ags.zero{color:var(--vn-suave)}
+.page-content #ag-card:not(:fullscreen) .vn-leads{order:3;margin-top:auto;padding-top:8px;border-top:1px dashed var(--vn-linha);
+  display:flex;justify-content:space-between;font-size:11.5px;color:var(--vn-suave)}
+.page-content #ag-card:not(:fullscreen) .vn-leads b{color:var(--vn-azul);font-weight:700}
+
+/* ── Ranking, Líderes e Unidades: só acabamento até as próximas etapas ── */
+.page-content > .card:not(#ag-card):not(:fullscreen){border-radius:16px;border:1px solid var(--vn-linha);box-shadow:var(--vn-s2)}
+.page-content > .card:not(#ag-card):not(:fullscreen) .rank-tv-bt{border-radius:10px;transition:all .18s}
+.page-content .unit-card{border-radius:14px;box-shadow:var(--vn-s1);
+  transition:transform .25s var(--vn-curva),box-shadow .25s,border-color .25s}
+.page-content .unit-card:hover{transform:translateY(-3px);box-shadow:var(--vn-s3);border-color:rgba(255,187,0,.4)}
+@media (prefers-reduced-motion:reduce){.page-content .vn-funil,.page-content #ag-card{animation:none}}
 </style>
 <div class="page-content">
   <!-- Header -->
@@ -671,68 +735,60 @@ body.tema-claro .page-content .unit-card{box-shadow:0 1px 2px rgba(30,36,50,.05)
     </div>
     <div class="filter-bar">
       <div class="filter-group">
-        <label class="filter-label">MÊS</label>
+        <label class="filter-label">Mês</label>
         <select class="select" id="filter-month" onchange="loadDashboard()"></select>
       </div>
       <div class="filter-group">
-        <label class="filter-label">FILTRO</label>
+        <label class="filter-label">Ver por</label>
         <select class="select" id="filter-type" onchange="onFilterTypeChange()">
-          <option value="month" selected>Mês</option>
+          <option value="month" selected>Mês inteiro</option>
           <option value="day">Dia</option>
         </select>
       </div>
       <div class="filter-group" id="day-filter-group" style="display:none">
-        <label class="filter-label">DIA</label>
+        <label class="filter-label">Dia</label>
         <select class="select" id="filter-day" onchange="loadDashboard()"></select>
       </div>
       <div class="filter-group" style="justify-content:flex-end">
         <label class="filter-label">&nbsp;</label>
-        <button class="extract-btn" onclick="openExtract()">📊 Extrair Dados</button>
+        <button class="extract-btn" onclick="openExtract()"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>Extrair dados</button>
       </div>
     </div>
   </div>
 
-  <!-- Stats cards -->
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-icon">📥</div>
-      <div>
-        <div class="stat-value" id="total-leads">0</div>
-        <div class="stat-label">Leads recebidos</div>
-      </div>
+  <!-- Os quatro números, ligados como o caminho do lead -->
+  <div class="vn-funil">
+    <div class="etapa">
+      <div class="rot"><i><svg viewBox="0 0 24 24"><path d="M4 4h16l-6 8v6l-4 2v-8L4 4Z"/></svg></i>Leads recebidos</div>
+      <div class="val" id="total-leads">0</div>
+      <div class="rel">entrada do funil</div>
     </div>
-    <div class="stat-card">
-      <div class="stat-icon">👥</div>
-      <div>
-        <div class="stat-value" id="total-agendados">0</div>
-        <div class="stat-label">Agendados</div>
-      </div>
+    <div class="etapa">
+      <div class="rot"><i><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16"/></svg></i>Agendados</div>
+      <div class="val" id="total-agendados">0</div>
+      <div class="rel"><b id="vn-rel-ag">0%</b> dos leads</div>
     </div>
-    <div class="stat-card">
-      <div class="stat-icon">✅</div>
-      <div>
-        <div class="stat-value" id="total-comparecimentos">0</div>
-        <div class="stat-label">Comparecimentos</div>
-      </div>
+    <div class="etapa">
+      <div class="rot"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></i>Comparecimentos</div>
+      <div class="val" id="total-comparecimentos">0</div>
+      <div class="rel"><b id="vn-rel-comp">0%</b> dos leads</div>
     </div>
-    <div class="stat-card">
-      <div class="stat-icon">📈</div>
-      <div>
-        <div class="stat-value" id="total-conversao">0%</div>
-        <div class="stat-label">CONVERSÃO (Agend. × Compar.)</div>
-      </div>
+    <div class="etapa fim">
+      <div class="rot"><i><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></i>Conversão</div>
+      <div class="val" id="total-conversao">0%</div>
+      <div class="rel">agendados que vieram</div>
     </div>
   </div>
-
   <!-- Ranking por Unidade -->
   <!-- ══ Agendamentos do dia (Hora a Hora) ══ -->
   <div class="card" id="ag-card">
     <div class="card-header">
-      <span>⚡</span>
+      <span class="vn-ic"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></span>
       <h2 class="card-title">Agendamentos do dia</h2>
       <span class="ag-sub" id="ag-sub">—</span>
-      <span class="ag-tot"><span class="lb">Total</span><span class="vl" id="ag-tot">0</span></span>
-      <button class="ag-tv" onclick="agModoTV()" title="Modo TV — tela cheia">⛶</button>
+      <span class="vn-relogio" id="vn-relogio">00:00:00</span>
+      <span class="ag-tot"><span class="vl" id="ag-tot">0</span><span class="lb">no total</span></span>
+      <button class="ag-tv" onclick="agModoTV()" title="Modo TV — tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Modo TV</button>
     </div>
 
     <!-- cabecalho do modo TV (so aparece em tela cheia) -->
@@ -1271,25 +1327,29 @@ body.tema-claro .page-content .unit-card{box-shadow:0 1px 2px rgba(30,36,50,.05)
           var pct   = Math.min(100, Math.round(feito / meta * 100));
           var cor   = (feito >= meta) ? '#22c55e' : (pct >= 60 ? '#fbbf24' : '#f59e0b');
           bloco = '<div class="ag-meta"><div class="l">' +
-                    '<span class="k">Meta</span>' + campo +
-                    (feito >= meta
+'<span class="k">Meta<span class="vn-only"> ' + (mensal ? 'do mês' : 'do dia') + '</span></span>' + campo +
+                      (feito >= meta
                       ? '<span class="ok">✓ Meta batida</span>'
                       : '<span class="falta" style="color:' + cor + '"><small>Faltam</small>' + falta + '</span>') +
                   '</div><div class="ag-barra"><i style="width:' + pct + '%;background:' + cor + '"></i></div></div>';
         } else {
           bloco = '<div class="ag-meta"><div class="l">' +
-                    '<span class="k">Meta</span>' + campo +
+'<span class="k">Meta<span class="vn-only"> ' + (mensal ? 'do mês' : 'do dia') + '</span></span>' + campo +
                     '<span class="semmeta">não cadastrada</span>' +
                   '</div><div class="ag-barra"><i style="width:0"></i></div></div>';
         }
 
-        return '<div class="ag-uni' + lider + fora + '" data-uni="' + esc(u.unidade) + '">' +
-                 '<div class="ag-uni-h"><span class="nm">' + esc(u.unidade) + '</span></div>' +
+        var bateu = (meta > 0 && feito >= meta) ? ' bateu' : '';
+        return '<div class="ag-uni' + lider + fora + bateu + '" data-uni="' + esc(u.unidade) + '">' +
+                 '<div class="ag-uni-h"><span class="nm">' + esc(u.unidade) + '</span>' +
+                   '<span class="vn-n">' + (u.total || 0) + '</span></div>' +
                  faixa +
                  '<table><thead><tr><th class="c">Pos</th><th>TMK</th><th class="r">Ags</th></tr></thead>' +
                  '<tbody>' + linhas + '</tbody></table>' +
                  bloco +
                  '<div class="ag-uni-f">' + comAg + ' de ' + pes.length + ' agendaram</div>' +
+                 '<div class="vn-leads"><span>Leads ' + (mensal ? 'do mês' : 'do dia') + '</span><b>' +
+                   (ld === null ? '—' : ld) + '</b></div>' +
                '</div>';
       }).join('');
 
@@ -1693,7 +1753,7 @@ body.tema-claro .page-content .unit-card{box-shadow:0 1px 2px rgba(30,36,50,.05)
     // disponivel, reduz tudo proporcionalmente ate caber.
     function ajusta(){
       var tv = emTV();
-      var LARG = palco.clientWidth - (tv ? 0 : 24);
+var LARG = palco.clientWidth - (tv ? 0 : 40);
       if(LARG < 100) return;
       var MAXALT = tv ? palco.clientHeight
                       : Math.max(300, Math.round(window.innerHeight * 0.74));
@@ -1701,7 +1761,7 @@ body.tema-claro .page-content .unit-card{box-shadow:0 1px 2px rgba(30,36,50,.05)
 
       // Largura minima de uma coluna. No modo TV ela e bem maior, porque a
       // letra cresce junto com a escala: coluna estreita corta os nomes.
-      var GAP = tv ? 12 : 9, MIN = tv ? 340 : 150;
+var GAP = tv ? 12 : 14, MIN = tv ? 340 : 210;
       // No modo TV a escala pode passar de 1: se sobrar altura, as caixas
       // crescem ate preencher a tela. No dashboard fica travada em 100%.
       var TETO = tv ? 1.7 : 1;
@@ -1717,7 +1777,7 @@ body.tema-claro .page-content .unit-card{box-shadow:0 1px 2px rgba(30,36,50,.05)
         // sobrou na tela e a largura da coluna. Sem a segunda, o texto cresce
         // dentro de uma coluna estreita e o nome aparece como "FERNANDO T...".
         var e = Math.min(TETO, MAXALT / alt, largCol / MIN);
-        if(!melhor || e > melhor.e + 0.001) melhor = { cols: cols, e: e, alt: alt };
+if(!melhor || e > melhor.e + 0.001 || (!tv && e >= melhor.e - 0.001)) melhor = { cols: cols, e: e, alt: alt };
       }
       if(!melhor) melhor = { cols: 2, e: 1, alt: grade.scrollHeight };
 
@@ -1732,6 +1792,10 @@ body.tema-claro .page-content .unit-card{box-shadow:0 1px 2px rgba(30,36,50,.05)
       var h = document.getElementById('ag-hora');
       if(!h) return;
       var d = new Date();
+      var vr = document.getElementById('vn-relogio');
+      if(vr) vr.textContent = String(d.getHours()).padStart(2,'0') + ':' +
+                              String(d.getMinutes()).padStart(2,'0') + ':' +
+                              String(d.getSeconds()).padStart(2,'0');
       h.textContent = String(d.getHours()).padStart(2,'0') + ':' +
                       String(d.getMinutes()).padStart(2,'0') + ':' +
                       String(d.getSeconds()).padStart(2,'0');
@@ -2486,6 +2550,12 @@ function onConstantsLoaded() {
   updateDaySelect('filter-day', now.getMonth(), now.getFullYear(), now.getDate());
   updateDaySelect('rank-day', now.getMonth(), now.getFullYear(), now.getDate());
   document.getElementById('filter-day').value = now.getDate();
+  // dropdown padrão do sistema nos filtros do topo (o <select> continua dono do valor)
+  if(typeof ligaDropdown === 'function'){
+    ligaDropdown('filter-month', 'DIGITE O MÊS');
+    ligaDropdown('filter-type',  'VER POR');
+    ligaDropdown('filter-day',   'DIGITE O DIA');
+  }
 
   // Date string
   document.getElementById('date-str').textContent =
@@ -2514,7 +2584,9 @@ async function marcarMesesComDados(){
     o.style.backgroundColor = marcado ? 'rgba(251,191,36,0.28)' : '';
     o.style.color           = marcado ? '#fde68a' : '';
     o.style.fontWeight      = marcado ? '700' : '';
+    if(marcado) o.dataset.tem = '1'; else delete o.dataset.tem;   // dourado no dropdown padrão
   });
+  if(typeof atualizaDropdown === 'function') atualizaDropdown('filter-month');
 }
 function updateDaySelect(id, monthIndex, year, selectedDay) {
   const sel = document.getElementById(id);
@@ -2636,6 +2708,24 @@ async function loadDashboard() {
   // % Conversão geral (Agendamentos × Comparecimento)
   const totalConv = totalAg>0?Math.round((totalComp/totalAg)*100):0;
   document.getElementById('total-conversao').textContent = totalConv + '%';
+  /* visual novo: números com ponto, as porcentagens do funil e a frase do topo */
+  (function(){
+    var fmt = function(v){ return (typeof nBR === 'function') ? nBR(v) : v; };
+    var pc  = function(a, b){ return b > 0 ? Math.round(a / b * 100) : 0; };
+    document.getElementById('total-leads').textContent = fmt(totalLeads);
+    document.getElementById('total-agendados').textContent = fmt(totalAg);
+    document.getElementById('total-comparecimentos').textContent = fmt(totalComp);
+    var ra = document.getElementById('vn-rel-ag'), rc = document.getElementById('vn-rel-comp');
+    if(ra) ra.textContent = pc(totalAg, totalLeads) + '%';
+    if(rc) rc.textContent = pc(totalComp, totalLeads) + '%';
+    var mes = String(MONTHS[monthIndex] || '');
+    mes = mes.charAt(0).toUpperCase() + mes.slice(1).toLowerCase();
+    var ds = document.getElementById('date-str');
+    if(ds) ds.textContent = (filterType === 'day'
+        ? 'Dia ' + String(day).padStart(2,'0') + ' de ' + mes
+        : 'Mês inteiro de ' + mes) +
+      ' · leads, agendamentos e comparecimentos de todas as unidades';
+  })();
 
   renderUnitsGrid();
   renderLeaderRanking();
