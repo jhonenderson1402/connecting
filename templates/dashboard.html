@@ -817,6 +817,10 @@ body.tema-claro .vn-aba.on{background:#fff;box-shadow:0 -8px 18px -10px rgba(30,
   transform:scaleX(0);transform-origin:left;transition:transform .35s var(--vn-curva)}
 .page-content .unit-card.vn-ucard:hover{transform:translateY(-4px);box-shadow:var(--vn-s3);border-color:rgba(255,187,0,.45)}
 .vn-ucard:hover::after{transform:scaleX(1)}
+/* cartão fixo: não abre nada, então não reage ao mouse */
+.page-content .unit-card.vn-ucard{cursor:default}
+.page-content .unit-card.vn-ucard:hover{transform:none;border-color:var(--vn-linha);box-shadow:var(--vn-s1) !important}
+.vn-ucard::after{display:none}
 .vn-ucard .ucard-cab{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .vn-ucard .ucard-cab .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--vn-cl);color:var(--vn-ouro-tx);flex:none}
 .vn-ucard .ucard-cab .ic svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -2586,7 +2590,7 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
 
   <!-- Unidades -->
   <div>
-    <h3 class="vn-sec-tit">Unidades <small>clique para abrir o Hora a hora</small></h3>
+       <h3 class="vn-sec-tit">Unidades</h3>
     <div class="units-grid" id="units-grid">
       <div class="loading">Carregando...</div>
     </div>
@@ -2978,9 +2982,8 @@ function renderUnitsGrid() {
     const diff       = leads - comp;                              // Diferença (entrou - saiu) em número
     const leader = appts.length>0?(appts[appts.length-1].leader||''):'';
 
-    const card = document.createElement('a');
+    const card = document.createElement('div');
     card.className = 'unit-card vn-ucard';
-    card.href = '/unit/' + encodeURIComponent(unit);
     const _uf = {'PARÁ':'PA','MANAUS':'AM','MANOA':'AM','MANAUS CENTRO':'AM','SÃO LUIZ':'MA','FORTALEZA':'CE','RONDONIA':'RO'}[unit];
     const _n = v => (typeof nBR === 'function') ? nBR(v) : v;
     const _w = v => Math.max(0, Math.min(100, v));
@@ -2991,7 +2994,6 @@ function renderUnitsGrid() {
       <div class="ucard-cab">
         <span class="ic">${_ic}</span>
         <div><b>${unit}</b><span class="ld">${leader ? 'Líder: ' + leader : '&nbsp;'}</span></div>
-        <span class="abrir">Abrir ›</span>
       </div>
       <div class="quatro">
         <div><b>${_n(leads)}</b><span>Leads</span></div>
