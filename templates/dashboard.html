@@ -841,6 +841,41 @@ body.tema-claro .vn-aba.on{background:#fff;box-shadow:0 -8px 18px -10px rgba(30,
   font-size:12px;color:var(--vn-suave)}
 .vn-ucard .diff b{color:var(--fg);font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.page-content .vn-funil,.page-content #ag-card{animation:none}}
+
+/* ── Modo escuro com profundidade: fundo mais fundo, cartão mais claro ── */
+body:not(.tema-claro){background:#060708}
+body:not(.tema-claro) .main-content,body:not(.tema-claro) .page-content{background:transparent}
+body:not(.tema-claro) .page-content{
+  --vn-papel:#181a20; --vn-linha:rgba(255,255,255,.07); --vn-ic:rgba(255,255,255,.055);
+  --vn-hover:rgba(255,187,0,.045);
+  --vn-s1:0 1px 0 rgba(255,255,255,.04) inset,0 2px 6px rgba(0,0,0,.55);
+  --vn-s2:0 1px 0 rgba(255,255,255,.05) inset,0 4px 10px rgba(0,0,0,.55),0 18px 40px -14px rgba(0,0,0,.9);
+  --vn-s3:0 1px 0 rgba(255,255,255,.06) inset,0 8px 18px rgba(0,0,0,.6),0 30px 60px -18px rgba(0,0,0,.95)}
+/* cartões grandes: leve degradê de cima pra baixo e borda que acende no topo */
+body:not(.tema-claro) .page-content .vn-funil,
+body:not(.tema-claro) .page-content > .card:not(:fullscreen),
+body:not(.tema-claro) .page-content #ag-card:not(:fullscreen){
+  background:linear-gradient(180deg,#1c1f26 0%,#16181e 100%);
+  border-color:rgba(255,255,255,.075);border-top-color:rgba(255,255,255,.12)}
+/* o que fica dentro dos cartões sobe mais um degrau */
+body:not(.tema-claro) .page-content #ag-card:not(:fullscreen) .ag-uni,
+body:not(.tema-claro) .page-content #rank-card:not(:fullscreen) .rank-unit-box,
+body:not(.tema-claro) .page-content .vn-lider{
+  background:linear-gradient(180deg,#24272f 0%,#1f2229 100%) !important;
+  border-color:rgba(255,255,255,.08) !important;border-top-color:rgba(255,255,255,.13) !important}
+body:not(.tema-claro) .page-content #rank-card:not(:fullscreen) #ranking-grid{background:#111317}
+body:not(.tema-claro) .page-content .unit-card.vn-ucard{
+  background:linear-gradient(180deg,#1c1f26 0%,#16181e 100%);
+  border-color:rgba(255,255,255,.075);border-top-color:rgba(255,255,255,.12)}
+body:not(.tema-claro) .vn-aba.on,body:not(.tema-claro) .vn-aba.on::after{background:#111317}
+body:not(.tema-claro) .page-content #rank-card:not(:fullscreen) .rank-unit-title{background:rgba(255,255,255,.035)}
+/* brilho dourado bem fraco no hover */
+body:not(.tema-claro) .page-content .unit-card.vn-ucard:hover,
+body:not(.tema-claro) .page-content .vn-lider:hover,
+body:not(.tema-claro) .page-content #ag-card:not(:fullscreen) .ag-uni:hover{
+  box-shadow:var(--vn-s3),0 0 0 1px rgba(255,187,0,.25),0 10px 40px -10px rgba(255,187,0,.18)}
+/* filtros e botões claros sobre o fundo */
+body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;border-color:rgba(255,255,255,.09)}
 </style>
 <div class="page-content">
   <!-- Header -->
