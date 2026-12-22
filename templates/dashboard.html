@@ -1475,11 +1475,21 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
   /* meta batida: selo e a caixa piscando verde */
   #ag-card:fullscreen .ag-uni.bateu .ag-uni-h::after{ content:'META ✓'; position:absolute; top:10px; right:12px;
       font-size:11px; font-weight:800; color:#fff; background:#1F9D62; border-radius:20px; padding:3px 9px; }
-  #ag-card:fullscreen .ag-uni.bateu:not(.tg-voando){ animation:tvBateu 1.6s ease-in-out infinite; }
-  @keyframes tvBateu{
-    0%,100%{ border-color:rgba(34,197,94,.55); box-shadow:0 0 0 2px rgba(34,197,94,.35), var(--tsom) }
-    50%{ border-color:#22c55e; box-shadow:0 0 0 6px rgba(34,197,94,.7), 0 0 40px 8px rgba(34,197,94,.45) }
+  /* meta batida na TV: luz verde e dourada girando em volta da caixa */
+  @property --tvAng{ syntax:'<angle>'; inherits:false; initial-value:0deg; }
+  #ag-card:fullscreen .ag-uni.bateu:not(.tg-voando){
+    border-color:rgba(34,197,94,.35);
+    box-shadow:0 0 0 1px rgba(34,197,94,.25), 0 0 34px 4px rgba(34,197,94,.28), var(--tsom);
   }
+  #ag-card:fullscreen .ag-uni.bateu:not(.tg-voando)::before{
+    content:''; position:absolute; inset:0; border-radius:inherit; padding:3px;
+    background:conic-gradient(from var(--tvAng), transparent 0 52%, rgba(34,197,94,.2) 60%,
+               #22c55e 72%, #FFD54F 82%, #22c55e 90%, transparent 100%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor; mask-composite:exclude;
+    animation:tvGira 2.6s linear infinite; pointer-events:none; z-index:2;
+  }
+  @keyframes tvGira{ to{ --tvAng:360deg } }
 
   /* aviso "Parabéns pelos X agendamentos" */
   #ag-card:fullscreen .tv-pb{ display:block; position:fixed; left:50%; top:13vh; z-index:8800; opacity:0; pointer-events:none;
