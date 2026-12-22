@@ -930,6 +930,7 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
       <div class="rel">agendados que vieram</div>
     </div>
   </div>
+
   <!-- Ranking por Unidade -->
   <!-- ══ Agendamentos do dia (Hora a Hora) ══ -->
   <div class="card" id="ag-card">
@@ -1478,14 +1479,14 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
           var pct   = Math.min(100, Math.round(feito / meta * 100));
           var cor   = (feito >= meta) ? '#22c55e' : (pct >= 60 ? '#fbbf24' : '#f59e0b');
           bloco = '<div class="ag-meta"><div class="l">' +
-'<span class="k">Meta<span class="vn-only"> ' + (mensal ? 'do mês' : 'do dia') + '</span></span>' + campo +
-                      (feito >= meta
+                    '<span class="k">Meta<span class="vn-only"> ' + (mensal ? 'do mês' : 'do dia') + '</span></span>' + campo +
+                    (feito >= meta
                       ? '<span class="ok">✓ Meta batida</span>'
                       : '<span class="falta" style="color:' + cor + '"><small>Faltam</small>' + falta + '</span>') +
                   '</div><div class="ag-barra"><i style="width:' + pct + '%;background:' + cor + '"></i></div></div>';
         } else {
           bloco = '<div class="ag-meta"><div class="l">' +
-'<span class="k">Meta<span class="vn-only"> ' + (mensal ? 'do mês' : 'do dia') + '</span></span>' + campo +
+                    '<span class="k">Meta<span class="vn-only"> ' + (mensal ? 'do mês' : 'do dia') + '</span></span>' + campo +
                     '<span class="semmeta">não cadastrada</span>' +
                   '</div><div class="ag-barra"><i style="width:0"></i></div></div>';
         }
@@ -1904,7 +1905,7 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
     // disponivel, reduz tudo proporcionalmente ate caber.
     function ajusta(){
       var tv = emTV();
-var LARG = palco.clientWidth - (tv ? 0 : 40);
+      var LARG = palco.clientWidth - (tv ? 0 : 40);
       if(LARG < 100) return;
       var MAXALT = tv ? palco.clientHeight
                       : Math.max(300, Math.round(window.innerHeight * 0.74));
@@ -1912,7 +1913,7 @@ var LARG = palco.clientWidth - (tv ? 0 : 40);
 
       // Largura minima de uma coluna. No modo TV ela e bem maior, porque a
       // letra cresce junto com a escala: coluna estreita corta os nomes.
-var GAP = tv ? 12 : 14, MIN = tv ? 340 : 210;
+      var GAP = tv ? 12 : 14, MIN = tv ? 340 : 210;
       // No modo TV a escala pode passar de 1: se sobrar altura, as caixas
       // crescem ate preencher a tela. No dashboard fica travada em 100%.
       var TETO = tv ? 1.7 : 1;
@@ -1928,7 +1929,7 @@ var GAP = tv ? 12 : 14, MIN = tv ? 340 : 210;
         // sobrou na tela e a largura da coluna. Sem a segunda, o texto cresce
         // dentro de uma coluna estreita e o nome aparece como "FERNANDO T...".
         var e = Math.min(TETO, MAXALT / alt, largCol / MIN);
-if(!melhor || e > melhor.e + 0.001 || (!tv && e >= melhor.e - 0.001)) melhor = { cols: cols, e: e, alt: alt };
+        if(!melhor || e > melhor.e + 0.001 || (!tv && e >= melhor.e - 0.001)) melhor = { cols: cols, e: e, alt: alt };
       }
       if(!melhor) melhor = { cols: 2, e: 1, alt: grade.scrollHeight };
 
@@ -3153,7 +3154,8 @@ function renderLeaderRanking() {
         <div class="nums"><span><strong>${l.leads}</strong>leads</span><span><strong>${l.ag}</strong>agend.</span>
           <span><strong>${l.comp}</strong>comp.</span><span><strong class="cv">${conv}%</strong>conversão</span></div></div>
     </div>`;
-  }).join('') + '</div>';}
+  }).join('') + '</div>';
+}
 
 // ══════════════ EXTRAIR DADOS ══════════════
 let extractData = null;  // guarda os dados do período atual para download
@@ -3678,7 +3680,7 @@ function downloadExtractExcel() {
     csv += `Posição;TMK;Unidade;Leads;Agendamentos;Comparecimentos;Conversão%\n`;
     tmkRank.forEach((t,i)=>{ csv += `${i+1}º;${t.nome};${t.unit};${t.leads};${t.ag};${t.comp};${t.conv}%\n`; });
   }
-  const blob = new Blob(["﻿"+csv], {type:'text/csv;charset=utf-8'});
+  const blob = new Blob([""+csv], {type:'text/csv;charset=utf-8'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `connecting_${label.replace(/[^\w]+/g,'_')}.csv`;
@@ -4078,3 +4080,4 @@ function recomputeTotal(){
 })();
 </script>
 {% endblock %}
+
