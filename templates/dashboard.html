@@ -590,7 +590,78 @@ if(document.readyState==="loading") document.addEventListener("DOMContentLoaded"
 .rank-row { grid-template-columns: 1.5rem 1fr 3.5rem 3.5rem 3.5rem 3.5rem !important; }
 .rank-leads { font-size: 11px; font-weight: 700; text-align: center; color: #3d82f6; }
 </style>
+<style id="visual-novo">/* ══ Resumo Geral: visual novo (só aparência; Modo TV e TV do Ranking não mudam) ══ */
+.page-content .page-header{align-items:flex-end}
+.page-content .page-title{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.page-content .page-subtitle{font-size:12.5px;opacity:.75;margin-top:3px}
+.page-content .filter-label{font-size:10px;font-weight:700;letter-spacing:.12em}
+.page-content .extract-btn{height:38px;padding:0 16px;border-radius:10px;color:#1A1405;
+  background:linear-gradient(180deg,#FFD54F,#FFBB00);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -10px rgba(255,187,0,.85);
+  transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .2s,filter .15s}
+.page-content .extract-btn:hover{transform:translateY(-2px);filter:brightness(1.05);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 14px 24px -10px rgba(255,187,0,.95)}
+.page-content .extract-btn:active{transform:translateY(0) scale(.98)}
 
+/* cartões de números: entram subindo, um depois do outro */
+.page-content .stats-grid{gap:14px}
+.page-content .stat-card{position:relative;border-radius:14px;padding:18px 20px;
+  background:linear-gradient(180deg,#17181D,#121317);border:1px solid #24262D;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 2px 4px rgba(0,0,0,.25),0 16px 32px -20px rgba(0,0,0,.9);
+  transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s;
+  animation:vnSobe .55s cubic-bezier(.2,.8,.2,1) backwards}
+.page-content .stat-card:nth-child(2){animation-delay:.06s}
+.page-content .stat-card:nth-child(3){animation-delay:.12s}
+.page-content .stat-card:nth-child(4){animation-delay:.18s}
+@keyframes vnSobe{from{opacity:0;transform:translateY(10px)}}
+.page-content .stat-card:hover{transform:translateY(-3px);border-color:rgba(255,187,0,.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 22px 40px -20px rgba(0,0,0,.95),0 0 0 1px rgba(255,187,0,.1)}
+.page-content .stat-icon{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-size:19px;
+  background:rgba(255,187,0,.10);box-shadow:inset 0 0 0 1px rgba(255,187,0,.22)}
+.page-content .stat-value{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.page-content .stat-label{font-size:11.5px;font-weight:600;opacity:.7}
+.page-content .stat-card:nth-child(4){background:linear-gradient(135deg,rgba(255,187,0,.16),rgba(255,187,0,.04));
+  border-color:rgba(255,187,0,.4)}
+.page-content .stat-card:nth-child(4) .stat-value{color:#FFC933}
+.page-content .stat-card:nth-child(4) .stat-icon{background:linear-gradient(145deg,#FFD54F,#FFBB00);box-shadow:0 6px 14px -6px rgba(255,187,0,.8)}
+
+/* cartões grandes (Agendamentos do dia, Ranking, Líderes) — só fora da tela cheia */
+.page-content > .card:not(:fullscreen){border-radius:16px;border:1px solid #24262D;
+  background:linear-gradient(180deg,#141519,#111216);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 2px 4px rgba(0,0,0,.25),0 22px 44px -26px rgba(0,0,0,.95)}
+.page-content > .card:not(:fullscreen) > .card-header{border-bottom:1px solid #23252C}
+.page-content > .card:not(:fullscreen) .card-title{font-weight:800;letter-spacing:-.01em}
+.page-content #ag-card:not(:fullscreen) .card-header .ag-tot{border-radius:10px;box-shadow:0 6px 14px -10px rgba(0,0,0,.8)}
+.page-content > .card:not(:fullscreen) .ag-tv,
+.page-content > .card:not(:fullscreen) .rank-tv-bt{border-radius:10px;transition:all .18s}
+.page-content > .card:not(:fullscreen) .ag-tv:hover,
+.page-content > .card:not(:fullscreen) .rank-tv-bt:hover{transform:translateY(-1px);box-shadow:0 8px 16px -8px rgba(255,187,0,.7)}
+.page-content #ag-card:not(:fullscreen) .ag-uni{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 10px 22px -16px rgba(0,0,0,.95);transition:border-color .2s,box-shadow .2s}
+.page-content #ag-card:not(:fullscreen) .ag-uni:hover{border-color:rgba(255,187,0,.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 14px 26px -14px rgba(255,187,0,.35)}
+.page-content > .card:not(:fullscreen) .rank-unit-box{border-radius:10px;transition:border-color .2s,box-shadow .2s}
+.page-content > .card:not(:fullscreen) .rank-unit-box:hover{border-color:rgba(255,187,0,.3);box-shadow:0 12px 24px -16px rgba(0,0,0,.9)}
+
+/* cartões das unidades, no fim da página */
+.page-content .unit-card{border-radius:14px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 14px 30px -20px rgba(0,0,0,.9);
+  transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s}
+.page-content .unit-card:hover{transform:translateY(-3px);border-color:rgba(255,187,0,.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 22px 40px -20px rgba(0,0,0,.95)}
+
+/* tema claro (botão do sistema) */
+body.tema-claro .page-content .stat-card{background:#fff;border-color:#E6E8EC;
+  box-shadow:0 1px 2px rgba(30,36,50,.05),0 14px 30px -22px rgba(30,36,50,.35)}
+body.tema-claro .page-content .stat-card:nth-child(4){background:linear-gradient(135deg,#FFF6DA,#FFFDF5);border-color:#FFE08A}
+body.tema-claro .page-content .stat-card:nth-child(4) .stat-value{color:#8F6A00}
+body.tema-claro .page-content > .card:not(:fullscreen){background:#fff;border-color:#E6E8EC;
+  box-shadow:0 1px 2px rgba(30,36,50,.05),0 18px 40px -26px rgba(30,36,50,.35)}
+body.tema-claro .page-content > .card:not(:fullscreen) > .card-header{border-bottom-color:#EEF0F3}
+body.tema-claro .page-content #ag-card:not(:fullscreen) .ag-uni{box-shadow:0 8px 18px -16px rgba(30,36,50,.45)}
+body.tema-claro .page-content .unit-card{box-shadow:0 1px 2px rgba(30,36,50,.05),0 14px 30px -22px rgba(30,36,50,.35)}
+@media (prefers-reduced-motion:reduce){.page-content .stat-card{animation:none}}
+</style>
 <div class="page-content">
   <!-- Header -->
   <div class="page-header">
