@@ -1,219 +1,5 @@
 {% extends "base.html" %}
 {% block content %}
-<script>/*RANK-COLFILTER*/
-(function(){
-  var COLS=[
-    {key:"leads", label:"LEADS",  cls:"rank-leads",  hidx:1},
-    {key:"ag",    label:"AGEND",  cls:"rank-ag",     hidx:2},
-    {key:"comp",  label:"COMP",   cls:"rank-comp",   hidx:3},
-    {key:"vendas",label:"VENDAS", cls:"rank-vendas", hidx:4},
-    {key:"conv",  label:"CONV%",  cls:"rank-conv",   hidx:5},
-    {key:"pun",   label:"PUN",    cls:"rank-pun",    hidx:6},
-    {key:"creal", label:"COMP REAL", cls:"rank-creal", hidx:7, w:46}
-  ];
-  var active={};
-  try{ var s=localStorage.getItem("rankCols"); if(s) active=JSON.parse(s); }catch(e){}
-  COLS.forEach(function(c){ if(!(c.key in active)) active[c.key]=true; });
-
-  function save(){ try{ localStorage.setItem("rankCols",JSON.stringify(active)); }catch(e){} }
-  function rep(){ var s=""; COLS.forEach(function(c){ if(active[c.key]) s+=" "+(c.w||33)+"px"; }); return s; }
-  function nAtivas(){ var n=0; COLS.forEach(function(c){ if(active[c.key]) n++; }); return n; }
-
-  function applyFilter(){
-    var grid=document.getElementById("ranking-grid");
-    if(!grid) return;
-    var n=nAtivas();
-    var rowGTC="15px 1fr"+rep();
-    var headGTC="1fr"+rep();
-    grid.querySelectorAll(".rank-row").forEach(function(row){
-      COLS.forEach(function(c){
-        var sp=row.querySelector("."+c.cls);
-        if(sp) sp.style.display = active[c.key] ? "" : "none";
-      });
-      row.style.setProperty("grid-template-columns",rowGTC,"important");
-    });
-    grid.querySelectorAll(".rank-header-row").forEach(function(head){
-      var sp=head.children;
-      COLS.forEach(function(c){
-        if(sp[c.hidx]) sp[c.hidx].style.display = active[c.key] ? "" : "none";
-      });
-      head.style.setProperty("grid-template-columns",headGTC,"important");
-    });
-    var b=document.getElementById("rank-col-btn");
-    if(b) b.textContent = "Filtro (" + n + ")";
-  }
-  // O modo tela cheia reduz as colunas de numeros; ao sair, ele chama isto
-  // para devolver exatamente o que o seu Filtro manda.
-  window.rankAplicaFiltro = applyFilter;
-  // O botão agora mora no cabeçalho do card do ranking,
-  // e não mais na barra de filtros (que foi escondida).
-  function buildUI(){
-    if(document.getElementById("rank-col-group")) return true;
-    var lbl=document.getElementById("rank-periodo");
-    if(!lbl) return false;
-    var head=lbl.parentNode;
-    if(!head) return false;
-
-    var grupo=document.createElement("div");
-    grupo.id="rank-col-group";
-    grupo.style.cssText="position:relative;margin-left:12px";
-
-    var btn=document.createElement("button");
-    btn.type="button";
-    btn.id="rank-col-btn";
-    btn.textContent="Filtro";
-    btn.style.cssText="height:26px;padding:0 10px;border-radius:7px;cursor:pointer;"
-      + "background:var(--secondary);border:1px solid var(--border);color:var(--muted-fg);"
-      + "font-size:11px;font-weight:600;font-family:inherit;white-space:nowrap;transition:all .14s";
-    btn.onmouseenter=function(){ btn.style.borderColor="var(--primary)"; btn.style.color="var(--fg)"; };
-    btn.onmouseleave=function(){ btn.style.borderColor="var(--border)"; btn.style.color="var(--muted-fg)"; };
-
-    var painel=document.createElement("div");
-    painel.style.cssText="position:absolute;top:100%;right:0;margin-top:5px;z-index:1000;display:none;"
-      + "background:var(--card);border:1px solid var(--border);border-radius:9px;padding:6px;"
-      + "min-width:140px;box-shadow:0 10px 30px rgba(0,0,0,.45)";
-
-    COLS.forEach(function(c){
-      var l=document.createElement("label");
-      l.style.cssText="display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:6px;"
-        + "font-size:12px;color:var(--fg);cursor:pointer";
-      l.onmouseenter=function(){ l.style.background="var(--secondary)"; };
-      l.onmouseleave=function(){ l.style.background="transparent"; };
-      var chk=document.createElement("input");
-      chk.type="checkbox";
-      chk.checked=!!active[c.key];
-      chk.style.cssText="accent-color:var(--primary);cursor:pointer";
-      chk.addEventListener("change",function(){ active[c.key]=chk.checked; save(); applyFilter(); });
-      l.appendChild(chk);
-      l.appendChild(document.createTextNode(c.label));
-      painel.appendChild(l);
-    });
-
-    var todas=document.createElement("button");
-    todas.type="button";
-    todas.textContent="Mostrar todas";
-    todas.style.cssText="width:100%;margin-top:4px;padding:5px;border:none;border-top:1px solid var(--border);"
-      + "background:transparent;color:var(--primary);font-size:11px;font-weight:600;"
-      + "cursor:pointer;font-family:inherit";
-    todas.addEventListener("click",function(e){
-      e.stopPropagation();
-      COLS.forEach(function(c){ active[c.key]=true; });
-      save(); applyFilter();
-      painel.querySelectorAll("input[type=checkbox]").forEach(function(i){ i.checked=true; });
-    });
-    painel.appendChild(todas);
-
-    btn.addEventListener("click",function(e){
-      e.stopPropagation();
-      painel.style.display = (painel.style.display==="none" || !painel.style.display) ? "block" : "none";
-    });
-    painel.addEventListener("click",function(e){ e.stopPropagation(); });
-    document.addEventListener("click",function(){ painel.style.display="none"; });
-
-    grupo.appendChild(btn);
-    grupo.appendChild(painel);
-    head.appendChild(grupo);
-    return true;
-  }
-
-  function init(){
-    if(!buildUI()){ setTimeout(init,500); return; }
-    var grid=document.getElementById("ranking-grid");
-    if(grid){
-      try{ new MutationObserver(function(){ applyFilter(); })
-             .observe(grid,{childList:true,subtree:true}); }catch(e){}
-    }
-    applyFilter();
-  }
-  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init);
-  else init();
-})();
-</script>
-<style id="compact-ranks">/*RANK-DENSO*/
-#ranking-grid,
-#leader-ranking .units-ranking-grid{
-  grid-template-columns:repeat(auto-fit,minmax(322px,1fr)) !important; gap:9px !important;
-}
-.rank-unit-box{
-  border:1px solid var(--border); border-radius:8px; padding:0 !important;
-  background:rgba(255,255,255,.012); overflow:hidden;
-}
-#rank-geral-box{
-  border-color:rgba(251,191,36,.3) !important; background:rgba(251,191,36,.028) !important;
-}
-.rank-unit-title{
-  font-size:9.5px !important; font-weight:650 !important; letter-spacing:.09em;
-  text-transform:uppercase; color:var(--muted-fg) !important;
-  padding:5px 9px !important; margin:0 !important;
-  border-bottom:1px solid var(--border) !important;
-}
-#rank-geral-box .rank-unit-title{ color:var(--primary) !important; }
-
-#ranking-grid .rank-header-row{ grid-template-columns:1fr 33px 33px 33px 33px 33px 33px 46px !important; }
-#ranking-grid .rank-row{ grid-template-columns:15px 1fr 33px 33px 33px 33px 33px 33px 46px !important; }
-#leader-ranking .rank-header-row{ grid-template-columns:1fr 33px 33px 33px 33px 33px !important; }
-#leader-ranking .rank-row{ grid-template-columns:15px 1fr 33px 33px 33px 33px 33px !important; }
-
-.rank-header-row{
-  gap:3px !important; padding:4px 9px !important; margin:0 !important;
-  border-bottom:1px solid var(--border) !important;
-}
-.rank-header-row span{
-  font-size:7.5px !important; font-weight:600; letter-spacing:.02em;
-  color:#8f8f99 !important; text-align:right;
-  overflow:hidden; white-space:nowrap;
-}
-.rank-header-row span:first-child{ text-align:left; }
-
-.rank-row{ gap:3px !important; padding:1px 9px !important; border:none !important; align-items:center; }
-.rank-row:nth-of-type(even){ background:rgba(255,255,255,.016); }
-.rank-row:hover{ background:rgba(255,255,255,.04); }
-body.tema-claro .rank-row:nth-of-type(even){ background:rgba(0,0,0,.018); }
-body.tema-claro .rank-row:hover{ background:rgba(0,0,0,.04); }
-
-.rank-pos{
-  font-size:9px !important; font-weight:500 !important; color:#71717a !important;
-  font-variant-numeric:tabular-nums; text-align:left;
-}
-.rank-row.pod .rank-pos{ color:var(--primary) !important; font-weight:650 !important; }
-.rank-name{
-  font-size:10.5px !important; font-weight:450 !important; color:#b4b4bd !important;
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
-}
-body.tema-claro .rank-name{ color:#52525b !important; }
-.rank-row.pod .rank-name{ color:var(--fg) !important; font-weight:500 !important; }
-
-.rank-leads,.rank-ag,.rank-comp,.rank-vendas,.rank-conv,.rank-pun,.rank-creal{
-  font-size:10px !important; font-weight:500 !important; text-align:right !important;
-  font-variant-numeric:tabular-nums;
-}
-.rank-leads,.rank-comp,.rank-vendas,.rank-pun{ color:#8f8f99 !important; }
-.rank-ag{ color:var(--fg) !important; font-weight:600 !important; }
-.rank-conv{ font-weight:600 !important; }
-.rank-creal{ color:var(--fg) !important; font-weight:600 !important; }
-.rank-zero{ color:#52525b !important; }
-body.tema-claro .rank-zero{ color:#d4d4cd !important; }
-.no-data{ font-size:10.5px !important; padding:10px 9px !important; color:#52525b !important; }
-</style>
-<script>
-(function(){
-  var MED=["🥇","🥈","🥉"];
-  function buildGeral(){
-    var apps=(typeof allAppointments!=="undefined"?allAppointments:[]);
-    var lm=(typeof leadsPorTmkDash!=="undefined"?leadsPorTmkDash:{});
-    var pm={};
-    apps.forEach(function(a){ (a.rows||[]).forEach(function(r){ var nm=(r.name||"").trim().toUpperCase(); if(!nm) return; if(!pm[nm])pm[nm]={ag:0,comp:0,pun:0,vendas:0}; pm[nm].ag+=Object.values(r.slots||{}).reduce(function(s,v){return s+(Number(v)||0);},0)+(Number(r.inclusao)||0); });; var cd=a.comparecimento_data||{}; var cpun=cd.__punicoes__||{}; Object.keys(cd).forEach(function(nm){ if(nm==="__vendas__"){ Object.keys(cd[nm]).forEach(function(e){ if(!pm[e])pm[e]={ag:0,comp:0,pun:0,vendas:0}; pm[e].vendas=(pm[e].vendas||0)+(Number(cd[nm][e])||0); }); return; } if(/^__.*__$/.test(nm)) return; nm=nm.trim().toUpperCase(); if(!pm[nm])pm[nm]={ag:0,comp:0,pun:0,vendas:0}; pm[nm].comp+=Number(cd[nm])||0; });; Object.keys(cpun).forEach(function(nm){ if(!pm[nm])pm[nm]={ag:0,comp:0,pun:0,vendas:0}; pm[nm].pun=(pm[nm].pun||0)+(Number(cpun[nm])||0); }); });
-    var ranked=Object.keys(pm).map(function(nm){ return {name:nm, leads:Number(lm[nm])||0, ag:pm[nm].ag, comp:pm[nm].comp, pun:pm[nm].pun||0,vendas:pm[nm].vendas||0}; }).sort(function(a,b){ return (b.comp - a.comp) || (b.ag - a.ag); });
-    var rows=ranked.map(function(p,i){ var conv=p.ag>0?Math.round((p.comp/p.ag)*100):0; var cc=conv>=50?"#22c55e":conv>=40?"#fbbf24":conv>0?"#ef4444":"#3f3f46"; var z=function(v){ return (Number(v)||0)===0?" rank-zero":""; }; return "<div class=\"rank-row"+(i<3?" pod":"")+"\"><span class=\"rank-pos\">"+(i+1)+"</span><span class=\"rank-name\" title=\""+p.name+"\">"+p.name+"</span><span class=\"rank-leads"+z(p.leads)+"\">"+p.leads+"</span><span class=\"rank-ag"+z(p.ag)+"\">"+p.ag+"</span><span class=\"rank-comp"+z(p.comp)+"\">"+p.comp+"</span><span class=\"rank-vendas"+z(p.vendas)+"\">"+(p.vendas||0)+"</span><span class=\"rank-conv\" style=\"color:"+cc+"\">"+conv+"%</span><span class=\"rank-pun"+(p.pun>0?"":" rank-zero")+"\" style=\""+(p.pun>0?"color:#f87171":"")+"\">"+(p.pun>0?"-"+p.pun:0)+"</span><span class=\"rank-creal\">"+(p.comp-(p.pun||0))+"</span></div>"; }).join("");
-    var inner=ranked.length===0?"<p class=\"no-data\">Sem dados</p>":"<div class=\"rank-header-row\"><span>NOME</span><span>LDS</span><span>AGD</span><span>CMP</span><span>VND</span><span>CNV</span><span>PUN</span><span>COMP REAL</span></div>"+rows;
-    return "<div class=\"rank-unit-box\" id=\"rank-geral-box\" style=\"border:1px solid rgba(251,191,36,.4)\"><div class=\"rank-unit-title\" style=\"color:#fbbf24\">🏆 RANK GERAL — TODAS AS UNIDADES</div>"+inner+"</div>";
-  }
-  function ensure(){ var g=document.getElementById("ranking-grid"); if(!g) return; if(g.querySelector("#rank-geral-box")) return; if(!g.children.length) return; g.insertAdjacentHTML("afterbegin", buildGeral()); }
-  function init(){ var g=document.getElementById("ranking-grid"); if(!g){ setTimeout(init,500); return; } new MutationObserver(function(){ ensure(); }).observe(g,{childList:true}); ensure(); }
-  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else init();
-})();
-</script>
-
 <script>
 (function(){
 function metasAnoMes(){ var now=new Date(); return {ano:now.getFullYear(), mes:parseInt(document.getElementById("filter-month").value)+1}; }
@@ -881,63 +667,307 @@ body:not(.tema-claro) .page-content #ag-card:not(:fullscreen) .ag-uni:hover{
 /* filtros e botões claros sobre o fundo */
 body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;border-color:rgba(255,255,255,.09)}
 </style>
-<div class="page-content">
-  <!-- Header -->
-  <div class="page-header">
-    <div>
-      <h1 class="page-title">Resumo Geral</h1>
-      <p class="page-subtitle" id="date-str">Carregando...</p>
-    </div>
-    <div class="filter-bar">
-      <div class="filter-group">
-        <label class="filter-label">Mês</label>
-        <select class="select" id="filter-month" onchange="loadDashboard()"></select>
-      </div>
-      <div class="filter-group">
-        <label class="filter-label">Ver por</label>
-        <select class="select" id="filter-type" onchange="onFilterTypeChange()">
-          <option value="month" selected>Mês inteiro</option>
-          <option value="day">Dia</option>
-        </select>
-      </div>
-      <div class="filter-group" id="day-filter-group" style="display:none">
-        <label class="filter-label">Dia</label>
-        <select class="select" id="filter-day" onchange="loadDashboard()"></select>
-      </div>
-      <div class="filter-group" style="justify-content:flex-end">
-        <label class="filter-label">&nbsp;</label>
-        <button class="extract-btn" onclick="openExtract()"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>Extrair dados</button>
-      </div>
+<style id="resumo-novo">
+/* ══════════ Resumo Geral novo: topo, Resumo dourado, Unidades, Rank e atalhos ══════════ */
+body:not(.tema-claro){background:radial-gradient(1400px 700px at 100% -10%,rgba(255,187,0,.07),transparent 60%),#14161b}
+#rgx{--f1:#23262e;--f2:#1c1f25;--t:#F4F4F5;--s:#8B93A3;--l:rgba(255,255,255,.08);--top:rgba(255,255,255,.14);--ic:rgba(255,255,255,.06);
+ --ouro:#FFBB00;--ourotx:#FFC933;--cl:rgba(255,187,0,.12);--ok:#4ade80;--okbg:rgba(34,197,94,.14);--no:#f87171;--nobg:rgba(239,68,68,.14);
+ --poco:#16181d;--som:0 1px 0 rgba(255,255,255,.05) inset,0 4px 10px rgba(0,0,0,.5),0 18px 40px -16px rgba(0,0,0,.9);
+ display:flex;flex-direction:column;gap:16px;color:var(--t)}
+body.tema-claro #rgx{--f1:#fff;--f2:#fff;--t:#1E2432;--s:#6A7284;--l:#E4E7EC;--top:#E4E7EC;--ic:#F1F3F6;--ourotx:#8F6A00;--cl:#FFF7DB;
+ --ok:#16804F;--okbg:#E9F7F0;--no:#C62828;--nobg:#FDECEC;--poco:#F7F8FA;--som:0 2px 4px rgba(30,36,50,.05),0 12px 30px -14px rgba(30,36,50,.22)}
+#rgx *{box-sizing:border-box}
+#rgx .ok{color:var(--ok)}#rgx .no{color:var(--no)}
+
+/* topo: logo no centro, usuário e sol/lua à direita */
+.rgx-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.rgx-top .logo{justify-self:center;height:92px;width:auto;display:block}
+.rgx-top .dir{justify-self:end;display:flex;align-items:center;gap:14px}
+.rgx-top .usr{text-align:right}.rgx-top .usr b{display:block;font-size:13.5px}.rgx-top .usr small{font-size:10.5px;color:var(--s);letter-spacing:.1em;text-transform:uppercase}
+.rgx-sw{position:relative;width:76px;height:36px;border-radius:36px;border:1px solid var(--l);cursor:pointer;padding:0 9px;display:flex;align-items:center;justify-content:space-between;
+ background:linear-gradient(180deg,#14161b,#1d2027);box-shadow:inset 0 2px 6px rgba(0,0,0,.6);transition:background .5s,border-color .5s}
+body.tema-claro .rgx-sw{background:linear-gradient(180deg,#FFF3CC,#FFE39A);border-color:#F2D27A;box-shadow:inset 0 2px 5px rgba(160,110,0,.25)}
+.rgx-sw .ico{position:relative;z-index:2;width:18px;height:18px;display:grid;place-items:center;transition:color .4s,transform .5s cubic-bezier(.3,1.4,.5,1),opacity .4s}
+.rgx-sw svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rgx-sw .sol{color:#8a7a50;opacity:.7}.rgx-sw .lua{color:#1A1405}
+body.tema-claro .rgx-sw .sol{color:#1A1405;opacity:1;transform:rotate(90deg)}body.tema-claro .rgx-sw .lua{color:#a88a3a;opacity:.7}
+.rgx-sw .knob{position:absolute;z-index:1;top:50%;left:calc(100% - 32px);width:28px;height:28px;margin-top:-14px;border-radius:50%;
+ background:linear-gradient(145deg,#FFD54F,#FFBB00);box-shadow:0 2px 6px rgba(0,0,0,.5),0 0 14px -2px rgba(255,187,0,.6);transition:left .5s cubic-bezier(.5,1.6,.4,.8),background .5s}
+body.tema-claro .rgx-sw .knob{left:3px;background:linear-gradient(145deg,#fff,#FFF6D8)}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+body.rgx-trocando,body.rgx-trocando *{transition:background-color .5s ease,color .5s ease,border-color .5s ease !important}
+
+.rgx-sec{font-size:15px;font-weight:750;margin:2px 2px -6px}
+.rgx-meio{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2.75fr);gap:14px;min-height:560px;height:calc(100vh - 330px)}
+.rgx-c{position:relative;min-width:0;min-height:0;border-radius:16px;padding:16px;display:flex;flex-direction:column;
+ background:linear-gradient(180deg,var(--f1),var(--f2));border:1px solid var(--l);border-top-color:var(--top);box-shadow:var(--som)}
+
+/* ── Resumo Geral dourado ── */
+#rg{border:0;color:#1A1405;gap:10px;background:linear-gradient(135deg,#FFD54F,#FFBB00 55%,#D9A000);
+ box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 18px 40px -18px rgba(255,187,0,.55);overflow:hidden;animation:rgxEntra .7s cubic-bezier(.2,.8,.2,1) backwards}
+#rg::after{content:'';position:absolute;right:-90px;top:-90px;width:300px;height:300px;border-radius:50%;background:rgba(255,255,255,.12);pointer-events:none}
+#rg::before{content:'';position:absolute;top:-20%;bottom:-20%;left:-40%;width:30%;z-index:3;pointer-events:none;transform:skewX(-18deg);
+ background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);opacity:0}
+#rg.trocou::before{animation:rgxBrilho .9s ease-out}
+#rg > *{position:relative;z-index:1}
+@keyframes rgxEntra{from{opacity:0;transform:translateY(14px) scale(.98)}}
+@keyframes rgxBrilho{0%{left:-40%;opacity:1}100%{left:130%;opacity:1}}
+.rg-cab{display:flex;align-items:flex-start;gap:8px}
+.rg-cab b{display:block;font-size:22px;font-weight:850;letter-spacing:-.02em}
+.rg-cab span{font-size:12px;color:rgba(26,20,5,.7)}
+.rg-seg{position:relative;margin-left:auto;display:flex;padding:3px;border-radius:9px;background:rgba(26,20,5,.12)}
+.rg-seg .ind{position:absolute;top:3px;bottom:3px;border-radius:6px;background:#1A1405;transition:left .4s cubic-bezier(.3,1.35,.5,1),width .4s cubic-bezier(.3,1.35,.5,1)}
+.rg-seg button{position:relative;z-index:1;border:0;background:none;font:inherit;font-size:12px;font-weight:750;color:rgba(26,20,5,.7);padding:5px 12px;border-radius:6px;cursor:pointer;transition:color .3s}
+.rg-seg button.on{color:#FFD54F}
+.rg-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rg-n{background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:8px 10px;animation:rgxSobe .5s cubic-bezier(.2,.8,.2,1) backwards}
+.rg-n:nth-child(2){animation-delay:.05s}.rg-n:nth-child(3){animation-delay:.1s}.rg-n:nth-child(4){animation-delay:.15s}
+@keyframes rgxSobe{from{opacity:0;transform:translateY(8px)}}
+.rg-n small{display:block;font-size:11.5px;font-weight:650;color:rgba(26,20,5,.72)}
+.rg-n b{display:block;font-size:26px;font-weight:850;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums}
+.rg-n .cp{font-size:11px;color:rgba(26,20,5,.72)}
+.rg-n em{font-style:normal;font-size:11px;font-weight:750;padding:1px 5px;border-radius:5px;background:rgba(26,20,5,.12);margin-right:3px}
+.rg-n em.dn{background:rgba(160,20,20,.16);color:#7A0E0E}
+.rg-funil{background:rgba(26,20,5,.08);border-radius:12px;padding:8px 10px}
+.rg-funil .lb{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(26,20,5,.65);margin-bottom:4px}
+.rg-funil .et{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:650}
+.rg-funil .seta{flex:1;height:1px;background:rgba(26,20,5,.25);position:relative}
+.rg-funil .seta b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#FFC21A;padding:0 5px;font-size:12px;font-weight:850}
+.rk-btn{display:flex;align-items:center;gap:10px;background:rgba(26,20,5,.88);color:#F4F4F5;border-radius:12px;padding:10px 12px;cursor:pointer;
+ box-shadow:0 8px 18px -10px rgba(26,20,5,.8);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.rk-btn:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(255,213,79,.5),0 12px 24px -10px rgba(26,20,5,.9)}
+.rk-btn .ico{flex:none;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(145deg,#FFDD70,#FFBB00);color:#1A1405}
+.rk-btn .ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rk-btn b{display:block;font-size:16px}.rk-btn small{font-size:11px;color:rgba(255,255,255,.55)}
+.rk-btn .seta{margin-left:auto;font-size:18px;color:#FFD54F;transition:transform .2s}.rk-btn:hover .seta{transform:translateX(4px)}
+.rg-meta{margin-top:auto}
+.rg-meta .l{display:flex;align-items:baseline;gap:6px;font-size:12px;font-weight:650}
+.rg-meta .l b{font-size:20px;font-weight:850}.rg-meta .l span{margin-left:auto;color:rgba(26,20,5,.7)}
+.rg-meta .br{height:7px;border-radius:7px;background:rgba(26,20,5,.15);margin:6px 0;overflow:hidden}
+.rg-meta .br i{display:block;height:100%;border-radius:7px;background:#1A1405;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.rg-meta .rod{font-size:11.5px;color:rgba(26,20,5,.75)}
+
+/* ── Unidades ── */
+#uc{gap:12px}
+.uc-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.uc-cab .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--cl);color:var(--ourotx)}
+.uc-cab .ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.uc-cab b{display:block;font-size:16px;font-weight:780}.uc-cab small{font-size:11.5px;color:var(--s)}
+.uc-acoes{margin-left:auto;display:flex;align-items:center;gap:8px}
+.uc-vw{display:flex;padding:3px;border-radius:9px;background:rgba(0,0,0,.35);box-shadow:inset 0 2px 5px rgba(0,0,0,.55)}
+body.tema-claro .uc-vw{background:#EEF0F3;box-shadow:inset 0 1px 3px rgba(30,36,50,.12)}
+.uc-vw button{display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--s);font:inherit;font-size:12px;font-weight:650;padding:6px 11px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.uc-vw button svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.uc-vw button.on{background:linear-gradient(180deg,#2a2e37,#22252c);color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+body.tema-claro .uc-vw button.on{background:#fff;color:var(--t);box-shadow:0 1px 3px rgba(30,36,50,.16)}
+.uc-metas{height:34px;padding:0 13px;border-radius:9px;border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:750;color:#1A1405;
+ background:linear-gradient(180deg,#FFCB2E,#FFBB00);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 6px 16px -6px rgba(255,187,0,.6)}
+.uc-metas:hover{filter:brightness(1.05)}
+.uc-corpo{flex:1;min-height:0;display:flex;flex-direction:column}
+.uc-corpo > div{flex:1;min-height:0}
+.uc-corpo.troca > div{animation:rgxTroca .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes rgxTroca{0%{opacity:1}30%{opacity:.15;transform:translateY(4px)}100%{opacity:1;transform:none}}
+/* lista */
+.lt{height:100%;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:var(--poco);border:1px solid rgba(0,0,0,.5);box-shadow:inset 0 3px 10px rgba(0,0,0,.45)}
+body.tema-claro .lt{border-color:#E4E7EC;box-shadow:inset 0 2px 6px rgba(30,36,50,.07)}
+.lr{display:grid;grid-template-columns:minmax(0,2.3fr) .9fr .9fr 1fr 1.5fr;align-items:center;gap:16px;padding:0 16px}
+.lh{flex:none;height:38px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--s);border-bottom:1px solid var(--l);background:rgba(255,255,255,.03)}
+.lh span:nth-child(2),.lh span:nth-child(3),.lh span:nth-child(4){text-align:right}
+.lb{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.lg{flex:1 0 auto;display:flex;flex-direction:column;border-bottom:1px solid var(--l);animation:rgxSobe .45s cubic-bezier(.2,.8,.2,1) backwards}
+.lg.tem:not(.fechado){background:linear-gradient(180deg,rgba(255,187,0,.05),rgba(0,0,0,.12));box-shadow:inset 0 0 0 1px rgba(255,187,0,.14)}
+.lg.fechado .sub{display:none}
+.lb .lr{flex:1 0 34px;min-height:34px;font-size:13.5px;transition:background .15s,box-shadow .15s}
+.lb .lr:hover{background:linear-gradient(90deg,rgba(255,187,0,.10),transparent 70%);box-shadow:inset 3px 0 0 #FFBB00}
+.lnm{display:flex;align-items:center;gap:8px;min-width:0}
+.lnm .tx{font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lnm .ph{flex:none;width:22px}
+.lnm .qs{flex:none;font-size:10px;font-weight:700;color:var(--s);background:rgba(127,127,127,.14);border-radius:20px;padding:1px 7px}
+.lg:not(.fechado) .qs{display:none}
+.rgx-tg{flex:none;width:22px;height:22px;border-radius:6px;border:1px solid var(--l);background:var(--f1);color:var(--s);padding:0;cursor:pointer;display:grid;place-items:center;transition:transform .25s}
+.rgx-tg svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.rgx-tg:hover{color:var(--ourotx);border-color:rgba(255,187,0,.6)}
+.lg.fechado .rgx-tg{transform:rotate(-90deg)}
+.lr.sub{font-size:12.5px}.lr.sub .lnm{padding-left:12px}.lr.sub .tx{font-weight:550;color:var(--s)}
+.lr .ram{flex:none;width:12px;height:12px;border-left:1.5px solid var(--l);border-bottom:1.5px solid var(--l);border-radius:0 0 0 4px;margin-top:-8px}
+.selo{flex:none;font-size:9.5px;font-weight:800;color:#fff;background:linear-gradient(180deg,#2BC47A,#1A8E55);border-radius:20px;padding:2px 7px;box-shadow:0 3px 10px -2px rgba(34,197,94,.55)}
+.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--s);font-weight:600}
+.num.f{color:var(--t);font-weight:800;font-size:1.12em}
+.lcv{display:flex;align-items:center;gap:12px}
+.lcv .trk{flex:1;height:7px;border-radius:7px;background:rgba(0,0,0,.4);overflow:hidden}
+body.tema-claro .lcv .trk{background:#E6E8EC}
+.lcv .trk i{display:block;height:100%;border-radius:7px;transform-origin:left;animation:rgxBarra .9s cubic-bezier(.2,.8,.2,1) .2s backwards}
+.lcv .trk i.ok{background:linear-gradient(90deg,#16a34a,#4ade80)}.lcv .trk i.at{background:linear-gradient(90deg,#E0A100,#FFD54F)}.lcv .trk i.no{background:linear-gradient(90deg,#dc2626,#f87171)}
+@keyframes rgxBarra{from{transform:scaleX(0)}}
+.lcv em{flex:none;min-width:48px;text-align:center;font-style:normal;font-size:12px;font-weight:800;padding:2px 6px;border-radius:5px}
+.lcv em.ok{background:var(--okbg);color:var(--ok)}.lcv em.at{background:var(--cl);color:var(--ourotx)}.lcv em.no{background:var(--nobg);color:var(--no)}
+.lf{flex:none;height:44px;font-weight:800;border-top:1px solid var(--l);background:rgba(255,255,255,.03);position:relative}
+.lf::before{content:'';position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,187,0,.6),transparent)}
+.lf > span:first-child{color:var(--ourotx)}.lf .num{color:var(--t)}
+.vazio{padding:40px 0;text-align:center;color:var(--s);font-size:13px}
+/* cartões */
+.ukg{height:100%;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));grid-auto-rows:minmax(120px,auto);gap:10px;align-content:start}
+.uk{position:relative;border-radius:12px;padding:12px;background:var(--ic);border:1px solid transparent;display:flex;flex-direction:column;transition:border-color .15s,background .15s;animation:rgxSobe .45s cubic-bezier(.2,.8,.2,1) backwards}
+.uk:hover{border-color:rgba(255,187,0,.45);background:var(--cl)}
+.uk.bat{border-color:rgba(34,197,94,.45)}
+.uk .h{display:flex;align-items:center;gap:6px}
+.uk .h .n{flex:1;min-width:0;font-size:13px;font-weight:750;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uk .mais{flex:none;border:0;background:rgba(127,127,127,.16);color:var(--s);border-radius:20px;padding:1px 8px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.uk .subs{display:none;flex-direction:column;gap:3px;margin-top:8px}.uk.aberto .subs{display:flex}
+.uk .s{display:flex;gap:6px;font-size:12px;color:var(--s)}.uk .s span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.uk .s b{color:var(--t)}
+.uk .v{display:flex;align-items:baseline;gap:5px;margin-top:auto;padding-top:8px}
+.uk .v b{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1}.uk .v span{font-size:12px;color:var(--s)}
+.uk .br{height:5px;border-radius:5px;background:rgba(127,127,127,.18);margin-top:8px;overflow:hidden}
+.uk .br i{display:block;height:100%;border-radius:5px;background:var(--ouro)}.uk.bat .br i{background:#22c55e}
+/* Acompanhamento AGS: o cartão "Agendamentos do dia" de sempre, dentro do Unidades */
+.uc-corpo{position:relative}
+#uc-ags{overflow:auto}
+#uc-ags.oculto{position:absolute;inset:0;visibility:hidden;pointer-events:none;z-index:-1}
+#uc-ags #ag-card:not(:fullscreen){margin:0;box-shadow:none}
+
+/* ── Relatórios e configuração ── */
+.rgx-rel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+#rgx{min-width:0;max-width:100%}.rgx-a{min-width:0}
+.rgx-a{position:relative;display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;text-decoration:none;color:var(--t);cursor:pointer;
+ background:linear-gradient(180deg,var(--f1),var(--f2));border:1px solid var(--l);border-top-color:var(--top);box-shadow:var(--som);
+ transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s}
+.rgx-a:hover{transform:translateY(-3px);border-color:rgba(255,187,0,.5)}
+.rgx-a .ic{flex:none;width:44px;height:44px;border-radius:11px;display:grid;place-items:center;background:var(--cl);color:var(--ourotx)}
+.rgx-a .ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rgx-a .tx{flex:1;min-width:0}.rgx-a b{display:block;font-size:14px;font-weight:780;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rgx-a small{display:block;font-size:11.5px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rgx-a .bd{flex:none;font-size:12px;font-weight:800;color:#1A1405;background:var(--ouro);border-radius:20px;padding:2px 8px;display:none}
+.rgx-a .cv{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:var(--s);background:var(--ic);transition:transform .25s}
+.rgx-a .cv svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.rgx-a.aberto{border-color:rgba(255,187,0,.55);transform:none;z-index:5}.rgx-a.aberto .cv{transform:rotate(180deg);color:var(--ourotx)}
+.rgx-m{position:absolute;right:0;bottom:calc(100% + 8px);width:max(100%,280px);padding:6px;border-radius:14px;z-index:10;cursor:default;
+ background:linear-gradient(180deg,#2a2d35,#202329);border:1px solid rgba(255,255,255,.1);box-shadow:0 24px 50px -12px rgba(0,0,0,.85);
+ opacity:0;transform:translateY(8px) scale(.97);transform-origin:bottom right;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.9,.3,1.2)}
+body.tema-claro .rgx-m{background:#fff;border-color:#E4E7EC;box-shadow:0 20px 44px -14px rgba(30,36,50,.35)}
+.rgx-a.esq .rgx-m{right:auto;left:0;transform-origin:bottom left}
+.rgx-a.aberto .rgx-m{opacity:1;transform:none;pointer-events:auto}
+.rgx-m .t{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--s);padding:6px 8px 4px}
+.rgx-m a{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:10px;text-decoration:none;color:var(--t);transition:background .15s,transform .15s}
+.rgx-m a:hover{background:var(--cl);transform:translateX(2px)}
+.rgx-m a .ic{width:34px;height:34px;border-radius:9px}.rgx-m a .ic svg{width:17px;height:17px}
+.rgx-m a b{font-size:13.5px}.rgx-m a small{font-size:11px}
+.rgx-chips{display:flex;gap:4px;margin-top:4px;overflow:hidden}
+.rgx-chips span{flex:none;font-size:10.5px;font-weight:650;color:var(--s);background:var(--ic);border:1px solid var(--l);border-radius:20px;padding:1px 7px}
+
+/* ── janela do Rank ── */
+#rk-ov{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .25s}
+#rk-ov.on{opacity:1;pointer-events:auto}
+.rk-pn{--t:#F4F4F5;--s:#8B93A3;--l:rgba(255,255,255,.08);--ic:rgba(255,255,255,.06);--ourotx:#FFC933;--cl:rgba(255,187,0,.12);--ok:#4ade80;--okbg:rgba(34,197,94,.14);--no:#f87171;--nobg:rgba(239,68,68,.14);
+ color:var(--t);width:min(1100px,92vw);height:min(780px,88vh);display:flex;flex-direction:column;border-radius:18px;overflow:hidden;
+ background:linear-gradient(180deg,#20232b,#16181e);border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 100px -20px rgba(0,0,0,.9);
+ transform:translateY(14px) scale(.97);transition:transform .3s cubic-bezier(.2,.9,.3,1.2)}
+body.tema-claro .rk-pn{--t:#1E2432;--s:#6A7284;--l:#E4E7EC;--ic:#F1F3F6;--ourotx:#8F6A00;--cl:#FFF7DB;--ok:#16804F;--okbg:#E9F7F0;--no:#C62828;--nobg:#FDECEC;background:#fff}
+#rk-ov.on .rk-pn{transform:none}
+.rk-pn *{box-sizing:border-box}
+.rk-top{flex:none;display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--l)}
+.rk-top .ico{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,#FFDD70,#FFBB00);color:#1A1405}
+.rk-top .ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rk-top b{display:block;font-size:20px;font-weight:800}.rk-top small{font-size:12px;color:var(--s)}
+.rk-abas{position:relative;margin-left:auto;display:flex;padding:3px;border-radius:9px;background:rgba(0,0,0,.35)}
+body.tema-claro .rk-abas{background:#EEF0F3}
+.rk-abas .ind{position:absolute;top:3px;bottom:3px;border-radius:6px;background:linear-gradient(180deg,#FFD54F,#FFBB00);transition:left .4s cubic-bezier(.3,1.35,.5,1),width .4s cubic-bezier(.3,1.35,.5,1)}
+.rk-abas button{position:relative;z-index:1;border:0;background:none;color:var(--s);font:inherit;font-size:13px;font-weight:700;padding:7px 14px;border-radius:6px;cursor:pointer;transition:color .3s}
+.rk-abas button.on{color:#1A1405}
+.rk-tv,.rk-x{height:38px;border-radius:10px;border:1px solid var(--l);background:none;color:var(--t);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:7px;padding:0 12px}
+.rk-tv svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rk-tv:hover,.rk-x:hover{border-color:rgba(255,187,0,.6);color:var(--ourotx)}
+.rk-fil{flex:none;display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--l);background:rgba(0,0,0,.15)}
+.rk-dd{position:relative}
+.rk-dd-bt{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--l);background:var(--ic);color:var(--t);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.rk-dd-bt .n{min-width:20px;padding:0 5px;border-radius:20px;background:linear-gradient(180deg,#FFD54F,#FFBB00);color:#1A1405;font-size:11px;font-weight:800;line-height:19px;text-align:center}
+.rk-dd.aberto .rk-dd-bt{border-color:#FFBB00;box-shadow:0 0 0 3px rgba(255,187,0,.18)}
+.rk-dd-m{position:absolute;top:calc(100% + 6px);left:0;z-index:5;min-width:220px;padding:6px;border-radius:12px;background:linear-gradient(180deg,#23262e,#1b1d23);border:1px solid rgba(255,255,255,.09);
+ box-shadow:0 20px 40px -10px rgba(0,0,0,.8);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .18s,transform .22s}
+body.tema-claro .rk-dd-m{background:#fff;border-color:#E4E7EC}
+.rk-dd.aberto .rk-dd-m{opacity:1;transform:none;pointer-events:auto}
+.rk-dd-m label{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer}
+.rk-dd-m label:hover{background:rgba(127,127,127,.12)}
+.rk-dd-m input{accent-color:#FFBB00;width:15px;height:15px}
+.rk-dd-m .f{display:flex;gap:6px;margin-top:4px;padding-top:6px;border-top:1px solid var(--l)}
+.rk-dd-m .f button{flex:1;border:0;background:none;color:var(--ourotx);font:inherit;font-size:12px;font-weight:700;padding:5px;border-radius:6px;cursor:pointer}
+.rk-dica{font-size:12px;color:var(--s)}
+.rk-corpo{--d:1;flex:1;min-height:0;overflow:auto;padding:12px 20px;transition:opacity .2s,transform .2s}
+.rk-corpo.sai{opacity:0;transform:translateX(calc(var(--d) * -40px))}
+.rk-corpo.entra{animation:rkEntra .42s cubic-bezier(.2,.8,.2,1)}
+@keyframes rkEntra{from{opacity:0;transform:translateX(calc(var(--d) * 40px))}}
+.rk-r{display:grid;align-items:center;gap:12px;padding:8px 8px;border-bottom:1px solid var(--l);font-size:13.5px}
+.rk-r:not(.rk-h):hover{background:var(--cl)}
+.rk-h{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--s)}
+.rk-h .d,.rk-r .rv{text-align:right}
+.rk-r .rn{font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-r .ru{font-size:12px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-r .rv{color:var(--s);font-variant-numeric:tabular-nums}.rk-r .rv.f{color:var(--t);font-weight:800}
+.rk-r .rc{justify-self:end;font-size:12px;font-weight:800;padding:2px 6px;border-radius:5px}
+.rk-r .rc.ok{background:var(--okbg);color:var(--ok)}.rk-r .rc.no{background:var(--nobg);color:var(--no)}
+.rk-r .pun{color:var(--no)}
+.ps{flex:none;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--ic);color:var(--s)}
+.ps.p1{background:linear-gradient(145deg,#FFDD70,#FFBB00);color:#1A1405}.ps.p2{background:rgba(255,187,0,.28);color:var(--ourotx)}.ps.p3{background:rgba(255,187,0,.14);color:var(--ourotx)}
+.rk-uns{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;align-content:start;align-items:start}
+.rk-corpo::-webkit-scrollbar,.lb::-webkit-scrollbar,.ukg::-webkit-scrollbar,#uc-ags::-webkit-scrollbar{width:9px}
+.rk-corpo::-webkit-scrollbar-thumb,.lb::-webkit-scrollbar-thumb,.ukg::-webkit-scrollbar-thumb,#uc-ags::-webkit-scrollbar-thumb{background:rgba(127,127,127,.3);border-radius:9px;border:2px solid transparent;background-clip:padding-box}
+.rk-ub{border:1px solid var(--l);border-radius:12px;background:var(--ic);overflow:hidden}
+.rk-ut{display:flex;align-items:center;padding:10px 12px;font-size:13px;font-weight:800;border-bottom:1px solid var(--l)}
+.rk-ut span{margin-left:auto;font-size:11px;color:var(--s)}
+.rk-ul{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:12.5px}
+.rk-ul .rn{flex:1;min-width:0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-ul .kv{flex:none;display:flex;align-items:baseline;gap:3px;min-width:52px;justify-content:flex-end}.rk-ul .kv small{font-size:10px;color:var(--s)}
+.rk-vazio{padding:60px 0;text-align:center;color:var(--s)}
+.rk-pn:fullscreen{width:100vw;height:100vh;border-radius:0;border:0;transform:none}
+.rk-pn:fullscreen .rk-r{font-size:20px;padding:12px 10px}.rk-pn:fullscreen .ps{width:34px;height:34px;font-size:16px}
+.rk-pn:fullscreen .rk-ul{font-size:18px;padding:9px 14px}.rk-pn:fullscreen .rk-ut{font-size:18px}
+@media (max-width:1200px){.rgx-rel{grid-template-columns:repeat(3,1fr)}.rgx-meio{grid-template-columns:1fr;height:auto}}
+@media (prefers-reduced-motion:reduce){ #rgx *,#rgx *::before{animation:none !important}}
+</style>
+
+<div class="page-content" id="rgx">
+  <!-- filtros escondidos: o cartão Agendamentos do dia e o modal de Metas leem daqui -->
+  <div style="display:none">
+    <select id="filter-month"></select>
+    <select id="filter-type"><option value="month">Mês inteiro</option><option value="day" selected>Dia</option></select>
+    <select id="filter-day"></select>
+  </div>
+
+  <!-- topo: logo no centro, usuário e sol/lua à direita -->
+  <div class="rgx-top">
+    <div></div>
+    <img class="logo" src="/static/logo.png" alt="Connecting">
+    <div class="dir">
+      {% if current_user %}<div class="usr"><b>{{ current_user }}</b><small>{% if current_role == "agendamento" %}Agendamento{% elif current_role == "personalizado" %}Personalizado{% elif current_role == "ambos" %}Agend. + Confirm.{% elif current_role == "visual" %}Somente visualização{% else %}Admin{% endif %}</small></div>{% endif %}
+      <button type="button" class="rgx-sw" id="rgx-sw" title="Modo claro / escuro">
+        <span class="ico sol"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+        <span class="ico lua"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></span>
+        <span class="knob"></span>
+      </button>
     </div>
   </div>
 
-  <!-- Os quatro números, ligados como o caminho do lead -->
-  <div class="vn-funil">
-    <div class="etapa">
-      <div class="rot"><i><svg viewBox="0 0 24 24"><path d="M4 4h16l-6 8v6l-4 2v-8L4 4Z"/></svg></i>Leads recebidos</div>
-      <div class="val" id="total-leads">0</div>
-      <div class="rel">entrada do funil</div>
-    </div>
-    <div class="etapa">
-      <div class="rot"><i><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 11h16"/></svg></i>Agendados</div>
-      <div class="val" id="total-agendados">0</div>
-      <div class="rel"><b id="vn-rel-ag">0%</b> dos leads</div>
-    </div>
-    <div class="etapa">
-      <div class="rot"><i><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></i>Comparecimentos</div>
-      <div class="val" id="total-comparecimentos">0</div>
-      <div class="rel"><b id="vn-rel-comp">0%</b> dos leads</div>
-    </div>
-    <div class="etapa fim">
-      <div class="rot"><i><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></i>Conversão</div>
-      <div class="val" id="total-conversao">0%</div>
-      <div class="rel">agendados que vieram</div>
-    </div>
-  </div>
+  <div class="rgx-sec">Equipe de agendamento</div>
+  <div class="rgx-meio">
+    <div class="rgx-c" id="rg"><div class="vazio" style="color:#1A1405">Carregando…</div></div>
 
-  <!-- Ranking por Unidade -->
-  <!-- ══ Agendamentos do dia (Hora a Hora) ══ -->
-  <div class="card" id="ag-card">
+    <div class="rgx-c" id="uc">
+      <div class="uc-cab">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M10 21v-5h4v5"/></svg></span>
+        <div><b>Unidades</b><small id="uc-sub">—</small></div>
+        <div class="uc-acoes">
+          <div class="uc-vw" id="uc-vw">
+            <button type="button" data-m="lista"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Lista</button>
+            <button type="button" data-m="cards"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Cartões</button>
+            <button type="button" data-m="ags"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>Acompanhamento AGS</button>
+          </div>
+          <button type="button" class="uc-metas" onclick="openMetas()">🎯 Metas</button>
+        </div>
+      </div>
+      <div class="uc-corpo" id="uc-corpo">
+        <div id="uc-lista"></div>
+        <div id="uc-cards" style="display:none"></div>
+        <div id="uc-ags" class="oculto">
+<div class="card" id="ag-card">
     <div class="card-header">
       <span class="vn-ic"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></span>
       <h2 class="card-title">Agendamentos do dia</h2>
@@ -2373,1936 +2403,388 @@ body:not(.tema-claro) .page-content .page-header .cdd-bt{background:#15171c;bord
     setInterval(relogio, 1000);
   })();
   </script>
-  <div class="card" id="rank-card">
-    <div class="card-header">
-      <span class="vn-ic"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/></svg></span>
-      <h2 class="card-title">Ranking</h2>
-      <span class="vn-sub">quem mais agendou no período</span>
-      <span style="margin-left:auto;font-size:11px;color:var(--muted-fg)" id="rank-periodo"></span>
-      <!-- seletores antigos mantidos ocultos: o ranking agora segue o filtro do topo -->
-      <div style="display:none">
-        <select id="rank-month"></select>
-        <select id="rank-type"><option value="month">Mês</option></select>
-        <div id="rank-day-group"><select id="rank-day"></select></div>
-      </div>
-      <button class="rank-tv-bt" onclick="rankModoTV('unidades')"
-              title="Tela cheia — unidades">⛶</button>
-      <button class="rank-tv-bt" onclick="rankModoTV('geral')"
-              title="Tela cheia — Rank Geral">🏆</button>
-    </div>
-
-    <!-- abas do visual novo (somem na tela cheia) -->
-    <div class="vn-abas" id="vn-rank-abas">
-      <button type="button" class="vn-aba on" data-aba="uni">Por unidade <span class="q" id="vn-q-uni">0</span></button>
-      <button type="button" class="vn-aba" data-aba="geral">Rank geral <span class="q" id="vn-q-geral">0</span></button>
-    </div>
-
-    <!-- cabecalho do modo TV (so aparece em tela cheia) -->
-    <div class="rank-tvhead">
-      <div class="e">
-        <div class="tit">
-          <b>Ranking por Unidade</b>
-          <span>Equipe de agendamento</span>
+  
         </div>
-        <div class="vivo"><span class="pt"></span><span>Ao vivo</span></div>
       </div>
-      <div class="c"><img src="/static/logo.png" alt="Connecting"></div>
-      <div class="d">
-        <div class="rank-tam">
-          <button type="button" onclick="rankTam(-1)" title="Letra menor (tecla −)">A−</button>
-          <span id="rank-tv-tam">—</span>
-          <button type="button" onclick="rankTam(1)" title="Letra maior (tecla +)">A+</button>
-        </div>
-        <div class="per"><b id="rank-tv-per">—</b><span>Período</span></div>
-      </div>
-    </div>
-
-    <div class="units-ranking-grid" id="ranking-grid">
-      <div class="loading">Carregando...</div>
     </div>
   </div>
 
-  <style>
-  /* ── botao do modo TV no card do Ranking ── */
-  #rank-card .rank-tv-bt{
-    margin-left:9px; width:30px; height:30px; border-radius:8px; cursor:pointer;
-    background:var(--secondary); border:1px solid var(--border); color:var(--muted-fg);
-    font-size:14px; line-height:1; font-family:inherit; transition:all .14s;
-  }
-  #rank-card .rank-tv-bt:hover{ border-color:var(--primary); color:var(--primary); }
-  .rank-tvhead{ display:none; }
-  .rank-tv-f{ display:none; }
-
-  /* ── os dois modos de tela cheia ── */
-  /* ⛶ unidades: a caixa dourada sai de cena e as unidades ficam com a largura toda */
-  #rank-card.tv-unidades #rank-geral-box{ display:none !important; }
-  /* cada caixa fica do tamanho do conteudo dela, em vez de todas iguais */
-  #rank-card.tv-unidades #ranking-grid{
-    align-items:start !important; align-content:start !important;
-    grid-auto-rows:min-content !important;
-  }
-  /* 🏆 rank geral: as unidades saem e a caixa dourada ocupa a tela. Os nomes
-     se espalham em colunas; o titulo e o cabecalho atravessam por cima. */
-  #rank-card.tv-geral .rank-unit-box{ display:none !important; }
-  #rank-card.tv-geral #rank-geral-box{
-    display:block !important; position:relative;
-    column-count:var(--cols,3); column-gap:26px; column-fill:auto;
-    column-rule:1px solid #1e1e23;
-  }
-  #rank-card.tv-geral #rank-geral-box .rank-unit-title{ column-span:all; }
-  /* O cabecalho de verdade atravessa as colunas so para ABRIR O ESPACO no topo
-     de todas elas — e fica invisivel. Por cima dele o JS posiciona uma copia
-     por coluna, na largura e na posicao daquela coluna. CSS sozinho nao sabe
-     repetir um elemento no topo de cada coluna. */
-  #rank-card.tv-geral #rank-geral-box > .rank-header-row:not(.rk-hcol){
-    column-span:all; visibility:hidden;
-  }
-  #rank-card.tv-geral #rank-geral-box > .rank-header-row.rk-hcol{
-    position:absolute; margin:0;
-  }
-  #rank-card.tv-geral #rank-geral-box .rank-row{
-    break-inside:avoid; -webkit-column-break-inside:avoid;
-  }
-  /* ── modo TV (tela cheia) ── */
-  #rank-card:fullscreen,
-  #rank-card:-webkit-full-screen{
-    background:#050506; border:none; border-radius:0; margin:0;
-    display:flex; flex-direction:column; height:100%; width:100%;
-    padding:18px 22px 14px; overflow:hidden; --f:1;
-  }
-  #rank-card:fullscreen > .card-header,
-  #rank-card:-webkit-full-screen > .card-header{ display:none; }
-
-  #rank-card:fullscreen .rank-tvhead,
-  #rank-card:-webkit-full-screen .rank-tvhead{
-    display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:20px;
-    flex:0 0 auto; padding-bottom:12px; border-bottom:1px solid #1e1e23; margin-bottom:12px;
-  }
-  .rank-tvhead .e{ display:flex; align-items:center; gap:12px; min-width:0; }
-  .rank-tvhead .d{ display:flex; align-items:center; justify-content:flex-end; min-width:0; }
-  .rank-tvhead .c img{ height:96px; width:auto; display:block; }
-  .rank-tvhead .tit b{ display:block; font-size:25px; font-weight:800;
-                       letter-spacing:-.025em; color:#fafafa; }
-  .rank-tvhead .tit span{ display:block; font-size:10.5px; font-weight:700; letter-spacing:.2em;
-                          text-transform:uppercase; color:#6b6b75; margin-top:5px; }
-  .rank-tvhead .vivo{ display:flex; align-items:center; gap:8px; height:32px; flex:0 0 auto;
-                      padding:0 14px; border-radius:16px; background:rgba(34,197,94,.1);
-                      border:1px solid rgba(34,197,94,.3); }
-  .rank-tvhead .vivo .pt{ width:9px; height:9px; border-radius:50%; background:#22c55e;
-                          animation:agPulsa 2s ease-in-out infinite; }
-  .rank-tvhead .vivo span{ font-size:11px; font-weight:750; letter-spacing:.14em;
-                           text-transform:uppercase; color:#22c55e; }
-  .rank-tvhead .per{ text-align:right; }
-  .rank-tvhead .rank-tam{ display:flex; align-items:center; gap:7px; margin-right:20px; }
-  .rank-tvhead .rank-tam button{
-    width:30px; height:30px; border-radius:8px; cursor:pointer; flex:0 0 auto;
-    background:rgba(255,255,255,.05); border:1px solid #2a2a30; color:#a1a1aa;
-    font-family:inherit; font-size:12px; font-weight:800; line-height:1;
-    transition:border-color .14s, color .14s;
-  }
-  .rank-tvhead .rank-tam button:hover{ border-color:#fbbf24; color:#fbbf24; }
-  .rank-tvhead .rank-tam span{
-    font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
-    color:#6b6b75; min-width:66px; text-align:center; white-space:nowrap;
-  }
-  .rank-tvhead .per b{ display:block; font-size:24px; font-weight:800; letter-spacing:-.02em;
-                       line-height:1; color:#fbbf24; text-transform:uppercase; }
-  .rank-tvhead .per span{ display:block; font-size:10px; color:#6b6b75; margin-top:5px;
-                          letter-spacing:.1em; text-transform:uppercase; }
-
-  #rank-card:fullscreen #ranking-grid,
-  #rank-card:-webkit-full-screen #ranking-grid{
-    flex:1 1 auto; min-height:0; display:grid; gap:10px !important; align-items:stretch;
-  }
-  #rank-card:fullscreen .rank-unit-box,
-  #rank-card:-webkit-full-screen .rank-unit-box{
-    display:flex; flex-direction:column; min-height:0; overflow:hidden;
-    background:#0e0e11; border-color:#1e1e23; border-radius:11px;
-  }
-  #rank-card:fullscreen #rank-geral-box,
-  #rank-card:-webkit-full-screen #rank-geral-box{
-    border-color:rgba(251,191,36,.38) !important; background:rgba(251,191,36,.028) !important;
-  }
-  #rank-card:fullscreen .rank-unit-title,
-  #rank-card:-webkit-full-screen .rank-unit-title{
-    flex:0 0 auto; font-size:calc(12px * var(--f)) !important;
-    padding:calc(7px * var(--f)) 12px !important;
-  }
-  #rank-card:fullscreen .rank-header-row,
-  #rank-card:-webkit-full-screen .rank-header-row{
-    flex:0 0 auto; padding:5px 12px !important;
-  }
-  #rank-card:fullscreen .rank-header-row span,
-  #rank-card:-webkit-full-screen .rank-header-row span{ font-size:calc(9px * var(--f)) !important; }
-  #rank-card:fullscreen .rank-row,
-  #rank-card:-webkit-full-screen .rank-row{
-    flex:0 0 auto; padding:calc(3px * var(--f)) 12px !important;
-  }
-  #rank-card:fullscreen .rank-name,
-  #rank-card:-webkit-full-screen .rank-name{ font-size:calc(15px * var(--f)) !important; }
-  #rank-card:fullscreen .rank-pos,
-  #rank-card:-webkit-full-screen .rank-pos{ font-size:calc(12px * var(--f)) !important; }
-  #rank-card:fullscreen .rank-leads,
-  #rank-card:fullscreen .rank-ag,
-  #rank-card:fullscreen .rank-comp,
-  #rank-card:fullscreen .rank-vendas,
-  #rank-card:fullscreen .rank-conv,
-  #rank-card:fullscreen .rank-pun,
-  #rank-card:fullscreen .rank-creal,
-  #rank-card:-webkit-full-screen .rank-leads,
-  #rank-card:-webkit-full-screen .rank-ag,
-  #rank-card:-webkit-full-screen .rank-comp,
-  #rank-card:-webkit-full-screen .rank-vendas,
-  #rank-card:-webkit-full-screen .rank-conv,
-  #rank-card:-webkit-full-screen .rank-pun,
-  #rank-card:-webkit-full-screen .rank-creal{ font-size:calc(14px * var(--f)) !important; }
-  #rank-card:fullscreen .rank-tv-f,
-  #rank-card:-webkit-full-screen .rank-tv-f{
-    display:block; flex:0 0 auto; margin-top:auto;
-    padding:5px 12px; font-size:calc(10px * var(--f)); color:#52525b; text-align:right;
-    border-top:1px solid #1e1e23; background:rgba(255,255,255,.015);
-  }
-  </style>
-
-  <script>
-  /* ── Ranking por Unidade: modo TV (tela cheia) ──
-     Em tela cheia mostra so o top 15 de cada unidade, com a letra grande,
-     e encolhe a letra o quanto for preciso para ninguem ficar cortado.
-     No modo normal nada muda: continua mostrando todo mundo. */
-  (function(){
-    // Quantos nomes cada caixa mostra no modo TV e em quantas colunas o Rank
-    // Geral se divide. Os dois ficam salvos: cada TV guarda a preferencia dela.
-    var LIM_MIN = 5, LIM_MAX = 30, COL_MIN = 1, COL_MAX = 6;
-    function guarda(ch, v){ try{ localStorage.setItem(ch, String(v)); }catch(e){} }
-    function lido(ch, padrao, min, max){
-      var n = 0;
-      try{ n = parseInt(localStorage.getItem(ch), 10) || 0; }catch(e){}
-      return (n >= min && n <= max) ? n : padrao;
-    }
-    var LIMITE    = lido('rankLimite', 15, LIM_MIN, LIM_MAX);
-    var colsGeral = lido('rankColsGeral', 0, COL_MIN, COL_MAX);  // 0 = automatico
-    var colsAuto  = 3;
-    var card = document.getElementById('rank-card');
-    var grid = document.getElementById('ranking-grid');
-    if(!card || !grid) return;
-
-    // Qual tela cheia esta sendo pedida: as unidades ou so o Rank Geral.
-    var rankAlvo = 'unidades';
-
-    function emTV(){
-      return (document.fullscreenElement || document.webkitFullscreenElement) === card;
-    }
-
-    // O botao ⛶ manda 'unidades' e o 🏆 manda 'geral'. Apertar o mesmo botao
-    // de novo sai da tela cheia; apertar o outro so troca o modo.
-    window.rankModoTV = function(qual){
-      qual = (qual === 'geral') ? 'geral' : 'unidades';
-      if(emTV()){
-        if(qual === rankAlvo){
-          (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-        } else {
-          rankAlvo = qual;
-          aplica();
-        }
-        return;
-      }
-      rankAlvo = qual;
-      var f = card.requestFullscreen || card.webkitRequestFullscreen;
-      if(f) f.call(card);
-      else if(typeof showToast !== 'undefined')
-        showToast('Este navegador nao permite tela cheia.','error');
-    };
-    // A+ aumenta a letra, A- diminui. No modo unidades isso e menos nomes por
-    // caixa; no Rank Geral e mais colunas. O efeito e o mesmo: sobra altura,
-    // e o encolhe() para de reduzir a fonte.
-    function mudaTam(dir){                       // dir +1 = letra maior
-      if(rankAlvo === 'geral'){
-        var atual = colsGeral || colsAuto;
-        var c = Math.max(COL_MIN, Math.min(COL_MAX, atual + dir));
-        if(c === atual) return;
-        colsGeral = c; guarda('rankColsGeral', c);
-      } else {
-        var m = Math.max(LIM_MIN, Math.min(LIM_MAX, LIMITE - dir));
-        if(m === LIMITE) return;
-        LIMITE = m; guarda('rankLimite', m);
-      }
-      aplica();
-    }
-    window.rankTam = function(dir){ mudaTam(dir); };
-
-    // As teclas + e - so valem em tela cheia, e so sem Ctrl: com Ctrl o
-    // navegador faz o zoom dele, e nao e papel nosso atrapalhar.
-    document.addEventListener('keydown', function(e){
-      if(!emTV() || e.ctrlKey || e.metaKey || e.altKey) return;
-      if(e.key === '+' || e.key === '='){ e.preventDefault(); mudaTam(1); }
-      else if(e.key === '-' || e.key === '_'){ e.preventDefault(); mudaTam(-1); }
-    });
-
-    function mostraTam(txt){
-      var el = document.getElementById('rank-tv-tam');
-      if(el) el.textContent = txt;
-    }
-    function colunas(n){
-      if(n <= 1) return 1;
-      if(n <= 4) return 2;
-      if(n <= 9) return 3;
-      return 4;
-    }
-
-    function limpa(){
-      card.classList.remove('tv-unidades','tv-geral');
-      card.style.removeProperty('--f');
-      grid.style.removeProperty('grid-template-columns');
-      grid.style.removeProperty('grid-template-rows');
-      [].forEach.call(grid.querySelectorAll('.rank-unit-box'), function(b){
-        b.style.removeProperty('grid-column');
-        b.style.removeProperty('grid-row');
-        b.style.removeProperty('--f');
-        b.style.removeProperty('--cols');
-        b.style.removeProperty('order');
-      });
-      colunasTV(false);                 // devolve as 7 colunas do Filtro
-      [].forEach.call(grid.querySelectorAll('.rank-row'), function(r){
-        r.style.removeProperty('display');
-      });
-      [].forEach.call(grid.querySelectorAll('.rank-tv-f'), function(f){
-        if(f.parentNode) f.parentNode.removeChild(f);
-      });
-      [].forEach.call(grid.querySelectorAll('.rank-header-row.rk-hcol'), function(h){
-        if(h.parentNode) h.parentNode.removeChild(h);
-      });
-    }
-
-    // Acha o MAIOR fator de letra que ainda cabe. Diferente do antigo encolhe(),
-    // este tambem CRESCE: numa TV grande, com poucos nomes, a letra passa de 1.
-    // Acima de 1 ele tambem olha a largura — sem isso o nome voltaria a sair
-    // cortado, como "ALESSANDRA JACQ...".
-    function ajustaFonte(medir, alvo, semCortar){
-      function cabe(f){
-        alvo.style.setProperty('--f', f);
-        if(medir.scrollHeight > medir.clientHeight + 1) return false;
-        if(!semCortar && f <= 1) return true;
-        var nm = medir.querySelectorAll('.rank-name');
-        for(var i = 0; i < nm.length; i++){
-          if(nm[i].scrollWidth > nm[i].clientWidth + 1) return false;
-        }
-        return true;
-      }
-      var lo = 0.3, hi = 3;
-      if(cabe(hi)) return 3;                     // cabe tudo no tamanho maximo
-      for(var k = 0; k < 16; k++){
-        var m = (lo + hi) / 2;
-        if(cabe(m)) lo = m; else hi = m;
-      }
-      lo = Math.round(lo * 1000) / 1000;
-      alvo.style.setProperty('--f', lo);
-      return lo;
-    }
-        // As colunas de numeros sao fixas em pixel: numa caixa de 389px elas tomam
-    // 259px e sobram 73px para o nome — e e por isso que a letra fica minuscula
-    // e "ALESSANDRA JACQUELINE" sai cortado. Aqui elas encolhem junto com a
-    // letra e, na TV, ficam so AGD, CMP e CNV. No Resumo Geral nada muda.
-    var TV_COLS = ['rank-leads','rank-ag','rank-comp','rank-vendas',
-                   'rank-conv','rank-pun','rank-creal'];
-    var TV_LARG = { 'rank-creal': 46 };          // as outras tem 33px
-    var TV_FICA = ['rank-ag','rank-comp','rank-conv'];
-    function colunasTV(liga){
-      if(!liga){
-        if(typeof window.rankAplicaFiltro === 'function') window.rankAplicaFiltro();
-        return;
-      }
-      var tpl = '';
-      TV_COLS.forEach(function(c){
-        if(TV_FICA.indexOf(c) >= 0) tpl += ' calc(' + (TV_LARG[c] || 33) + 'px * var(--f,1))';
-      });
-      [].forEach.call(grid.querySelectorAll('.rank-row'), function(r){
-        TV_COLS.forEach(function(c){
-          var s = r.querySelector('.' + c);
-          if(s) s.style.display = (TV_FICA.indexOf(c) >= 0) ? '' : 'none';
-        });
-        r.style.setProperty('grid-template-columns',
-                            'calc(15px * var(--f,1)) 1fr' + tpl, 'important');
-      });
-      [].forEach.call(grid.querySelectorAll('.rank-header-row'), function(h){
-        for(var i = 1; i < h.children.length; i++){
-          h.children[i].style.display =
-            (TV_FICA.indexOf(TV_COLS[i-1]) >= 0) ? '' : 'none';
-        }
-        h.style.setProperty('grid-template-columns', '1fr' + tpl, 'important');
-      });
-    }
-
-    // Caixa cheia primeiro, vazia depois — com "order" do CSS, sem tocar no DOM
-    // (mexer no DOM acordaria o observer e viraria laco). Hoje PARA (15 nomes)
-    // divide a fila com PARA-BLACK FRIDAY (2): a fila tem 273px de altura e a
-    // caixa pequena usa 62px. Essa altura perdida volta para a letra.
-    function ordenaPorTamanho(lista){
-      function cheio(b){
-        var n = 0;
-        [].forEach.call(b.querySelectorAll('.rank-row'), function(r){
-          if(r.style.display !== 'none') n++;
-        });
-        return n;
-      }
-      lista.slice().sort(function(a, b){ return cheio(b) - cheio(a); })
-           .forEach(function(b, i){ b.style.order = i; });
-    }
-        // Uma copia do cabecalho no topo de cada coluna do Rank Geral.
-    // As copias sao absolutas: ficam por cima do cabecalho invisivel e nao
-    // mexem no layout — por isso nao disparam um novo ajuste de fonte.
-    function cabecaPorColuna(box, cols){
-      mexendo = true;
-      [].forEach.call(box.querySelectorAll('.rank-header-row.rk-hcol'), function(h){
-        if(h.parentNode) h.parentNode.removeChild(h);
-      });
-      var real = box.querySelector('.rank-header-row');
-      if(real && cols >= 1){
-        var cs   = getComputedStyle(box);
-        var gap  = parseFloat(cs.columnGap) || 0;
-        var padL = parseFloat(cs.paddingLeft) || 0;
-        var util = box.clientWidth - padL - (parseFloat(cs.paddingRight) || 0);
-        var w    = (util - (cols - 1) * gap) / cols;
-        var top  = real.offsetTop;
-        for(var i = 0; i < cols; i++){
-          var c = real.cloneNode(true);
-          c.className += ' rk-hcol';
-          c.style.left  = (padL + i * (w + gap)) + 'px';
-          c.style.top   = top + 'px';
-          c.style.width = w + 'px';
-          box.appendChild(c);
-        }
-      }
-      setTimeout(function(){ mexendo = false; }, 140);
-    }
-    // Corta a caixa no top N e escreve o rodape "+N fora do top N".
-    // Limite 0 = mostra todo mundo.
-    function corta(box, limite){
-      var rows = [].slice.call(box.querySelectorAll('.rank-row'));
-      var sobra = 0;
-      rows.forEach(function(r, i){
-        if(limite && i >= limite){ r.style.display = 'none'; sobra++; }
-        else r.style.removeProperty('display');
-      });
-      var f = box.querySelector('.rank-tv-f');
-      if(sobra > 0){
-        if(!f){ f = document.createElement('div'); f.className = 'rank-tv-f'; box.appendChild(f); }
-        f.textContent = '+' + sobra + ' fora do top ' + limite;
-      } else if(f && f.parentNode){ f.parentNode.removeChild(f); }
-      return rows.length;
-    }
-
-    function aplica(){
-      card.classList.remove('tv-unidades','tv-geral');
-      if(!emTV()){ limpa(); return; }
-
-      var boxes = [].slice.call(grid.querySelectorAll('.rank-unit-box'));
-      if(!boxes.length) return;
-
-      var geral  = grid.querySelector('#rank-geral-box');
-      var outras = boxes.filter(function(b){ return b !== geral; });
-      var tit    = card.querySelector('.rank-tvhead .tit b');
-
-      // ── tela cheia so do Rank Geral ──
-      if(rankAlvo === 'geral' && geral){
-        card.classList.add('tv-geral');
-        colunasTV(false);               // o Rank Geral mantem as colunas do Filtro
-        if(tit) tit.textContent = 'Rank Geral — todas as unidades';
-        grid.style.setProperty('grid-template-columns', '1fr', 'important');
-        grid.style.setProperty('grid-template-rows', '1fr', 'important');
-        geral.style.gridColumn = '1';
-        geral.style.gridRow = '1';
-        var n = corta(geral, 0);                  // 0 = mostra todo mundo
-          colsAuto = Math.max(COL_MIN, Math.min(4, Math.ceil(n / 22)));
-        var cols = colsGeral || colsAuto;
-        geral.style.setProperty('--cols', cols);
-        mostraTam(cols + (cols === 1 ? ' coluna' : ' colunas'));
-        ajustaFonte(geral, geral);
-        cabecaPorColuna(geral, cols);   // depois do ajuste: a largura ja e a final
-        return;
-      }
-
-      // ── tela cheia das unidades ──
-      // O Rank Geral sai de cena (o CSS o esconde) e as unidades ficam com a
-      // largura inteira: sem a coluna 0.78fr que ele reservava.
-      card.classList.add('tv-unidades');
-      if(tit) tit.textContent = 'Ranking por Unidade';
-      if(geral){
-        geral.style.removeProperty('grid-column');
-        geral.style.removeProperty('grid-row');
-        geral.style.removeProperty('--cols');
-        cabecaPorColuna(geral, 0);      // 0 = so apaga as copias
-      }
-      var lista = outras.length ? outras : boxes;
-      // Sem altura fixa por fila: cada caixa fica do tamanho do conteudo dela.
-      grid.style.removeProperty('grid-template-rows');
-      lista.forEach(function(box){ corta(box, LIMITE); });
-      colunasTV(true);
-      ordenaPorTamanho(lista);
-      // Testa 3, 4 e 5 colunas e fica com a que render a MAIOR letra sem
-      // cortar nenhum nome. Antes era travado em 4.
-      var melhor = null;
-      for(var nc = 3; nc <= 5; nc++){
-        if(nc > lista.length) break;
-        grid.style.setProperty('grid-template-columns', 'repeat(' + nc + ',1fr)', 'important');
-        var ff = ajustaFonte(grid, card, true);
-        if(!melhor || ff > melhor.f + 0.001) melhor = { c: nc, f: ff };
-      }
-      if(!melhor) melhor = { c: 1 };
-      grid.style.setProperty('grid-template-columns', 'repeat(' + melhor.c + ',1fr)', 'important');
-      ajustaFonte(grid, card, true);
-      mostraTam(LIMITE + ' nomes · ' + melhor.c + ' col');    }
-    var tmr, mexendo = false;
-    // mexendo = estamos inserindo as copias do cabecalho. Sem essa trava o
-    // proprio MutationObserver abaixo veria a insercao, mandaria refazer tudo,
-    // e isso se repetiria para sempre.
-    function reaplica(){
-      if(mexendo) return;
-      clearTimeout(tmr); tmr = setTimeout(aplica, 90);
-    }
-    document.addEventListener('fullscreenchange', reaplica);
-    document.addEventListener('webkitfullscreenchange', reaplica);
-    window.addEventListener('resize', reaplica);
-    try{ new MutationObserver(reaplica).observe(grid, {childList:true, subtree:true}); }catch(e){}
-
-    // o periodo do cabecalho da TV acompanha o do card
-    function periodo(){
-      var de = document.getElementById('rank-periodo');
-      var pa = document.getElementById('rank-tv-per');
-      if(de && pa) pa.textContent = de.textContent || '—';
-    }
-    setInterval(periodo, 1000);
-    periodo();
-  })();
-  </script>
-  <script>
-  /* ── Abas do Ranking (visual novo) ──
-     Só troca uma classe no cartão: o CSS mostra as caixas das unidades ou a
-     caixa do Rank Geral. Na tela cheia as abas somem e a TV segue igual. */
-  (function(){
-    var card = document.getElementById('rank-card');
-    var abas = document.getElementById('vn-rank-abas');
-    var grid = document.getElementById('ranking-grid');
-    if(!card || !abas || !grid) return;
-    abas.addEventListener('click', function(e){
-      var b = e.target.closest('.vn-aba');
-      if(!b) return;
-      [].forEach.call(abas.querySelectorAll('.vn-aba'), function(x){ x.classList.toggle('on', x === b); });
-      card.classList.toggle('vn-geral', b.getAttribute('data-aba') === 'geral');
-    });
-    // os números das abas: unidades com gente e pessoas no Rank Geral
-    function conta(){
-      var uni = [].filter.call(grid.querySelectorAll('.rank-unit-box'), function(x){
-        return x.id !== 'rank-geral-box' && x.querySelector('.rank-row');
-      }).length;
-      var geral = grid.querySelectorAll('#rank-geral-box .rank-row').length;
-      var a = document.getElementById('vn-q-uni'), g = document.getElementById('vn-q-geral');
-      if(a) a.textContent = uni;
-      if(g) g.textContent = geral;
-    }
-    try{ new MutationObserver(conta).observe(grid, {childList:true}); }catch(e){}
-    conta();
-  })();
-  </script>
-  <!-- Ranking de Líderes -->
-  <div class="card">
-    <div class="card-header">
-      <span class="vn-ic"><svg viewBox="0 0 24 24"><path d="m3 7 4.5 4L12 4l4.5 7L21 7l-2 12H5L3 7Z"/></svg></span>
-      <h2 class="card-title">Ranking de líderes</h2>
-      <span class="vn-sub">a líder conta na unidade onde o agendamento foi feito</span>
-    </div>
-    <div id="leader-ranking">
-      <div class="loading">Carregando...</div>
-    </div>
-  </div>
-
-  <!-- Unidades -->
-  <div>
-       <h3 class="vn-sec-tit">Unidades</h3>
-    <div class="units-grid" id="units-grid">
-      <div class="loading">Carregando...</div>
-    </div>
-  </div>
-
-  <!-- ══ Modal: Extrair Dados ══ -->
-  <div class="extract-overlay" id="extract-modal">
-    <div class="extract-panel">
-      <div class="extract-head">
-        <div>
-          <h2 class="extract-title">📊 Extração de Dados</h2>
-          <p class="extract-sub" id="extract-period-label">—</p>
-        </div>
-        <div class="extract-controls">
-          <select class="select select-sm" id="ext-period" onchange="renderExtract()">
-            <option value="day">Dia</option>
-            <option value="week">Semana</option>
-            <option value="month" selected>Mês</option>
-          </select>
-          <select class="select select-sm" id="ext-month" onchange="renderExtract()"></select>
-          <button class="extract-dl" onclick="downloadExtractExcel()">⬇ Excel</button>
-          <button class="extract-dl" onclick="downloadExtractPDF()">⬇ PDF</button>
-          <button class="extract-close" onclick="closeExtract()">✕</button>
-        </div>
-      </div>
-
-      <div class="extract-body" id="extract-body">
-        <div class="loading">Carregando...</div>
+  <div class="rgx-sec">Relatórios e configuração</div>
+  <div class="rgx-rel" id="gr">
+    {% if pode('acompanhamento') %}
+    <div class="rgx-a esq tem-m" tabindex="0">
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg></span>
+      <div class="tx"><b>Acompanhamento</b><div class="rgx-chips"><span>Unidades</span><span>TMK</span></div></div>
+      <span class="cv"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></span>
+      <div class="rgx-m"><div class="t">Acompanhamento</div>
+        <a href="/acompanhamento"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M6 21V7l6-4 6 4v14"/><path d="M10 10h4M10 14h4"/></svg></span><div><b>Unidades</b><small>acompanhamento por unidade</small></div></a>
+        <a href="/acompanhamento-tmk"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></span><div><b>TMK</b><small>acompanhamento por atendente</small></div></a>
       </div>
     </div>
+    {% endif %}
+    {% if pode('faltas') %}
+    <a class="rgx-a" href="/faltas"><span class="ic"><svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+      <div class="tx"><b>Faltas / Advertências</b><small>faltas, atestados e advertências</small></div></a>
+    {% endif %}
+    {% if pode('punicoes') %}
+    <a class="rgx-a" href="/punicoes"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="M9 12h6"/></svg></span>
+      <div class="tx"><b>Punições</b><small>aguardando aprovação</small></div><span class="bd" id="rgx-bd-pun"></span></a>
+    {% endif %}
+    {% if pode('leads') %}
+    <a class="rgx-a" href="/leads-recebidos"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg></span>
+      <div class="tx"><b>Leads Recebidos</b><small>por local e agência</small></div></a>
+    {% endif %}
+    {% if pode('leadshh') %}
+    <a class="rgx-a" href="/leads-hxh"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <div class="tx"><b>Leads HxH</b><small>leads hora a hora</small></div></a>
+    {% endif %}
+    {% if pode('fechamento') %}
+    <a class="rgx-a" href="/fechamento"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 14h5"/><path d="M8 17h8"/></svg></span>
+      <div class="tx"><b>Fechamento</b><small>fechamento do mês</small></div></a>
+    {% endif %}
+    {% if pode('crm') %}
+    <a class="rgx-a" href="/troca-crm"><span class="ic"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span>
+      <div class="tx"><b>Troca CRM</b><small>pedidos de troca pendentes</small></div><span class="bd" id="rgx-bd-crm"></span></a>
+    <a class="rgx-a" href="/indicacoes"><span class="ic"><svg viewBox="0 0 24 24"><path d="M16 20v-1.6a3.4 3.4 0 0 0-3.4-3.4H7.4A3.4 3.4 0 0 0 4 18.4V20"/><circle cx="10" cy="8" r="3.4"/><path d="m16.5 9.5 1.6 1.6 3.4-3.4"/></svg></span>
+      <div class="tx"><b>Indicações</b><small>aguardando a líder</small></div><span class="bd" id="rgx-bd-ind"></span></a>
+    {% endif %}
+    {% if pode('funcionarios') %}
+    <a class="rgx-a" href="/employees"><span class="ic"><svg viewBox="0 0 24 24"><path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3"/><path d="M22 20v-2a4 4 0 0 0-3-3.87"/></svg></span>
+      <div class="tx"><b>Funcionários</b><small>cadastro da equipe</small></div></a>
+    {% endif %}
+    {% if current_role in ('all', 'admin') %}
+    <div class="rgx-a tem-m" tabindex="0">
+      <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6 1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V10a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span>
+      <div class="tx"><b>Configuração</b><div class="rgx-chips"><span>Usuários</span><span>Fontes de lead</span><span>Unidades</span><span>Conexões</span><span>Histórico</span></div></div>
+      <span class="cv"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></span>
+      <div class="rgx-m"><div class="t">Configuração</div>
+        <a href="/users"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></span><div><b>Usuários</b><small>quem acessa o sistema</small></div></a>
+        <a href="/configuracao/fontes"><span class="ic"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></span><div><b>Fontes de lead</b><small>de onde vêm os leads</small></div></a>
+        <a href="/configuracao/unidades"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M6 21V7l6-4 6 4v14"/><path d="M10 10h4M10 14h4"/></svg></span><div><b>Unidades</b><small>unidades e sub-unidades</small></div></a>
+        <a href="/configuracao/conexoes"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="12" r="2.6"/><path d="M7.2 6.9 16.6 11"/><path d="M7.2 17.1 16.6 13"/></svg></span><div><b>Conexões</b><small>integrações e chaves</small></div></a>
+        <a href="/configuracao/historico"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg></span><div><b>Histórico</b><small>registro de alterações</small></div></a>
+      </div>
+    </div>
+    {% endif %}
   </div>
 </div>
-<script>
-/*RANK-SORT*/
-(function(){
-  var estado = {};        // título da caixa -> {col, dir}
-  var ocupado = false;    // evita o observer reagir à própria reordenação
 
-  function boxId(box){
-    var t = box.querySelector('.rank-unit-title');
-    return t ? t.textContent.trim() : 'box';
-  }
-  function valor(row, idx){
-    var c = row.children[idx + 1];   // +1: a linha tem a coluna da posição a mais
-    return c ? c.textContent.trim() : '';
-  }
-  function comparar(a, b, idx, dir){
-    var va = valor(a, idx), vb = valor(b, idx);
-    var na = parseFloat(String(va).replace(/[^0-9,.-]/g,'').replace(',','.'));
-    var nb = parseFloat(String(vb).replace(/[^0-9,.-]/g,'').replace(',','.'));
-    var r = (!isNaN(na) && !isNaN(nb)) ? (na - nb) : String(va).localeCompare(String(vb),'pt-BR');
-    return dir === 'asc' ? r : -r;
-  }
-  function seta(head, idx, dir){
-    [].forEach.call(head.children, function(sp, i){
-      var txt = sp.textContent.replace(/\s*[▲▼]\s*$/,'');
-      sp.textContent = (i === idx) ? txt + (dir === 'asc' ? ' ▲' : ' ▼') : txt;
-      sp.style.cursor = 'pointer';
-      sp.title = 'Clique para ordenar';
-    });
-  }
-  function ordenar(box, idx, dir){
-    var head = box.querySelector('.rank-header-row');
-    var rows = [].slice.call(box.querySelectorAll('.rank-row'));
-    if(!head || !rows.length) return;
-    rows.sort(function(a,b){ return comparar(a,b,idx,dir); });
-    var pai = rows[0].parentNode;
-    rows.forEach(function(r){ pai.appendChild(r); });
-    rows.forEach(function(r,i){
-      var p = r.querySelector('.rank-pos');
-      if(p) p.textContent = (i+1);
-      r.classList.toggle('pod', i < 3);
-    });
-    seta(head, idx, dir);
-  }
-  document.addEventListener('click', function(e){
-    if(!e.target || !e.target.closest) return;
-    var sp = e.target.closest('.rank-header-row > span');
-    if(!sp) return;
-    var head = sp.parentNode;
-    var box  = head.closest('.rank-unit-box') || head.parentNode;
-    var idx  = [].indexOf.call(head.children, sp);
-    var id   = boxId(box);
-    var at   = estado[id];
-    var dir  = (at && at.col === idx && at.dir === 'desc') ? 'asc' : 'desc';
-    estado[id] = {col: idx, dir: dir};
-    ocupado = true;
-    ordenar(box, idx, dir);
-    setTimeout(function(){ ocupado = false; }, 60);
-  });
-  function reaplicar(){
-    if(ocupado) return;
-    ocupado = true;
-    try {
-      [].forEach.call(document.querySelectorAll('.rank-unit-box'), function(box){
-        var head = box.querySelector('.rank-header-row');
-        if(head && !head.dataset.sortReady){
-          head.dataset.sortReady = '1';
-          [].forEach.call(head.children, function(sp){
-            sp.style.cursor = 'pointer';
-            sp.title = 'Clique para ordenar';
-          });
-        }
-        var st = estado[boxId(box)];
-        if(st) ordenar(box, st.col, st.dir);
-      });
-    } catch(e) {}
-    setTimeout(function(){ ocupado = false; }, 60);
-  }
-  function init(){
-    var alvos = ['ranking-grid','leader-ranking']
-      .map(function(id){ return document.getElementById(id); }).filter(Boolean);
-    if(!alvos.length) return setTimeout(init, 500);
-    alvos.forEach(function(el){
-      new MutationObserver(function(){ setTimeout(reaplicar, 60); })
-        .observe(el, {childList:true, subtree:true});
-    });
-    reaplicar();
-  }
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
-})();
-</script>
 {% endblock %}
 
 {% block scripts %}
 <script>
+/* ══════════ Resumo Geral novo ══════════
+   Hoje -> Hora a Hora do dia (appointments) e Leads Recebidos do dia.
+   Mês  -> Acompanhamento Unidades (ag/ex) e Leads Recebidos do mês — as mesmas
+           fontes que o Resumo Geral já usava. As Unidades e o Rank seguem o
+           Hora a Hora do período (appointments), como os cartões de antes. */
 let allAppointments = [];
 let allEmployees = [];
-let leadsTotais = {};
-let leadsPorTmkDash = {};   // leads por nome (TMK) — usado no ranking de líderes
 
-function onConstantsLoaded() {
-  // O painel desenha todas as unidades do Resumo; a barra lateral, so as que
-  // ela pode abrir. A troca e aqui porque o buildUnitLinks ja rodou antes.
-  const _ur = window.__unitsResumo;
-  if (_ur && _ur.length > UNITS.length) { UNITS.length = 0; UNITS.push(..._ur); }
-  const now = new Date();
-  // Populate month selects
-  ['filter-month','rank-month'].forEach(id => {
-    const sel = document.getElementById(id);
-    MONTHS.forEach((m,i) => {
-      const opt = document.createElement('option');
-      opt.value = i; opt.textContent = m;
-      if(i === now.getMonth()) opt.selected = true;
-      sel.appendChild(opt);
+var RGX = { per:'d', d:null, prevNums:{} };
+var RGX_SETA = '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
+function rgxN(v){ return (typeof nBR === 'function') ? nBR(v) : v; }
+function rgxSemAc(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase(); }
+function rgxEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function rgxDk(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+async function rgxGet(url){ try{ var r = await fetch(url); return r.ok ? await r.json() : null; }catch(e){ return null; } }
+
+/* sub-unidades: aparecem dentro da unidade principal (nome sem acento) */
+var RGX_GRUPOS = { 'PARA':['PARA - BLACK FRIDAY'], 'MANAUS':['MANAUS - BLACK FRIDAY','MANAUS CENTRO'], 'FORTALEZA':['FORTALEZA - BLACK FRIDAY'] };
+
+/* soma do Hora a Hora: agendamentos (horários + inclusão) e comparecimentos */
+function rgxSomaAppt(lista){
+  var t = {ag:0, comp:0, uni:{}};
+  (lista||[]).forEach(function(a){
+    var u = a.unit || ''; if(!t.uni[u]) t.uni[u] = {ag:0, comp:0};
+    (a.rows||[]).forEach(function(r){
+      if(!(r.name||'').trim()) return;
+      var v = Object.values(r.slots||{}).reduce(function(s,x){ return s+(Number(x)||0); },0) + (Number(r.inclusao)||0);
+      t.ag += v; t.uni[u].ag += v;
     });
+    var cd = a.comparecimento_data || {};
+    Object.keys(cd).forEach(function(k){ if(/^__.*__$/.test(k)) return; var v = Number(cd[k])||0; t.comp += v; t.uni[u].comp += v; });
   });
-  // Populate day selects
-  updateDaySelect('filter-day', now.getMonth(), now.getFullYear(), now.getDate());
-  updateDaySelect('rank-day', now.getMonth(), now.getFullYear(), now.getDate());
-  document.getElementById('filter-day').value = now.getDate();
-  // dropdown padrão do sistema nos filtros do topo (o <select> continua dono do valor)
-  if(typeof ligaDropdown === 'function'){
-    ligaDropdown('filter-month', 'DIGITE O MÊS');
-    ligaDropdown('filter-type',  'VER POR');
-    ligaDropdown('filter-day',   'DIGITE O DIA');
-  }
-
-  // Date string
-  document.getElementById('date-str').textContent =
-    now.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
-
-  loadEmployees();
-  loadDashboard();   // ele já dispara o loadRanking
-  marcarMesesComDados();
+  return t;
 }
+function rgxLeadsDia(dias, alvo){ var n=0; (dias||[]).forEach(function(d){ if(alvo && d.date!==alvo) return; (d.rows||[]).forEach(function(l){ n += Number(l.leads)||0; }); }); return n; }
+function rgxAcomp(dias){ var t={ag:0,comp:0}; (dias||[]).forEach(function(d){ (d.rows||[]).forEach(function(l){ t.ag += Number(l.ag)||0; t.comp += Number(l.ex)||0; }); }); return t; }
 
-// ── Marca em amarelo os meses que ja tem dados no Acompanhamento Unidades.
-// Mesmo padrao do seletor de DIA da tela Acompanhamento.
-async function marcarMesesComDados(){
-  const sel = document.getElementById('filter-month');
-  if(!sel) return;
-  let meses = [];
-  try{
-    const r = await fetch('/api/meses_com_dados?ano=' + new Date().getFullYear());
-    meses = r.ok ? await r.json() : [];
-  }catch(e){ meses = []; }
-  const tem = {};
-  (meses || []).forEach(function(m){ tem[Number(m)] = true; });
-  [].forEach.call(sel.options, function(o){
-    // o value vai de 0 a 11; o mes do servidor vem de 1 a 12
-    const marcado = !!tem[parseInt(o.value) + 1];
-    o.style.backgroundColor = marcado ? 'rgba(251,191,36,0.28)' : '';
-    o.style.color           = marcado ? '#fde68a' : '';
-    o.style.fontWeight      = marcado ? '700' : '';
-    if(marcado) o.dataset.tem = '1'; else delete o.dataset.tem;   // dourado no dropdown padrão
-  });
-  if(typeof atualizaDropdown === 'function') atualizaDropdown('filter-month');
-}
-function updateDaySelect(id, monthIndex, year, selectedDay) {
-  const sel = document.getElementById(id);
-  const days = getDaysInMonth(monthIndex, year);
-  sel.innerHTML = '';
-  for(let d=1; d<=days; d++) {
-    const opt = document.createElement('option');
-    opt.value = d; opt.textContent = String(d).padStart(2,'0');
-    if(d === selectedDay) opt.selected = true;
-    sel.appendChild(opt);
-  }
-}
-
-function onFilterTypeChange() {
-  const type = document.getElementById('filter-type').value;
-  document.getElementById('day-filter-group').style.display = type === 'day' ? '' : 'none';
-  loadDashboard();
-}
-
-function onRankFilterTypeChange() {
-  const type = document.getElementById('rank-type').value;
-  document.getElementById('rank-day-group').style.display = type === 'day' ? 'flex' : 'none';
-  loadRanking();
-}
-
-async function loadEmployees() {
-  const res = await fetch('/api/employees?active=true');
-  allEmployees = await res.json();
-}
-
-async function loadDashboard() {
-  const now = new Date();
-  // Usa o MESMO filtro do topo do Resumo Geral
-  const monthIndex = parseInt(document.getElementById('filter-month').value);
-  const year = now.getFullYear();
-  const filterType = document.getElementById('filter-type').value;
-  const day = parseInt(document.getElementById('filter-day').value) || now.getDate();
-  const lblP = document.getElementById('rank-periodo');
-  if(lblP) lblP.textContent = (filterType === 'day')
-    ? `${String(day).padStart(2,'0')}/${String(monthIndex+1).padStart(2,'0')}/${year}`
-    : `${MONTHS[monthIndex]} / ${year}`;
-
-  let url, leadsUrl, leadsTmkUrl;
-  if(filterType === 'day') {
-    const dk = formatDateKey(year, monthIndex, day);
-    url = '/api/appointments?date=' + dk;
-    leadsUrl = '/api/leads_totais?date=' + dk;
-    leadsTmkUrl = '/api/leads_por_tmk?date=' + dk;
+async function rgxCarrega(){
+  var hj = new Date(), ano = hj.getFullYear(), mi = hj.getMonth(), D = {};
+  if(RGX.per === 'd'){
+    var hoje = rgxDk(hj), on = new Date(hj); on.setDate(hj.getDate()-1); var ontem = rgxDk(on);
+    var r = await Promise.all([
+      rgxGet('/api/appointments?date='+hoje), rgxGet('/api/appointments?date='+ontem),
+      rgxGet('/api/leads_recebidos_mes?ano='+ano+'&mes='+(mi+1)),
+      on.getMonth() !== mi ? rgxGet('/api/leads_recebidos_mes?ano='+on.getFullYear()+'&mes='+(on.getMonth()+1)) : Promise.resolve(null),
+      rgxGet('/api/leads_totais?date='+hoje), rgxGet('/api/agendamentos_dia?date='+hoje), rgxGet('/api/leads_por_tmk?date='+hoje)]);
+    var c = rgxSomaAppt(r[0]), p = rgxSomaAppt(r[1]);
+    D = { ap:r[0]||[], lt:r[4]||{}, ad:r[5]||{}, lpt:r[6]||{}, cmp:'vs. ontem',
+          cur:{L:rgxLeadsDia(r[2],hoje), A:c.ag, C:c.comp}, prev:{L:rgxLeadsDia(r[3]||r[2],ontem), A:p.ag, C:p.comp}, uni:c.uni };
   } else {
-    url = `/api/appointments?year=${year}&month=${monthIndex+1}`;
-    leadsUrl = `/api/leads_totais?year=${year}&month=${monthIndex+1}`;
-    leadsTmkUrl = `/api/leads_por_tmk?year=${year}&month=${monthIndex+1}`;
+    var pm = mi>0 ? mi-1 : 11, pa = mi>0 ? ano : ano-1;
+    var r2 = await Promise.all([
+      rgxGet('/api/acompanhamento_mes?ano='+ano+'&mes='+(mi+1)), rgxGet('/api/acompanhamento_mes?ano='+pa+'&mes='+(pm+1)),
+      rgxGet('/api/leads_recebidos_mes?ano='+ano+'&mes='+(mi+1)), rgxGet('/api/leads_recebidos_mes?ano='+pa+'&mes='+(pm+1)),
+      rgxGet('/api/appointments?year='+ano+'&month='+(mi+1)), rgxGet('/api/leads_totais?year='+ano+'&month='+(mi+1)),
+      rgxGet('/api/agendamentos_dia?ano='+ano+'&mes='+(mi+1)), rgxGet('/api/leads_por_tmk?year='+ano+'&month='+(mi+1))]);
+    var a1 = rgxAcomp(r2[0]), a0 = rgxAcomp(r2[1]), cu = rgxSomaAppt(r2[4]);
+    var MS = (typeof MONTHS !== 'undefined' ? MONTHS : []);
+    D = { ap:r2[4]||[], lt:r2[5]||{}, ad:r2[6]||{}, lpt:r2[7]||{}, cmp:'vs. '+String(MS[pm]||'mês anterior').toLowerCase(),
+          cur:{L:rgxLeadsDia(r2[2]), A:a1.ag, C:a1.comp}, prev:{L:rgxLeadsDia(r2[3]), A:a0.ag, C:a0.comp}, uni:cu.uni };
   }
-  const res = await fetch(url);
-  allAppointments = await res.json();
+  allAppointments = D.ap;
+  RGX.d = D;
+  rgxResumo(); rgxUnidades();
+  if(document.getElementById('rk-ov') && document.getElementById('rk-ov').classList.contains('on')) rkDesenha();
+}
 
-  // Busca os leads recebidos por unidade
-  try {
-    const leadsRes = await fetch(leadsUrl);
-    leadsTotais = leadsRes.ok ? await leadsRes.json() : {};
-  } catch(e) {
-    leadsTotais = {};
-  }
+/* ── Resumo Geral dourado ── */
+function rgxTag(c, p){ if(!p) return '<em>—</em>'; var d = Math.round((c-p)/p*100); return '<em class="'+(d<0?'dn':'')+'">'+(d>0?'+':'')+d+'%</em>'; }
+function rgxMetaTotal(){
+  var ad = (RGX.d && RGX.d.ad && RGX.d.ad.unidades) || [], mes = RGX.per === 'm', meta=0, feito=0, ok=0, n=0;
+  ad.forEach(function(u){ var m = Number(mes ? u.meta_mes : u.meta_dia)||0, f = u.total||0;
+    if(u.tv_somar === false) return; meta += m; feito += f; if(m>0){ n++; if(f>=m) ok++; } });
+  return {meta:meta, feito:feito, ok:ok, n:n};
+}
+function rgxDiasUteis(){ var hj=new Date(), ult=new Date(hj.getFullYear(), hj.getMonth()+1, 0).getDate(), n=0;
+  for(var d=hj.getDate(); d<=ult; d++) if(new Date(hj.getFullYear(), hj.getMonth(), d).getDay() !== 0) n++; return n; }
+function rgxResumo(){
+  var D = RGX.d, c = D.cur, p = D.prev, el = document.getElementById('rg');
+  var cA = c.L>0 ? Math.round(c.A/c.L*100) : 0, cC = c.A>0 ? Math.round(c.C/c.A*100) : 0, pC = p.A>0 ? Math.round(p.C/p.A*100) : 0;
+  var mt = rgxMetaTotal(), pm = mt.meta>0 ? Math.round(mt.feito/mt.meta*100) : 0, mes = RGX.per === 'm';
+  var MS = (typeof MONTHS !== 'undefined' ? MONTHS : []), mn = String(MS[new Date().getMonth()]||'').toLowerCase();
+  var rod = mt.meta>0 ? (mes ? 'faltam '+rgxN(Math.max(0, mt.meta-mt.feito))+' · '+rgxDiasUteis()+' dias úteis' : mt.ok+' de '+mt.n+' unidades já bateram') : 'meta não cadastrada';
+  el.innerHTML =
+   '<div class="rg-cab"><div><b>Resumo Geral</b><span>todas as unidades · '+(mes ? mn : 'hoje até agora')+'</span></div>'+
+     '<div class="rg-seg" id="rg-seg"><span class="ind"></span><button type="button" data-p="d"'+(mes?'':' class="on"')+'>Hoje</button><button type="button" data-p="m"'+(mes?' class="on"':'')+'>Mês</button></div></div>'+
+   '<div class="rg-nums">'+
+     '<div class="rg-n"><small>Leads recebidos</small><b data-v="'+c.L+'">'+rgxN(c.L)+'</b>'+rgxTag(c.L,p.L)+'<span class="cp">'+D.cmp+'</span></div>'+
+     '<div class="rg-n"><small>Agendamentos</small><b data-v="'+c.A+'">'+rgxN(c.A)+'</b>'+rgxTag(c.A,p.A)+'<span class="cp">'+D.cmp+'</span></div>'+
+     '<div class="rg-n"><small>Comparecimentos</small><b data-v="'+c.C+'">'+rgxN(c.C)+'</b>'+rgxTag(c.C,p.C)+'<span class="cp">'+D.cmp+'</span></div>'+
+     '<div class="rg-n"><small>Conversão</small><b data-v="'+cC+'" data-pc="1">'+cC+'%</b>'+rgxTag(cC,pC)+'<span class="cp">agend. que vieram</span></div>'+
+   '</div>'+
+   '<div class="rg-funil"><div class="lb">Conversão do funil</div><div class="et"><span>Leads</span><span class="seta"><b>'+cA+'%</b></span><span>Agend.</span><span class="seta"><b>'+cC+'%</b></span><span>Comp.</span></div></div>'+
+   '<div class="rk-btn" id="rk-btn" role="button" tabindex="0"><span class="ico"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/></svg></span>'+
+     '<div><b>Rank</b><small>geral e por unidade</small></div><span class="seta">→</span></div>'+
+   '<div class="rg-meta"><div class="l">'+(mes?'Meta do mês':'Meta do dia')+' <b data-v="'+pm+'" data-pc="1">'+pm+'%</b><span>'+rgxN(mt.feito)+' de '+rgxN(mt.meta)+'</span></div>'+
+     '<div class="br"><i style="width:'+(RGX.prevNums.w||0)+'%"></i></div><div class="rod">'+rod+'</div></div>';
+  // números contam do valor anterior até o novo
+  el.querySelectorAll('b[data-v]').forEach(function(b, i){ var alvo = Number(b.getAttribute('data-v'))||0, pc = b.hasAttribute('data-pc'),
+    de = (RGX.prevNums.v && RGX.prevNums.v[i]) || 0, t0 = null;
+    function passo(t){ if(!t0) t0=t; var k=Math.min(1,(t-t0)/700), e=1-Math.pow(1-k,3), v=Math.round(de+(alvo-de)*e); b.textContent = pc ? v+'%' : rgxN(v); if(k<1) requestAnimationFrame(passo); }
+    requestAnimationFrame(passo); });
+  RGX.prevNums.v = [].map.call(el.querySelectorAll('b[data-v]'), function(b){ return Number(b.getAttribute('data-v'))||0; });
+  var bi = el.querySelector('.rg-meta .br i'); requestAnimationFrame(function(){ bi.style.width = Math.min(100,pm)+'%'; }); RGX.prevNums.w = Math.min(100,pm);
+  // Hoje / Mês com o fundo que desliza
+  var sg = document.getElementById('rg-seg'), on = sg.querySelector('button.on'), ind = sg.querySelector('.ind');
+  ind.style.transition='none'; ind.style.left=(RGX.prevNums.l!=null?RGX.prevNums.l:on.offsetLeft)+'px'; ind.style.width=(RGX.prevNums.lw||on.offsetWidth)+'px'; void ind.offsetWidth;
+  ind.style.transition=''; requestAnimationFrame(function(){ ind.style.left=on.offsetLeft+'px'; ind.style.width=on.offsetWidth+'px'; });
+  RGX.prevNums.l = on.offsetLeft; RGX.prevNums.lw = on.offsetWidth;
+  sg.querySelectorAll('button').forEach(function(b){ b.onclick = function(){ var np=b.getAttribute('data-p'); if(np===RGX.per) return; rgxTrocaPer(np); }; });
+  document.getElementById('rk-btn').onclick = function(){ rkAbrir(); };
+}
+function rgxTrocaPer(np){
+  RGX.per = np;
+  // o cartão Agendamentos do dia (Acompanhamento AGS) segue o mesmo Hoje / Mês
+  var ft = document.getElementById('filter-type'); ft.value = (np === 'm') ? 'month' : 'day'; ft.dispatchEvent(new Event('change'));
+  var rg = document.getElementById('rg'); rg.classList.remove('trocou'); void rg.offsetWidth; rg.classList.add('trocou');
+  var cp = document.getElementById('uc-corpo'); cp.classList.remove('troca'); void cp.offsetWidth; cp.classList.add('troca');
+  rgxCarrega();
+}
 
-  // Busca os leads recebidos por nome (TMK) — usado no ranking de líderes
-  try {
-    const tmkRes = await fetch(leadsTmkUrl);
-    leadsPorTmkDash = tmkRes.ok ? await tmkRes.json() : {};
-  } catch(e) {
-    leadsPorTmkDash = {};
-  }
+/* ── Unidades ── */
+var UC = { modo:'lista', abertos:{} };
+try{ UC.modo = localStorage.getItem('rgxModo') || 'lista'; UC.abertos = JSON.parse(localStorage.getItem('rgxAbertos')||'{}'); }catch(e){}
+function ucDados(){
+  var D = RGX.d, mes = RGX.per === 'm', ad = (D.ad && D.ad.unidades) || [], metaDe = {};
+  ad.forEach(function(u){ metaDe[u.unidade] = Number(mes ? u.meta_mes : u.meta_dia)||0; });
+  var lista = (typeof UNITS !== 'undefined' ? UNITS : []).map(function(nm){
+    var x = (D.uni && D.uni[nm]) || {ag:0, comp:0};
+    return {nome:nm, k:rgxSemAc(nm), ld:Number(D.lt[nm])||0, ag:x.ag, cp:x.comp, meta:metaDe[nm]||0};
+  });
+  var porK = {}; lista.forEach(function(u){ porK[u.k] = u; });
+  var dentro = {}; Object.keys(RGX_GRUPOS).forEach(function(g){ if(porK[g]) RGX_GRUPOS[g].forEach(function(s){ if(porK[s]) dentro[s] = g; }); });
+  var topo = lista.filter(function(u){ return !dentro[u.k]; }).map(function(u){
+    return {u:u, subs:(RGX_GRUPOS[u.k]||[]).filter(function(s){ return porK[s] && dentro[s] === u.k; }).map(function(s){ return porK[s]; })}; });
+  return {topo:topo, lista:lista, nSub:Object.keys(dentro).length};
+}
+function ucConv(c, a){ var v = a>0 ? Math.round(c/a*100) : 0, cl = v>=50 ? 'ok' : (v>=40 ? 'at' : 'no');
+  return '<span class="lcv"><span class="trk"><i class="'+cl+'" style="width:'+Math.min(100,v)+'%"></i></span><em class="'+cl+'">'+v+'%</em></span>'; }
+function ucNomeSub(s, pai){ var n = s.nome.replace(new RegExp('^'+pai.nome.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*-?\\s*','i'),'');
+  return (n||s.nome).toLowerCase().replace(/(^|\s)\S/g, function(c){ return c.toUpperCase(); }); }
+function ucLinha(u, pai, nSub){ var ok = u.meta>0 && u.ag>=u.meta;
+  return '<div class="lr'+(pai?' sub':'')+'" title="'+rgxEsc(u.nome)+'"><span class="lnm">'+
+   (nSub ? '<button type="button" class="rgx-tg" title="Abrir / minimizar sub-unidades">'+RGX_SETA+'</button>' : (pai ? '<i class="ram"></i>' : '<span class="ph"></span>'))+
+   '<span class="tx">'+rgxEsc(pai ? ucNomeSub(u,pai) : u.nome)+'</span>'+(nSub ? '<span class="qs">+'+nSub+'</span>' : '')+(ok ? '<span class="selo">META ✓</span>' : '')+'</span>'+
+   '<span class="num">'+rgxN(u.ld)+'</span><span class="num f">'+rgxN(u.ag)+'</span><span class="num">'+rgxN(u.cp)+'</span>'+ucConv(u.cp, u.ag)+'</div>'; }
+function rgxUnidades(){
+  if(!RGX.d) return;
+  var X = ucDados(), mes = RGX.per === 'm', tL=0, tA=0, tC=0;
+  X.lista.forEach(function(u){ tL+=u.ld; tA+=u.ag; tC+=u.cp; });
+  document.getElementById('uc-sub').textContent = (mes ? 'números do mês' : 'números de hoje')+' · '+X.topo.length+' unidades'+(X.nSub ? ' e '+X.nSub+' sub-unidades' : '');
+  document.getElementById('uc-lista').innerHTML = !X.lista.length ? '<div class="vazio">Nenhuma unidade.</div>' :
+   '<div class="lt"><div class="lr lh"><span>Unidade</span><span>Leads recebidos</span><span>Agendamentos</span><span>Comparecimentos</span><span>Conversão <small style="text-transform:none;font-weight:500">(comp. ÷ agend.)</small></span></div>'+
+   '<div class="lb">'+X.topo.map(function(g, i){ return '<div class="lg'+(g.subs.length ? ' tem'+(UC.abertos[g.u.k] ? '' : ' fechado') : '')+'" data-g="'+rgxEsc(g.u.k)+'" style="animation-delay:'+(i*.03)+'s">'+
+      ucLinha(g.u, null, g.subs.length)+g.subs.map(function(s){ return ucLinha(s, g.u); }).join('')+'</div>'; }).join('')+'</div>'+
+   '<div class="lr lf"><span>Total</span><span class="num">'+rgxN(tL)+'</span><span class="num f">'+rgxN(tA)+'</span><span class="num">'+rgxN(tC)+'</span>'+ucConv(tC,tA)+'</div></div>';
+  document.getElementById('uc-cards').innerHTML = '<div class="ukg">'+X.topo.map(function(g, i){ var u = g.u, ok = u.meta>0 && u.ag>=u.meta, pc = u.meta>0 ? Math.min(100, Math.round(u.ag/u.meta*100)) : 0;
+    return '<div class="uk'+(ok?' bat':'')+(UC.abertos[u.k]?' aberto':'')+'" data-g="'+rgxEsc(u.k)+'" style="animation-delay:'+(i*.03)+'s"><div class="h"><span class="n" title="'+rgxEsc(u.nome)+'">'+rgxEsc(u.nome)+'</span>'+
+      (g.subs.length ? '<button type="button" class="mais">+'+g.subs.length+'</button>' : '')+(ok ? '<span class="selo">META ✓</span>' : '')+'</div>'+
+      (g.subs.length ? '<div class="subs">'+g.subs.map(function(s){ return '<div class="s"><span>↳ '+rgxEsc(ucNomeSub(s,u))+'</span><b>'+rgxN(s.ag)+'</b>'+(s.meta ? '<small>/ '+rgxN(s.meta)+'</small>' : '')+'</div>'; }).join('')+'</div>' : '')+
+      '<div class="v"><b>'+rgxN(u.ag)+'</b><span>'+(u.meta ? 'de '+rgxN(u.meta)+' agend.' : 'agend. · sem meta')+'</span></div><div class="br"><i style="width:'+pc+'%"></i></div></div>'; }).join('')+'</div>';
+  document.querySelectorAll('#uc-lista .rgx-tg').forEach(function(b){ b.onclick = function(){ var g = b.closest('.lg'), k = g.getAttribute('data-g');
+    g.classList.toggle('fechado'); UC.abertos[k] = !g.classList.contains('fechado'); ucSalva(); }; });
+  document.querySelectorAll('#uc-cards .mais').forEach(function(b){ b.onclick = function(){ var c = b.closest('.uk'), k = c.getAttribute('data-g');
+    c.classList.toggle('aberto'); UC.abertos[k] = c.classList.contains('aberto'); ucSalva(); }; });
+}
+function ucSalva(){ try{ localStorage.setItem('rgxAbertos', JSON.stringify(UC.abertos)); localStorage.setItem('rgxModo', UC.modo); }catch(e){} }
+function ucModo(m){
+  UC.modo = m; ucSalva();
+  document.querySelectorAll('#uc-vw button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-m') === m); });
+  document.getElementById('uc-lista').style.display = m==='lista' ? '' : 'none';
+  document.getElementById('uc-cards').style.display = m==='cards' ? '' : 'none';
+  // o Acompanhamento AGS nunca some de verdade: fica invisível por baixo, para a comemoração de meta
+  // continuar achando a caixa da unidade (e voar dela) mesmo quando a Lista ou os Cartões estão na tela
+  document.getElementById('uc-ags').classList.toggle('oculto', m!=='ags');
+  var cp = document.getElementById('uc-corpo'); cp.classList.remove('troca'); void cp.offsetWidth; cp.classList.add('troca');
+  if(m === 'ags') setTimeout(function(){ window.dispatchEvent(new Event('resize')); }, 30);   // o cartão de agendamentos recalcula o tamanho
+}
 
-  // Stats
-  // Filtro MÊS  -> números do Acompanhamento Unidades (visão da clínica)
-  // Filtro DIA  -> números do Hora a Hora das unidades (operação do dia)
-  let totalAg = 0, totalComp = 0;
-  if(filterType === 'day') {
-    allAppointments.forEach(appt => {
-      (appt.rows||[]).forEach(r => {
-        if(r.name?.trim()) {
-          totalAg += Object.values(r.slots||{}).reduce((s,v)=>s+(Number(v)||0),0)
-                   + (Number(r.inclusao) || 0);
-        }
-      });
-      if(appt.comparecimento_data) {
-        Object.entries(appt.comparecimento_data).forEach(([k,v]) => {
-          if(/^__.*__$/.test(k)) return;   // ignora __bairros__, __vendas__, __punicoes__
-          totalComp += Number(v) || 0;
-        });
-      }
-    });
+/* ── Rank (janela) ── */
+var RK = { aba:'geral', colG:['un','ld','ag','cp','cv'], colU:['ag'] };
+try{ var _rk = JSON.parse(localStorage.getItem('rgxRankCols')||'null'); if(_rk){ RK.colG = _rk.g || RK.colG; RK.colU = _rk.u || RK.colU; } }catch(e){}
+var RK_COLS = { un:['Unidade','1fr'], ld:['Leads','.55fr'], ag:['Agend.','.55fr'], cp:['Comp.','.55fr'], vd:['Vendas','.55fr'], pun:['Punições','.6fr'], cr:['Comp. real','.7fr'], cv:['Conv.','.6fr'] };
+var RK_ORDEM_G = ['un','ld','ag','cp','vd','pun','cr','cv'], RK_ORDEM_U = ['ld','ag','cp','vd','pun','cr','cv'];
+var RK_MANAUS = ['MANAUS','MANAUS MATRIZ','MANAUS CENTRO','MANOA'];
+function rkPessoas(){
+  var ap = (RGX.d && RGX.d.ap) || [], lm = (RGX.d && RGX.d.lpt) || {}, pm = {};
+  function de(nm){ var k = nm.trim().toUpperCase(); if(!pm[k]) pm[k] = {n:k, uni:{}, ag:0, cp:0, vd:0, pun:0}; return pm[k]; }
+  ap.forEach(function(a){
+    var un = a.unit || '', ug = RK_MANAUS.indexOf(rgxSemAc(un)) >= 0 ? 'MANAUS GERAL' : un;
+    function poe(p, campo, v){ p[campo] += v; if(!p.uni[ug]) p.uni[ug] = {ag:0,cp:0,vd:0,pun:0}; p.uni[ug][campo] += v; }
+    (a.rows||[]).forEach(function(r){ var nm = (r.name||'').trim(); if(!nm) return;
+      poe(de(nm), 'ag', Object.values(r.slots||{}).reduce(function(s,x){ return s+(Number(x)||0); },0) + (Number(r.inclusao)||0)); });
+    var cd = a.comparecimento_data || {};
+    Object.keys(cd).forEach(function(k){
+      if(k === '__vendas__'){ Object.keys(cd[k]||{}).forEach(function(e){ poe(de(e), 'vd', Number(cd[k][e])||0); }); return; }
+      if(k === '__punicoes__'){ Object.keys(cd[k]||{}).forEach(function(e){ poe(de(e), 'pun', Number(cd[k][e])||0); }); return; }
+      if(/^__.*__$/.test(k)) return; poe(de(k), 'cp', Number(cd[k])||0); });
+  });
+  return Object.keys(pm).map(function(k){ var p = pm[k]; p.ld = Number(lm[k])||Number(lm[p.n])||0; return p; });
+}
+function rkVal(p, c, x){ x = x || p; if(c==='un') return Object.keys(p.uni).join(' · '); if(c==='ld') return p.ld; if(c==='ag') return x.ag; if(c==='cp') return x.cp;
+  if(c==='vd') return x.vd; if(c==='pun') return x.pun; if(c==='cr') return x.cp - x.pun; return x.ag>0 ? Math.round(x.cp/x.ag*100) : 0; }
+function rkOrdena(l, f){ return l.sort(function(a,b){ var A=f(a), B=f(b); return (B.cp-A.cp) || (B.ag-A.ag); }); }
+function rkCel(c, v){ if(c==='un') return '<span class="ru">'+rgxEsc(v)+'</span>'; if(c==='cv') return '<span class="rc '+(v>=50?'ok':'no')+'">'+v+'%</span>';
+  if(c==='pun') return '<span class="rv'+(v>0?' pun':'')+'">'+(v>0?'-'+v:0)+'</span>'; return '<span class="rv'+(c==='ag'?' f':'')+'">'+rgxN(v)+'</span>'; }
+function rkDesenha(){
+  var P = rkPessoas(), cx = document.querySelector('#rk-ov .rk-corpo');
+  var MS = (typeof MONTHS !== 'undefined' ? MONTHS : []);
+  document.querySelector('#rk-ov .rk-per').textContent = (RGX.per==='m' ? String(MS[new Date().getMonth()]||'Mês') : 'Hoje')+' · todas as unidades';
+  if(!P.length){ cx.innerHTML = '<div class="rk-vazio">Nenhum lançamento no período.</div>'; return; }
+  if(RK.aba === 'geral'){
+    var gtc = '34px minmax(0,1.6fr)'+RK.colG.map(function(c){ return ' '+RK_COLS[c][1]; }).join('');
+    cx.innerHTML = '<div class="rk-r rk-h" style="grid-template-columns:'+gtc+'"><span>#</span><span>Nome</span>'+RK.colG.map(function(c){ return '<span class="'+(c==='un'?'':'d')+'">'+RK_COLS[c][0]+'</span>'; }).join('')+'</div>'+
+      rkOrdena(P, function(p){ return p; }).map(function(p, i){ return '<div class="rk-r" style="grid-template-columns:'+gtc+'"><span class="ps p'+(i<3?i+1:0)+'">'+(i+1)+'</span><span class="rn">'+rgxEsc(p.n)+'</span>'+
+        RK.colG.map(function(c){ return rkCel(c, rkVal(p,c)); }).join('')+'</div>'; }).join('');
   } else {
-    try {
-      const acRes  = await fetch(`/api/acompanhamento_mes?ano=${year}&mes=${monthIndex+1}`);
-      const acDias = acRes.ok ? await acRes.json() : [];
-      acDias.forEach(d => {
-        (d.rows||[]).forEach(l => {
-          totalAg   += Number(l.ag) || 0;   // AGENDAMENTOS
-          totalComp += Number(l.ex) || 0;   // EXAMES REALIZADOS
-        });
-      });
-    } catch(e) {}
+    var uns = {}; P.forEach(function(p){ Object.keys(p.uni).forEach(function(u){ (uns[u] = uns[u] || []).push(p); }); });
+    cx.innerHTML = '<div class="rk-uns">'+Object.keys(uns).map(function(u){ var l = rkOrdena(uns[u].slice(), function(p){ return p.uni[u]; });
+      return '<div class="rk-ub"><div class="rk-ut">'+rgxEsc(u)+'<span>'+l.length+'</span></div>'+l.map(function(p, i){ var x = p.uni[u];
+        return '<div class="rk-ul"><span class="ps p'+(i<3?i+1:0)+'">'+(i+1)+'</span><span class="rn">'+rgxEsc(p.n)+'</span>'+
+          RK.colU.map(function(c){ var v = rkVal(p,c,x); return '<span class="kv"><b>'+(c==='cv'?v+'%':rgxN(v))+'</b><small>'+RK_COLS[c][0].toLowerCase()+'</small></span>'; }).join('')+'</div>'; }).join('')+'</div>'; }).join('')+'</div>';
   }
-  document.getElementById('total-agendados').textContent = totalAg;
-  document.getElementById('total-comparecimentos').textContent = totalComp;
-
-  // Total de leads — vem da tela Leads Recebidos (por local e agência)
-  let totalLeads = 0;
-  try {
-    const lrRes  = await fetch(`/api/leads_recebidos_mes?ano=${year}&mes=${monthIndex+1}`);
-    const lrDias = lrRes.ok ? await lrRes.json() : [];
-    const alvoLr = (filterType === 'day') ? formatDateKey(year, monthIndex, day) : null;
-    lrDias.forEach(d => {
-      if(alvoLr && d.date !== alvoLr) return;
-      (d.rows||[]).forEach(l => { totalLeads += Number(l.leads) || 0; });
-    });
-  } catch(e) {}
-  document.getElementById('total-leads').textContent = totalLeads;
-  // % Conversão geral (Agendamentos × Comparecimento)
-  const totalConv = totalAg>0?Math.round((totalComp/totalAg)*100):0;
-  document.getElementById('total-conversao').textContent = totalConv + '%';
-  /* visual novo: números com ponto, as porcentagens do funil e a frase do topo */
-  (function(){
-    var fmt = function(v){ return (typeof nBR === 'function') ? nBR(v) : v; };
-    var pc  = function(a, b){ return b > 0 ? Math.round(a / b * 100) : 0; };
-    document.getElementById('total-leads').textContent = fmt(totalLeads);
-    document.getElementById('total-agendados').textContent = fmt(totalAg);
-    document.getElementById('total-comparecimentos').textContent = fmt(totalComp);
-    var ra = document.getElementById('vn-rel-ag'), rc = document.getElementById('vn-rel-comp');
-    if(ra) ra.textContent = pc(totalAg, totalLeads) + '%';
-    if(rc) rc.textContent = pc(totalComp, totalLeads) + '%';
-    var mes = String(MONTHS[monthIndex] || '');
-    mes = mes.charAt(0).toUpperCase() + mes.slice(1).toLowerCase();
-    var ds = document.getElementById('date-str');
-    if(ds) ds.textContent = (filterType === 'day'
-        ? 'Dia ' + String(day).padStart(2,'0') + ' de ' + mes
-        : 'Mês inteiro de ' + mes) +
-      ' · leads, agendamentos e comparecimentos de todas as unidades';
-  })();
-
-  renderUnitsGrid();
-  renderLeaderRanking();
-  loadRanking();   // o ranking segue o mesmo filtro do topo
 }
-
-async function loadRanking() {
-  const now = new Date();
-  // Usa o MESMO filtro do topo do Resumo Geral
-  const monthIndex = parseInt(document.getElementById('filter-month').value);
-  const year = now.getFullYear();
-  const filterType = document.getElementById('filter-type').value;
-  const day = parseInt(document.getElementById('filter-day').value) || now.getDate();
-  // Leads por nome (TMK) para o período selecionado no ranking
-  let leadsTmk = {};
-  try {
-    const lu = filterType === 'day'
-      ? `/api/leads_por_tmk?date=${formatDateKey(year,monthIndex,day)}`
-      : `/api/leads_por_tmk?year=${year}&month=${monthIndex+1}`;
-    const lr = await fetch(lu);
-    leadsTmk = lr.ok ? await lr.json() : {};
-  } catch(e) { leadsTmk = {}; }
-
-  let appts = [];
-  for(const unit of UNITS) {
-    let url;
-    if(filterType === 'day') {
-      url = `/api/appointments?date=${formatDateKey(year,monthIndex,day)}&unit=${encodeURIComponent(unit)}`;
-    } else {
-      url = `/api/appointments?year=${year}&month=${monthIndex+1}&unit=${encodeURIComponent(unit)}`;
-    }
-    const res = await fetch(url);
-    const data = await res.json();
-    appts.push({unit, data});
-  }
-  renderRankingGrid(juntaManaus(appts), leadsTmk);
-}
-
-function renderUnitsGrid() {
-  const grid = document.getElementById('units-grid');
-  grid.innerHTML = '';
-  UNITS.forEach(unit => {
-    const appts = allAppointments.filter(a=>a.unit===unit);
-    let ag=0, comp=0;
-    appts.forEach(appt=>{
-      (appt.rows||[]).forEach(r=>{
-        if(r.name?.trim()) ag+=Object.values(r.slots||{}).reduce((s,v)=>s+(Number(v)||0),0);
-      });
-      if(appt.comparecimento_data)
-        Object.entries(appt.comparecimento_data).forEach(([k,v])=>{
-          if(/^__.*__$/.test(k)) return;   // ignora __bairros__, __vendas__, __punicoes__
-          comp += Number(v)||0;
-        });
-    });
-    const conv = ag>0?Math.round((comp/ag)*100):0;
-    const leads = Number(leadsTotais[unit])||0;
-    // Relações entre métricas
-    const leadsXags  = leads>0?Math.round((ag/leads)*100):0;     // Leads × Agendamentos
-    const leadsXcomp = leads>0?Math.round((comp/leads)*100):0;    // Leads × Comparecimento
-    const agsXcomp   = ag>0?Math.round((comp/ag)*100):0;          // Agendamento × Comparecimento
-    const diff       = leads - comp;                              // Diferença (entrou - saiu) em número
-    const leader = appts.length>0?(appts[appts.length-1].leader||''):'';
-
-    const card = document.createElement('div');
-    card.className = 'unit-card vn-ucard';
-    const _uf = {'PARÁ':'PA','MANAUS':'AM','MANOA':'AM','MANAUS CENTRO':'AM','SÃO LUIZ':'MA','FORTALEZA':'CE','RONDONIA':'RO'}[unit];
-    const _n = v => (typeof nBR === 'function') ? nBR(v) : v;
-    const _w = v => Math.max(0, Math.min(100, v));
-    const _ic = _uf
-      ? '<span class="uf" style="-webkit-mask:url(/static/'+_uf+'.svg) center/contain no-repeat;mask:url(/static/'+_uf+'.svg) center/contain no-repeat"></span>'
-      : '<svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M10 21v-5h4v5"/></svg>';
-    card.innerHTML = `
-      <div class="ucard-cab">
-        <span class="ic">${_ic}</span>
-        <div><b>${unit}</b><span class="ld">${leader ? 'Líder: ' + leader : '&nbsp;'}</span></div>
-      </div>
-      <div class="quatro">
-        <div><b>${_n(leads)}</b><span>Leads</span></div>
-        <div><b>${_n(ag)}</b><span>Agend.</span></div>
-        <div><b>${_n(comp)}</b><span>Compar.</span></div>
-        <div class="cv"><b>${conv}%</b><span>Conversão</span></div>
-      </div>
-      <div class="rels">
-        <div class="rel-l"><span>Leads × Agend.</span><div class="barra"><i style="width:${_w(leadsXags)}%"></i></div><b>${leadsXags}%</b></div>
-        <div class="rel-l"><span>Leads × Compar.</span><div class="barra"><i style="width:${_w(leadsXcomp)}%"></i></div><b>${leadsXcomp}%</b></div>
-        <div class="rel-l"><span>Agend. × Compar.</span><div class="barra"><i style="width:${_w(agsXcomp)}%"></i></div><b>${agsXcomp}%</b></div>
-      </div>
-      <div class="diff"><span>Diferença (entrou − saiu)</span><b>${_n(diff)}</b></div>
-      `;
-    grid.appendChild(card);
+function rkMenu(){ var g = RK.aba==='geral', l = g ? RK.colG : RK.colU, ord = g ? RK_ORDEM_G : RK_ORDEM_U;
+  document.getElementById('rk-n').textContent = l.length;
+  document.getElementById('rk-dd-m').innerHTML = ord.map(function(c){ return '<label><input type="checkbox" data-c="'+c+'"'+(l.indexOf(c)>=0?' checked':'')+'>'+RK_COLS[c][0]+'</label>'; }).join('')+
+    '<div class="f"><button type="button" data-x="todas">Mostrar todas</button><button type="button" data-x="pad">Padrão</button></div>'; }
+function rkAbaInd(){ var ab = document.querySelector('#rk-ov .rk-abas'), ind = ab.querySelector('.ind');
+  ab.querySelectorAll('button').forEach(function(b){ var on = b.getAttribute('data-a') === RK.aba; b.classList.toggle('on', on); if(on){ ind.style.left = b.offsetLeft+'px'; ind.style.width = b.offsetWidth+'px'; } }); }
+function rkRefaz(dir){ var c = document.querySelector('#rk-ov .rk-corpo'); c.style.setProperty('--d', dir||1);
+  c.classList.remove('entra'); c.classList.add('sai');
+  setTimeout(function(){ rkDesenha(); c.scrollTop = 0; c.classList.remove('sai'); void c.offsetWidth; c.classList.add('entra'); }, 180); }
+function rkAbrir(){ var ov = document.getElementById('rk-ov'); rkMenu(); rkDesenha(); ov.classList.add('on'); requestAnimationFrame(rkAbaInd); }
+function rkFechar(){ if(document.fullscreenElement) document.exitFullscreen(); document.getElementById('rk-ov').classList.remove('on'); }
+function rkMonta(){
+  document.body.insertAdjacentHTML('beforeend','<div id="rk-ov"><div class="rk-pn">'+
+   '<div class="rk-top"><span class="ico"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/></svg></span>'+
+   '<div><b>Rank</b><small class="rk-per"></small></div>'+
+   '<div class="rk-abas"><span class="ind"></span><button type="button" data-a="geral">Rank geral</button><button type="button" data-a="uni">Por unidade</button></div>'+
+   '<button type="button" class="rk-tv"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Modo tela</span></button>'+
+   '<button type="button" class="rk-x" title="Fechar (Esc)">✕</button></div>'+
+   '<div class="rk-fil"><div class="rk-dd" id="rk-dd"><button type="button" class="rk-dd-bt" id="rk-dd-bt">Colunas <span class="n" id="rk-n">0</span> ▾</button><div class="rk-dd-m" id="rk-dd-m"></div></div>'+
+   '<span class="rk-dica">escolha quais colunas aparecem nesta aba</span></div>'+
+   '<div class="rk-corpo"></div></div></div>');
+  var ov = document.getElementById('rk-ov'), dd = document.getElementById('rk-dd');
+  ov.addEventListener('click', function(e){
+    if(e.target.id === 'rk-ov' || e.target.closest('.rk-x')){ rkFechar(); return; }
+    var b = e.target.closest('.rk-abas button');
+    if(b && b.getAttribute('data-a') !== RK.aba){ RK.aba = b.getAttribute('data-a'); rkAbaInd(); rkMenu(); dd.classList.remove('aberto'); rkRefaz(RK.aba==='uni'?1:-1); }
+    if(e.target.closest('.rk-tv')){ var pn = ov.querySelector('.rk-pn'); if(document.fullscreenElement) document.exitFullscreen(); else if(pn.requestFullscreen) pn.requestFullscreen(); }
+    if(!e.target.closest('#rk-dd')) dd.classList.remove('aberto');
   });
+  document.getElementById('rk-dd-bt').onclick = function(e){ e.stopPropagation(); dd.classList.toggle('aberto'); };
+  document.getElementById('rk-dd-m').addEventListener('change', function(e){ var c = e.target.getAttribute('data-c'); if(!c) return;
+    var g = RK.aba==='geral', l = g ? RK.colG : RK.colU, ord = g ? RK_ORDEM_G : RK_ORDEM_U;
+    if(e.target.checked){ if(l.indexOf(c)<0) l.push(c); } else l.splice(l.indexOf(c),1);
+    l.sort(function(a,b){ return ord.indexOf(a)-ord.indexOf(b); }); document.getElementById('rk-n').textContent = l.length;
+    try{ localStorage.setItem('rgxRankCols', JSON.stringify({g:RK.colG, u:RK.colU})); }catch(x){} rkRefaz(1); });
+  document.getElementById('rk-dd-m').addEventListener('click', function(e){ var b = e.target.closest('[data-x]'); if(!b) return; e.stopPropagation();
+    var g = RK.aba==='geral', novo = b.getAttribute('data-x')==='todas' ? (g?RK_ORDEM_G:RK_ORDEM_U).slice() : (g?['un','ld','ag','cp','cv']:['ag']);
+    if(g) RK.colG = novo; else RK.colU = novo; try{ localStorage.setItem('rgxRankCols', JSON.stringify({g:RK.colG, u:RK.colU})); }catch(x){} rkMenu(); rkRefaz(1); });
+  document.addEventListener('fullscreenchange', function(){ var s = ov.querySelector('.rk-tv span'); if(s) s.textContent = (document.fullscreenElement === ov.querySelector('.rk-pn')) ? 'Sair da tela cheia' : 'Modo tela'; setTimeout(rkAbaInd, 60); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !document.fullscreenElement) rkFechar(); });
 }
-/* As unidades de Manaus aparecem como uma caixa so no ranking: "MANAUS GERAL".
-   A lista e por nome, sem acento e sem diferenca de maiuscula — unidade nova
-   de Manaus precisa ser acrescentada aqui. */
-const MANAUS_UNIDADES = ['MANAUS','MANAUS MATRIZ','MANAUS CENTRO','MANOA'];
-function _semAcento(s){
-  return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-         .replace(/\s+/g,' ').trim().toUpperCase();
-}
-function juntaManaus(lista){
-  const alvo = MANAUS_UNIDADES.map(_semAcento);
-  const juntas = [], fora = [];
-  lista.forEach(function(x){
-    (alvo.indexOf(_semAcento(x.unit)) >= 0 ? juntas : fora).push(x);
+
+/* ── cartões com opções dentro (Acompanhamento e Configuração) e contadores ── */
+function rgxAtalhos(){
+  document.querySelectorAll('#gr .tem-m').forEach(function(c){
+    c.addEventListener('click', function(e){ if(e.target.closest('.rgx-m a')) return; e.stopPropagation();
+      var estava = c.classList.contains('aberto'); document.querySelectorAll('#gr .tem-m').forEach(function(x){ x.classList.remove('aberto'); }); c.classList.toggle('aberto', !estava); });
   });
-  if(juntas.length < 2) return lista;        // nada a juntar: deixa como esta
-  /* a caixa entra no lugar da primeira unidade de Manaus, para o rank nao
-     mudar de posicao na tela */
-  const pos = lista.indexOf(juntas[0]);
-  const dados = [];
-  juntas.forEach(function(x){ (x.data||[]).forEach(function(a){ dados.push(a); }); });
-  const saida = fora.slice();
-  saida.splice(Math.min(pos, saida.length), 0, {unit:'MANAUS GERAL', data:dados});
-  return saida;
+  document.addEventListener('click', function(){ document.querySelectorAll('#gr .tem-m').forEach(function(x){ x.classList.remove('aberto'); }); });
+  function conta(id, url){ var el = document.getElementById(id); if(!el) return;
+    rgxGet(url).then(function(d){ var n = d ? (Number(d.n)||0) : 0; el.textContent = n; el.style.display = n>0 ? 'inline-block' : 'none'; }); }
+  function todos(){ if(document.hidden) return; conta('rgx-bd-pun','/api/punicoes_pendentes'); conta('rgx-bd-crm','/api/crm_trocas/pendentes'); conta('rgx-bd-ind','/api/indicacoes/pendentes'); }
+  todos(); setInterval(todos, 60000);
 }
-function renderRankingGrid(unitsData, leadsTmk) {
-  leadsTmk = leadsTmk || {};
-  const grid = document.getElementById('ranking-grid');
-  grid.innerHTML = '';
-  unitsData.forEach(({unit, data}) => {
-    const personMap = {};
-    data.forEach(appt=>{
-      (appt.rows||[]).forEach(r=>{
-        const name=r.name?.trim(); if(!name)return;
-        if(!personMap[name]) personMap[name]={ag:0,comp:0,pun:0,vendas:0};
-        personMap[name].ag+=Object.values(r.slots||{}).reduce((s,v)=>s+(Number(v)||0),0);
-      });
-      if(appt.comparecimento_data){
-        const __puns = appt.comparecimento_data.__punicoes__ || {};
-        Object.entries(appt.comparecimento_data).forEach(([name,v])=>{
-          if(name === '__vendas__'){ Object.entries(v).forEach(function(pr){ if(!personMap[pr[0]])personMap[pr[0]]={ag:0,comp:0,pun:0,vendas:0}; personMap[pr[0]].vendas=(personMap[pr[0]].vendas||0)+(Number(pr[1])||0); }); return; } if(name === '__bairros__' || name === '__punicoes__') return;   // ignora mapas internos (não são pessoas)
-          if(!personMap[name]) personMap[name]={ag:0,comp:0,pun:0,vendas:0};
-          personMap[name].comp+=Number(v)||0;
-        });
-        Object.entries(__puns).forEach(([name,v])=>{
-          if(!personMap[name]) personMap[name]={ag:0,comp:0,pun:0,vendas:0};
-          personMap[name].pun=(personMap[name].pun||0)+(Number(v)||0);
-        });
-      }
-    });
-    const ranked = Object.entries(personMap)
-      .map(([name,d])=>({name, leads:Number(leadsTmk[name])||0, ...d}))
-      /* Ordem padrao: comparecimentos, do maior para o menor. O AGD desempata —
-         sem ele, todo mundo com CMP zero sairia em ordem aleatoria. */
-      .sort((a,b)=> (b.comp - a.comp) || (b.ag - a.ag));
-    const rows = ranked.map((p,i)=>{
-      const conv=p.ag>0?Math.round((p.comp/p.ag)*100):0;
-      const cc = conv>=50?'#22c55e':conv>=40?'#fbbf24':conv>0?'#ef4444':'#3f3f46';
-      const z = v => (Number(v)||0)===0 ? ' rank-zero' : '';
-      return `<div class="rank-row${i<3?' pod':''}">
-        <span class="rank-pos">${i+1}</span>
-        <span class="rank-name" title="${p.name}">${p.name}</span>
-        <span class="rank-leads${z(p.leads)}">${p.leads}</span>
-        <span class="rank-ag${z(p.ag)}">${p.ag}</span>
-        <span class="rank-comp${z(p.comp)}">${p.comp}</span>
-        <span class="rank-vendas${z(p.vendas)}">${p.vendas||0}</span>
-        <span class="rank-conv" style="color:${cc}">${conv}%</span>
-        <span class="rank-pun${p.pun>0?'':' rank-zero'}" style="${p.pun>0?'color:#f87171':''}">${p.pun>0?`-${p.pun}`:0}</span>
-        <span class="rank-creal">${p.comp-(p.pun||0)}</span>
-      </div>`;
-    }).join('');
-    const box = document.createElement('div');
-    box.className = 'rank-unit-box';
-    box.innerHTML = `<div class="rank-unit-title">${unit}</div>
-      ${ranked.length===0?'<p class="no-data">Sem dados</p>':`
-      <div class="rank-header-row">
-      <span>NOME</span><span>LDS</span><span>AGD</span><span>CMP</span><span>VND</span><span>CNV</span><span>PUN</span><span>COMP REAL</span>
-      </div>${rows}`}`;
-    grid.appendChild(box);
+
+/* ── sol / lua: o tema novo se abre em círculo a partir da chave ── */
+function rgxTema(){
+  document.getElementById('rgx-sw').addEventListener('click', function(){
+    var r = this.getBoundingClientRect(), x = r.left+r.width/2, y = r.top+r.height/2, raio = Math.hypot(Math.max(x,innerWidth-x), Math.max(y,innerHeight-y));
+    function troca(){ var claro = !document.body.classList.contains('tema-claro');
+      if(typeof setTema === 'function') setTema(claro ? 'claro' : 'escuro'); else document.body.classList.toggle('tema-claro', claro); }
+    if(document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      var t = document.startViewTransition(troca);
+      t.ready.then(function(){ document.documentElement.animate({clipPath:['circle(0px at '+x+'px '+y+'px)','circle('+raio+'px at '+x+'px '+y+'px)']},
+        {duration:650, easing:'cubic-bezier(.4,0,.2,1)', pseudoElement:'::view-transition-new(root)'}); });
+    } else { document.body.classList.add('rgx-trocando'); troca(); setTimeout(function(){ document.body.classList.remove('rgx-trocando'); }, 550); }
   });
 }
 
-function renderLeaderRanking() {
-  // A líder entra na caixa da unidade onde o agendamento foi feito.
-  // O cadastro de funcionários NÃO decide isso: a mesma líder pode atuar
-  // em mais de uma unidade e precisa aparecer em cada uma delas.
-  function getLeaderUnit(leaderName, apptUnit) {
-    return apptUnit;
-  }
-
-  const unitLeaderMap = {};
-  UNITS.forEach(u => unitLeaderMap[u] = {});
-  // Conjunto de nomes (TMKs) sob cada líder, por unidade — usado para somar leads
-  const leaderNames = {};
-  UNITS.forEach(u => leaderNames[u] = {});
-
-  allAppointments.forEach(appt => {
-    const padrao = (appt.leader || '').trim().toUpperCase();
-    const liderDaPessoa = {};   // nome da pessoa -> {leader, unit}
-
-    (appt.rows||[]).forEach(r => {
-      const nm = r.name?.trim();
-      // O líder vem da própria linha; o campo do topo é só fallback
-      const leader = ((r.leader || padrao) || '').trim().toUpperCase();
-      if (!nm || !leader) return;
-      const leaderUnit = getLeaderUnit(leader, appt.unit);
-      if (!unitLeaderMap[leaderUnit]) return;
-      if (!unitLeaderMap[leaderUnit][leader]) unitLeaderMap[leaderUnit][leader] = {ag:0, comp:0};
-      if (!leaderNames[leaderUnit][leader]) leaderNames[leaderUnit][leader] = new Set();
-      unitLeaderMap[leaderUnit][leader].ag += Object.values(r.slots||{}).reduce((s,v)=>s+(Number(v)||0),0);
-      leaderNames[leaderUnit][leader].add(nm);
-      liderDaPessoa[nm] = {leader, unit:leaderUnit};
-    });
-    if (appt.comparecimento_data)
-      Object.entries(appt.comparecimento_data).forEach(([nm,v]) => {
-        if (/^__.*__$/.test(nm)) return;   // ignora chaves internas
-        const info = liderDaPessoa[(nm||'').trim()];
-        if (!info || !unitLeaderMap[info.unit] || !unitLeaderMap[info.unit][info.leader]) return;
-        unitLeaderMap[info.unit][info.leader].comp += Number(v)||0;
-      });
-  });
-  const el = document.getElementById('leader-ranking');
-
-  const hasAny = UNITS.some(u => Object.keys(unitLeaderMap[u]).length > 0);
-  if (!hasAny) { el.innerHTML = '<p class="no-data">Sem dados de líderes no período.</p>'; return; }
-
-  // visual novo: todas as líderes num lugar só, da que mais agendou para a que menos
-  const _todos = [];
-  UNITS.forEach(unit => {
-    Object.entries(unitLeaderMap[unit]).forEach(([name, d]) => {
-      let leads = 0;
-      const nameSet = leaderNames[unit][name];
-      if (nameSet) nameSet.forEach(nm => { leads += Number(leadsPorTmkDash[nm])||0; });
-      _todos.push({name, unit, leads, ag:d.ag, comp:d.comp});
-    });
-  });
-  _todos.sort((a,b) => b.ag - a.ag);
-  el.innerHTML = '<div class="vn-lideres">' + _todos.map((l,i) => {
-    const conv = l.ag > 0 ? Math.round((l.comp/l.ag)*100) : 0;
-    const ini  = String(l.name).split(/\s+/).filter(Boolean).map(p => p[0]).join('').slice(0,2);
-    return `<div class="vn-lider${i===0?' l1':''}">
-      <div class="av">${ini}</div>
-      <div class="info"><b title="${l.name}">${i+1}º · ${l.name}</b><span class="u">${l.unit}</span>
-        <div class="nums"><span><strong>${l.leads}</strong>leads</span><span><strong>${l.ag}</strong>agend.</span>
-          <span><strong>${l.comp}</strong>comp.</span><span><strong class="cv">${conv}%</strong>conversão</span></div></div>
-    </div>`;
-  }).join('') + '</div>';
+function onConstantsLoaded(){
+  // o painel desenha todas as unidades do Resumo; a barra lateral, só as que ela pode abrir
+  var _ur = window.__unitsResumo;
+  if(_ur && _ur.length > UNITS.length){ UNITS.length = 0; UNITS.push.apply(UNITS, _ur); }
+  var now = new Date(), sm = document.getElementById('filter-month'), sd = document.getElementById('filter-day');
+  MONTHS.forEach(function(m, i){ var o = document.createElement('option'); o.value = i; o.textContent = m; if(i === now.getMonth()) o.selected = true; sm.appendChild(o); });
+  for(var d = 1; d <= getDaysInMonth(now.getMonth(), now.getFullYear()); d++){ var o = document.createElement('option'); o.value = d; o.textContent = d; if(d === now.getDate()) o.selected = true; sd.appendChild(o); }
+  document.getElementById('filter-type').dispatchEvent(new Event('change'));
+  rgxCarrega();
 }
-
-// ══════════════ EXTRAIR DADOS ══════════════
-let extractData = null;  // guarda os dados do período atual para download
-
-function openExtract() {
-  // popula o seletor de mês do modal espelhando o do dashboard
-  const extMonth = document.getElementById('ext-month');
-  if(!extMonth.options.length) {
-    MONTHS.forEach((m,i)=>{
-      const opt=document.createElement('option');
-      opt.value=i; opt.textContent=m;
-      extMonth.appendChild(opt);
-    });
-  }
-  extMonth.value = document.getElementById('filter-month').value;
-  document.getElementById('extract-modal').classList.add('show');
-  renderExtract();
-}
-function closeExtract() {
-  document.getElementById('extract-modal').classList.remove('show');
-}
-
-// Soma os agendamentos/comparecimentos de uma lista de appointments por unidade
-function _aggUnit(appts) {
-  let ag=0, comp=0;
-  appts.forEach(appt=>{
-    (appt.rows||[]).forEach(r=>{
-      if(r.name?.trim()) ag+=Object.values(r.slots||{}).reduce((s,v)=>s+(Number(v)||0),0);
-    });
-    if(appt.comparecimento_data)
-      Object.entries(appt.comparecimento_data).forEach(([k,v])=>{
-        if(/^__.*__$/.test(k)) return;   // ignora __bairros__, __vendas__, __punicoes__
-        comp += Number(v)||0;
-      });
-  });
-  return {ag, comp};
-}
-
-// Busca appointments + leads de um mês (e filtra por semana/dia se preciso)
-async function _fetchPeriodo(periodo, monthIndex, year, day) {
-  let apptUrl, leadsUrl, leadsTmkUrl;
-  if(periodo === 'day') {
-    const dk = formatDateKey(year, monthIndex, day);
-    apptUrl  = `/api/appointments?date=${dk}`;
-    leadsUrl = `/api/leads_totais?date=${dk}`;
-    leadsTmkUrl = `/api/leads_por_tmk?date=${dk}`;
-  } else {
-    apptUrl  = `/api/appointments?year=${year}&month=${monthIndex+1}`;
-    leadsUrl = `/api/leads_totais?year=${year}&month=${monthIndex+1}`;
-    leadsTmkUrl = `/api/leads_por_tmk?year=${year}&month=${monthIndex+1}`;
-  }
-  let appts = [], leads = {}, leadsTmk = {};
-  try { const r = await fetch(apptUrl);  appts = r.ok ? await r.json() : []; } catch(e){}
-  try { const r = await fetch(leadsUrl); leads = r.ok ? await r.json() : {}; } catch(e){}
-  try { const r = await fetch(leadsTmkUrl); leadsTmk = r.ok ? await r.json() : {}; } catch(e){}
-
-  // Semana: filtra os appointments pelo intervalo dom-sáb
-  if(periodo === 'week') {
-    const base = new Date(year, monthIndex, day), dow = base.getDay();
-    const ini = new Date(year, monthIndex, day-dow), fim = new Date(year, monthIndex, day-dow+6);
-    appts = appts.filter(a=>{
-      const m=(a.date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      if(!m) return false;
-      const dt=new Date(+m[1],+m[2]-1,+m[3]);
-      return dt>=ini && dt<=fim;
-    });
-    // leads na semana: não temos quebra diária no endpoint, então usamos os do mês como referência
-  }
-  return {appts, leads, leadsTmk};
-}
-
-function _periodoLabelExt(periodo, monthIndex, year, day) {
-  if(periodo === 'day')   return `Dia ${String(day).padStart(2,'0')}/${String(monthIndex+1).padStart(2,'0')}/${year}`;
-  if(periodo === 'month') return `${MONTHS[monthIndex]} / ${year}`;
-  const base=new Date(year,monthIndex,day), dow=base.getDay();
-  const ini=new Date(year,monthIndex,day-dow), fim=new Date(year,monthIndex,day-dow+6);
-  const f=dt=>`${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}`;
-  return `Semana ${f(ini)} a ${f(fim)}`;
-}
-
-// Monta o ranking de líderes (nome do líder -> leads, ag, comp) a partir dos appointments
-function _buildLeaderRank(appts, leadsTmk) {
-  leadsTmk = leadsTmk || {};
-  // Aqui o líder é único por NOME: se ela cuida de mais de uma unidade,
-  // os números somam numa linha só e as unidades viram legenda.
-  const map = {};     // lider -> {ag, comp, units:Set}
-  const names = {};   // lider -> Set(nomes de TMK sob ela)
-  appts.forEach(appt=>{
-    const padrao = (appt.leader || '').trim().toUpperCase();
-    const liderDaPessoa = {};   // nome da pessoa -> líder (dentro deste dia/unidade)
-
-    (appt.rows||[]).forEach(r=>{
-      const nm = r.name?.trim();
-      // O líder vem da própria linha; o campo do topo é só fallback
-      const leader = ((r.leader || padrao) || '').trim().toUpperCase();
-      if(!nm || !leader) return;
-      if(!map[leader]) { map[leader] = {ag:0, comp:0, units:new Set()}; names[leader] = new Set(); }
-      map[leader].units.add(appt.unit);
-      map[leader].ag += Object.values(r.slots||{}).reduce((s,v)=>s+(Number(v)||0),0);
-      names[leader].add(nm);
-      liderDaPessoa[nm] = leader;
-    });
-    if(appt.comparecimento_data){
-      Object.entries(appt.comparecimento_data).forEach(([nm,v])=>{
-        if(/^__.*__$/.test(nm)) return;   // ignora chaves internas
-        const leader = liderDaPessoa[(nm||'').trim()];
-        if(!leader || !map[leader]) return;
-        map[leader].comp += Number(v)||0;
-      });
-    }
-  });
-  return Object.keys(map).map(leader=>{
-    const d = map[leader];
-    let leads = 0;
-    names[leader].forEach(nm => { leads += Number(leadsTmk[nm])||0; });
-    const conv = d.ag>0?Math.round((d.comp/d.ag)*100):0;
-    return {leader, unit:Array.from(d.units).join(' · '), leads, ag:d.ag, comp:d.comp, conv};
-  }).sort((a,b)=>b.ag-a.ag);
-}
-// Totais oficiais, iguais aos do Resumo Geral:
-// agendamentos e comparecimentos vêm do Acompanhamento Unidades,
-// leads vêm da tela Leads Recebidos (local × agência).
-async function _totaisOficiais(year, monthIndex, diaAlvo){
-  let ag = 0, comp = 0, leads = 0;
-  const alvo = diaAlvo ? formatDateKey(year, monthIndex, diaAlvo) : null;
-  try {
-    const r = await fetch(`/api/acompanhamento_mes?ano=${year}&mes=${monthIndex+1}`);
-    const d = r.ok ? await r.json() : [];
-    d.forEach(x => {
-      if(alvo && x.date !== alvo) return;
-      (x.rows||[]).forEach(l => { ag += Number(l.ag)||0; comp += Number(l.ex)||0; });
-    });
-  } catch(e) {}
-  try {
-    const r = await fetch(`/api/leads_recebidos_mes?ano=${year}&mes=${monthIndex+1}`);
-    const d = r.ok ? await r.json() : [];
-    d.forEach(x => {
-      if(alvo && x.date !== alvo) return;
-      (x.rows||[]).forEach(l => { leads += Number(l.leads)||0; });
-    });
-  } catch(e) {}
-  return {leads, ag, comp};
-}
-function _norm(s){
-  return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toUpperCase();
-}
-// Detalhamento por unidade usando as MESMAS fontes do Resumo Geral.
-// Os leads existem por REGIÃO (local), então vão para a primeira unidade de cada região.
-const REGIAO_FALLBACK = {
-  'PARA':'PARÁ', 'AMAZONAS':'MANAUS', 'MARANHAO':'SÃO LUIZ',
-  'CEARA':'FORTALEZA', 'ACAO':'AÇÃO'
-};
-async function _detalheOficial(year, monthIndex, diaAlvo){
-  const alvo = diaAlvo ? formatDateKey(year, monthIndex, diaAlvo) : null;
-  let unidades = [];
-  try {
-    const r = await fetch('/api/unidades');
-    if(r.ok) unidades = await r.json();
-  } catch(e){}
-  if(!unidades.length) unidades = (UNITS||[]).map(function(n){ return {nome:n, regiao:''}; });
-  const nomeDe = function(u){ return u.nome || u.name || ''; };
-  const donoDaRegiao = {};
-  unidades.forEach(function(u){
-    const rg = _norm(u.regiao || u.region);
-    if(rg && !donoDaRegiao[rg]) donoDaRegiao[rg] = nomeDe(u);
-  });
-  Object.keys(REGIAO_FALLBACK).forEach(function(rg){
-    if(!donoDaRegiao[rg]) donoDaRegiao[rg] = REGIAO_FALLBACK[rg];
-  });
-
-  const porUni = {}, bairros = {};
-  unidades.forEach(function(u){ porUni[nomeDe(u)] = {ag:0, comp:0, leads:0}; });
-
-  // AGENDAMENTOS e COMPARECIMENTOS -> Acompanhamento Unidades
-  try {
-    const r = await fetch(`/api/acompanhamento_mes?ano=${year}&mes=${monthIndex+1}`);
-    const d = r.ok ? await r.json() : [];
-    d.forEach(function(x){
-      if(alvo && x.date !== alvo) return;
-      (x.rows||[]).forEach(function(l){
-        const un = l.unidade || '';
-        if(!porUni[un]) porUni[un] = {ag:0, comp:0, leads:0};
-        porUni[un].ag   += Number(l.ag)||0;
-        porUni[un].comp += Number(l.ex)||0;
-        if(un === 'PARÁ'){
-          const b = l.bairro || '';
-          if(!b) return;
-          if(!bairros[b]) bairros[b] = {ag:0, comp:0};
-          bairros[b].ag   += Number(l.ag)||0;
-          bairros[b].comp += Number(l.ex)||0;
-        }
-      });
-    });
-  } catch(e){}
-
-  // LEADS -> tela Leads Recebidos (por local)
-  const semDono = {};
-  try {
-    const r = await fetch(`/api/leads_recebidos_mes?ano=${year}&mes=${monthIndex+1}`);
-    const d = r.ok ? await r.json() : [];
-    d.forEach(function(x){
-      if(alvo && x.date !== alvo) return;
-      (x.rows||[]).forEach(function(l){
-        const v = Number(l.leads)||0;
-        if(!v) return;
-        const dono = donoDaRegiao[_norm(l.local)];
-        if(dono){
-          if(!porUni[dono]) porUni[dono] = {ag:0, comp:0, leads:0};
-          porUni[dono].leads += v;
-        } else {
-          const nm = (l.local||'OUTROS').toUpperCase();
-          semDono[nm] = (semDono[nm]||0) + v;
-        }
-      });
-    });
-  } catch(e){}
-
-  const lista = unidades.map(function(u){
-    const n = nomeDe(u);
-    const d = porUni[n] || {ag:0, comp:0, leads:0};
-    return {unit:n, leads:d.leads, ag:d.ag, comp:d.comp,
-            conv: d.ag>0 ? Math.round(d.comp/d.ag*100) : 0};
-  });
-  // locais de lead sem unidade correspondente (GERAL, MABE, RD CONVERSAS...)
-  Object.keys(semDono).forEach(function(nm){
-    lista.push({unit:nm, leads:semDono[nm], ag:0, comp:0, conv:0});
-  });
-
-  const bairrosPara = Object.keys(bairros).map(function(nm){
-    const d = bairros[nm];
-    return {nome:nm, ag:d.ag, comp:d.comp,
-            conv: d.ag>0 ? Math.round(d.comp/d.ag*100) : 0};
-  }).sort(function(a,b){ return b.ag - a.ag; });
-
-  return {porUnidade: lista, bairrosPara: bairrosPara};
-}
-async function renderExtract() {
-  const periodo = document.getElementById('ext-period').value;
-  const monthIndex = parseInt(document.getElementById('ext-month').value);
-  const year = new Date().getFullYear();
-  const day = parseInt(document.getElementById('filter-day').value) || new Date().getDate();
-  const body = document.getElementById('extract-body');
-  body.innerHTML = '<div class="loading">Carregando...</div>';
-
-  document.getElementById('extract-period-label').textContent = _periodoLabelExt(periodo, monthIndex, year, day);
-
-  // Dados do período atual
-  const {appts, leads, leadsTmk} = await _fetchPeriodo(periodo, monthIndex, year, day);
-
-  // Por unidade — Acompanhamento Unidades (agend/comp) + Leads Recebidos (leads)
-  const _det = (periodo === 'week')
-    ? {porUnidade: UNITS.map(unit=>{
-         const ua = appts.filter(a=>a.unit===unit);
-         const {ag, comp} = _aggUnit(ua);
-         return {unit, leads:Number(leads[unit])||0, ag, comp,
-                 conv: ag>0?Math.round((comp/ag)*100):0};
-       }), bairrosPara: null}
-    : await _detalheOficial(year, monthIndex, periodo === 'day' ? day : null);
-  const porUnidade = _det.porUnidade;
-  const tot = porUnidade.reduce((a,u)=>({
-    leads:a.leads+u.leads, ag:a.ag+u.ag, comp:a.comp+u.comp
-  }), {leads:0,ag:0,comp:0});
-  // Cards do topo: mesmas fontes do Resumo Geral
-  if(periodo !== 'week'){
-    const of = await _totaisOficiais(year, monthIndex, periodo === 'day' ? day : null);
-    tot.leads = of.leads; tot.ag = of.ag; tot.comp = of.comp;
-  }
-  tot.conv = tot.ag>0?Math.round((tot.comp/tot.ag)*100):0;
-
-  const bairrosPara = _det.bairrosPara || [];
-  // Ranking de TMK por unidade: a chave é unidade + nome (mesma pessoa em 2 unidades não se funde)
-  const tmkMap = {};
-  appts.forEach(appt=>{
-    const un = appt.unit;
-    (appt.rows||[]).forEach(r=>{
-      const nome = r.name?.trim();
-      if(!nome) return;
-      const k = un + '||' + nome;
-      if(!tmkMap[k]) tmkMap[k] = {nome, unit:un, ag:0, comp:0};
-      tmkMap[k].ag += Object.values(r.slots||{}).reduce((s,v)=>s+(Number(v)||0),0);
-    });
-    if(appt.comparecimento_data){
-      Object.entries(appt.comparecimento_data).forEach(([nome,v])=>{
-        if(/^__.*__$/.test(nome)) return;   // ignora chaves internas (__bairros__, __vendas__, __punicoes__...)
-        const k = un + '||' + nome;
-        if(!tmkMap[k]) tmkMap[k] = {nome, unit:un, ag:0, comp:0};
-        tmkMap[k].comp += Number(v)||0;
-      });
-    }
-  });
-  const tmkRank = Object.values(tmkMap)
-    .map(d=>({nome:d.nome, unit:d.unit, leads:Number(leadsTmk[d.nome])||0,
-              ag:d.ag, comp:d.comp, conv: d.ag>0?Math.round((d.comp/d.ag)*100):0}))
-    .sort((a,b)=>b.ag-a.ag);
-  // Ranking de Líderes (com leads somados das pessoas sob cada líder)
-  const leaderRank = _buildLeaderRank(appts, leadsTmk);
-
-  // Comparação com o mês anterior
-  const prevMonth = monthIndex>0?monthIndex-1:11;
-  const prevYear  = monthIndex>0?year:year-1;
-  // mesma fonte oficial, para a comparação não misturar bases
-  const prevTot = await _totaisOficiais(prevYear, prevMonth, null);
-
-  // Guarda para download
-  extractData = {periodo, label:_periodoLabelExt(periodo,monthIndex,year,day), porUnidade, tot,
-                 prevLabel:`${MONTHS[prevMonth]}/${prevYear}`, prevTot, tmkRank, bairrosPara, leaderRank};
-
-  body.innerHTML = buildExtractHTML(porUnidade, tot, prevTot, `${MONTHS[prevMonth]}/${prevYear}`, tmkRank, bairrosPara, leaderRank);
-}
-
-function _delta(cur, prev) {
-  if(prev===0) return cur>0?`<span style="color:#22c55e">▲ novo</span>`:'—';
-  const d = Math.round(((cur-prev)/prev)*100);
-  if(d>0) return `<span style="color:#22c55e">▲ ${d}%</span>`;
-  if(d<0) return `<span style="color:#ef4444">▼ ${Math.abs(d)}%</span>`;
-  return `<span style="color:#71717a">= 0%</span>`;
-}
-
-function buildExtractHTML(porUnidade, tot, prevTot, prevLabel, tmkRank, bairrosPara, leaderRank) {
-  // Cards
-  const cards = `
-    <div class="ext-cards">
-      <div class="ext-card"><div class="ext-card-val" style="color:#3b82f6">${tot.leads}</div><div class="ext-card-lbl">Leads recebidos</div><div class="ext-cmp">vs ${prevLabel}: ${_delta(tot.leads,prevTot.leads)}</div></div>
-      <div class="ext-card"><div class="ext-card-val" style="color:#fbbf24">${tot.ag}</div><div class="ext-card-lbl">Agendamentos</div><div class="ext-cmp">vs ${prevLabel}: ${_delta(tot.ag,prevTot.ag)}</div></div>
-      <div class="ext-card"><div class="ext-card-val" style="color:#22c55e">${tot.comp}</div><div class="ext-card-lbl">Comparecimentos</div><div class="ext-cmp">vs ${prevLabel}: ${_delta(tot.comp,prevTot.comp)}</div></div>
-      <div class="ext-card"><div class="ext-card-val" style="color:#fbbf24">${tot.conv}%</div><div class="ext-card-lbl">Conversão (Agend×Comp)</div></div>
-    </div>`;
-
-  // Donut (distribuição de agendamentos por unidade)
-  const donut = buildDonut(porUnidade);
-  // Barras (conversão por unidade)
-  const bars = porUnidade.map(u=>{
-    const w = u.conv;
-    const color = u.conv>=70?'#22c55e':u.conv>=40?'#fbbf24':'#ef4444';
-    return `<div style="margin-bottom:12px">
-      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
-        <span style="color:#d4d4d8">${u.unit}</span><span style="color:${color};font-weight:700">${u.conv}%</span>
-      </div>
-      <div class="ext-bar-track"><div class="ext-bar-fill" style="width:${w}%;background:${color}"></div></div>
-    </div>`;
-  }).join('');
-
-  const charts = `
-    <div class="ext-grid2">
-      <div class="ext-chartbox"><h3>Distribuição de Agendamentos</h3>${donut}</div>
-      <div class="ext-chartbox"><h3>Conversão por Unidade</h3>${bars}</div>
-    </div>`;
-
-  // Tabela
-  const rows = porUnidade.map(u=>{
-    let linha = `
-    <tr>
-      <td>${u.unit}</td>
-      <td style="color:#3b82f6">${u.leads}</td>
-      <td style="color:#fbbf24">${u.ag}</td>
-      <td style="color:#22c55e">${u.comp}</td>
-      <td style="color:#fbbf24;font-weight:700">${u.conv}%</td>
-    </tr>`;
-    // Logo abaixo da PARÁ, lista os bairros como sub-linhas
-    if(u.unit === 'PARÁ' && bairrosPara && bairrosPara.length) {
-      linha += bairrosPara.map(b=>{
-        const cColor = b.conv>=70?'#22c55e':b.conv>=40?'#fbbf24':'#ef4444';
-        const dim = (b.ag===0 && b.comp===0)?'opacity:0.45;':'';
-        return `<tr style="background:rgba(255,255,255,0.015);${dim}">
-          <td style="padding-left:26px;font-weight:400;color:#a1a1aa">↳ ${b.nome}</td>
-          <td style="color:#3f3f46">—</td>
-          <td style="color:#fbbf24">${b.ag}</td>
-          <td style="color:#22c55e">${b.comp}</td>
-          <td style="color:${cColor};font-weight:700">${b.conv}%</td>
-        </tr>`;
-      }).join('');
-    }
-    return linha;
-  }).join('');
-  const table = `
-    <div class="ext-chartbox">
-      <h3>Detalhamento por Unidade</h3>
-      <table class="ext-table">
-        <thead><tr><th>UNIDADE</th><th>LEADS</th><th>AGEND.</th><th>COMP.</th><th>CONV.%</th></tr></thead>
-        <tbody>
-          ${rows}
-          <tr class="ext-tot-row"><td>TOTAL</td><td>${tot.leads}</td><td>${tot.ag}</td><td>${tot.comp}</td><td>${tot.conv}%</td></tr>
-        </tbody>
-      </table>
-    </div>`;
-
-  // Ranking de Líderes
-  const medals = ['🥇','🥈','🥉'];
-  const leaderRows = (leaderRank||[]).map((l,i)=>{
-    const cColor = l.conv>=70?'#22c55e':l.conv>=40?'#fbbf24':'#ef4444';
-    return `<tr>
-      <td style="text-align:left">${i<3?medals[i]:(i+1)+'º'} ${l.leader} <span style="color:#52525b;font-size:11px">· ${l.unit}</span></td>
-      <td style="color:#3b82f6">${l.leads}</td>
-      <td style="color:#fbbf24">${l.ag}</td>
-      <td style="color:#22c55e">${l.comp}</td>
-      <td style="color:${cColor};font-weight:700">${l.conv}%</td>
-    </tr>`;
-  }).join('');
-  const leaderTable = `
-    <div class="ext-chartbox" style="margin-top:20px">
-      <h3>👑 Ranking de Líderes</h3>
-      <table class="ext-table">
-        <thead><tr><th>LÍDER</th><th>LEADS</th><th>AGEND.</th><th>COMP.</th><th>CONV.%</th></tr></thead>
-        <tbody>
-          ${leaderRows || '<tr><td colspan="5" style="text-align:center;color:#52525b;padding:16px">Sem líderes no período.</td></tr>'}
-        </tbody>
-      </table>
-    </div>`;
-
-  // Ranking de TMK — caixa geral + uma caixa por unidade, lado a lado
-  function _tmkLinhas(lista){
-    return lista.map((t,i)=>{
-      const cc = t.conv>=50?'#22c55e':t.conv>=40?'#fbbf24':t.conv>0?'#ef4444':'#3f3f46';
-      const z  = v => (Number(v)||0)===0 ? '#2e2e33' : null;
-      const pod = i<3;
-      return `<tr style="${i%2?'background:rgba(255,255,255,.016)':''}">
-        <td style="text-align:left;padding:1px 7px;border:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;font-weight:${pod?500:450};color:${pod?'#f4f4f5':'#b4b4bd'}" title="${t.nome}"><span style="display:inline-block;width:17px;font-size:9px;color:${pod?'#fbbf24':'#3f3f46'};font-weight:${pod?650:500}">${i+1}</span>${t.nome}</td>
-        <td style="padding:1px 4px;border:none;font-size:10px;color:${z(t.leads)||'#8f8f99'}">${t.leads}</td>
-        <td style="padding:1px 4px;border:none;font-size:10px;font-weight:600;color:${z(t.ag)||'#e4e4e7'}">${t.ag}</td>
-        <td style="padding:1px 4px;border:none;font-size:10px;color:${z(t.comp)||'#8f8f99'}">${t.comp}</td>
-        <td style="padding:1px 4px;border:none;font-size:10px;font-weight:600;color:${cc}">${t.conv}%</td>
-      </tr>`;
-    }).join('');
-  }
-  function _tmkBox(titulo, lista, destaque){
-    return `<div style="border:1px solid ${destaque?'rgba(251,191,36,0.3)':'rgba(255,255,255,0.06)'};border-radius:9px;background:${destaque?'rgba(251,191,36,0.03)':'rgba(255,255,255,0.012)'};overflow:hidden">
-      <div style="display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.07);font-size:9.5px;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:${destaque?'#fbbf24':'#8f8f99'}">
-        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${titulo}</span>
-        <span style="margin-left:auto;font-size:9px;color:#52525b;font-weight:600">${lista.length}</span>
-      </div>
-      <div style="max-height:296px;overflow-y:auto">
-        <table class="ext-table" style="width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums">
-          <colgroup><col/><col style="width:34px"/><col style="width:38px"/><col style="width:34px"/><col style="width:40px"/></colgroup>
-          <thead><tr>
-            <th style="padding:4px 7px;font-size:8px;letter-spacing:.04em;border:none">NOME</th>
-            <th style="padding:4px 4px;font-size:8px;letter-spacing:.04em;border:none">LDS</th>
-            <th style="padding:4px 4px;font-size:8px;letter-spacing:.04em;border:none">AGD</th>
-            <th style="padding:4px 4px;font-size:8px;letter-spacing:.04em;border:none">CMP</th>
-            <th style="padding:4px 4px;font-size:8px;letter-spacing:.04em;border:none">CNV</th>
-          </tr></thead>
-          <tbody>${_tmkLinhas(lista) || '<tr><td colspan="5" style="text-align:center;color:#52525b;padding:10px;font-size:10.5px;border:none">Sem dados</td></tr>'}</tbody>
-        </table>
-      </div>
-    </div>`;
-  }
-  // Caixa geral: soma a mesma pessoa que aparece em mais de uma unidade
-  const _geralMap = {};
-  (tmkRank||[]).forEach(t=>{
-    if(!_geralMap[t.nome]) _geralMap[t.nome] = {nome:t.nome, leads:0, ag:0, comp:0};
-    _geralMap[t.nome].ag   += t.ag;
-    _geralMap[t.nome].comp += t.comp;
-    // leads já vem total por pessoa em cada entrada — pega o valor, não soma
-    _geralMap[t.nome].leads = Math.max(_geralMap[t.nome].leads, Number(t.leads)||0);
-  });
-  const tmkGeral = Object.values(_geralMap)
-    .map(d=>Object.assign(d, {conv: d.ag>0?Math.round((d.comp/d.ag)*100):0}))
-    .sort((a,b)=>b.ag-a.ag);
-  const _unidsTmk = (typeof UNITS !== 'undefined' && UNITS.length) ? UNITS : [];
-  const tmkBoxes = [_tmkBox('🏆 RANK GERAL — TODAS AS UNIDADES', tmkGeral, true)]
-    .concat(_unidsTmk.map(u => _tmkBox(u, (tmkRank||[]).filter(t => t.unit === u), false)))
-    .join('');
-  const tmkTable = `
-    <div class="ext-chartbox" style="margin-top:20px">
-      <h3>🏆 Ranking de TMK</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(296px,1fr));gap:10px;align-items:start">${tmkBoxes}</div>
-    </div>`;
-  return cards + charts + table + leaderTable + tmkTable;
-}
-
-// Donut SVG simples (distribuição de agendamentos por unidade)
-function buildDonut(porUnidade) {
-  const total = porUnidade.reduce((s,u)=>s+u.ag,0);
-  const colors = ['#fbbf24','#3b82f6','#22c55e','#a855f7','#ef4444','#f97316'];
-  if(total===0) return '<p style="color:#52525b;text-align:center;padding:40px 0;font-size:13px">Sem agendamentos no período</p>';
-  let acc = 0;
-  const R=70, C=2*Math.PI*R;
-  const segs = porUnidade.map((u,i)=>{
-    if(u.ag===0) return '';
-    const frac = u.ag/total;
-    const dash = frac*C;
-    const seg = `<circle r="${R}" cx="90" cy="90" fill="transparent"
-      stroke="${colors[i%colors.length]}" stroke-width="28"
-      stroke-dasharray="${dash} ${C-dash}" stroke-dashoffset="${-acc*C}" transform="rotate(-90 90 90)"/>`;
-    acc += frac;
-    return seg;
-  }).join('');
-  const legend = porUnidade.filter(u=>u.ag>0).map((u,i)=>{
-    const idx = porUnidade.indexOf(u);
-    return `<div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#a1a1aa">
-      <span style="width:10px;height:10px;border-radius:2px;background:${colors[idx%colors.length]}"></span>
-      ${u.unit} (${u.ag})</div>`;
-  }).join('');
-  return `<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;justify-content:center">
-    <svg width="180" height="180" viewBox="0 0 180 180">${segs}
-      <text x="90" y="86" text-anchor="middle" fill="#fff" font-size="26" font-weight="800">${total}</text>
-      <text x="90" y="104" text-anchor="middle" fill="#71717a" font-size="11">agend.</text>
-    </svg>
-    <div style="display:flex;flex-direction:column;gap:6px">${legend}</div>
-  </div>`;
-}
-
-// ── Download Excel (CSV que abre no Excel) ──
-function downloadExtractExcel() {
-  if(!extractData) return;
-  const {label, porUnidade, tot, tmkRank, bairrosPara, leaderRank} = extractData;
-  let csv = `Relatório Connecting;${label}\n\n`;
-  csv += `Unidade;Leads;Agendamentos;Comparecimentos;Conversão%\n`;
-  porUnidade.forEach(u=>{
-    csv += `${u.unit};${u.leads};${u.ag};${u.comp};${u.conv}%\n`;
-    if(u.unit==='PARÁ' && bairrosPara && bairrosPara.length){
-      bairrosPara.forEach(b=>{ csv += `  ${b.nome};;${b.ag};${b.comp};${b.conv}%\n`; });
-    }
-  });
-  csv += `TOTAL;${tot.leads};${tot.ag};${tot.comp};${tot.conv}%\n`;
-  if(leaderRank && leaderRank.length) {
-    csv += `\nRanking de Líderes\n`;
-    csv += `Posição;Líder;Unidade;Leads;Agendamentos;Comparecimentos;Conversão%\n`;
-    leaderRank.forEach((l,i)=>{ csv += `${i+1}º;${l.leader};${l.unit};${l.leads};${l.ag};${l.comp};${l.conv}%\n`; });
-  }
-  if(tmkRank && tmkRank.length) {
-    csv += `\nRanking de TMK\n`;
-    csv += `Posição;TMK;Unidade;Leads;Agendamentos;Comparecimentos;Conversão%\n`;
-    tmkRank.forEach((t,i)=>{ csv += `${i+1}º;${t.nome};${t.unit};${t.leads};${t.ag};${t.comp};${t.conv}%\n`; });
-  }
-  const blob = new Blob([""+csv], {type:'text/csv;charset=utf-8'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `connecting_${label.replace(/[^\w]+/g,'_')}.csv`;
-  a.click();
-}
-
-// ── Download PDF (via janela de impressão) ──
-function downloadExtractPDF() {
-  if(!extractData) return;
-  const {label, porUnidade, tot, prevLabel, prevTot, tmkRank, bairrosPara, leaderRank} = extractData;
-
-  const _n = v => (Number(v)||0).toLocaleString('pt-BR');
-
-  // ── Detalhamento por unidade ──
-  const rows = porUnidade.map(u=>{
-    let l = `<tr>
-      <td class="u">${u.unit}</td>
-      <td class="n">${_n(u.leads)}</td>
-      <td class="n b">${_n(u.ag)}</td>
-      <td class="n">${_n(u.comp)}</td>
-      <td class="n b">${u.conv}%</td></tr>`;
-    if(u.unit==='PARÁ' && bairrosPara && bairrosPara.length){
-      l += bairrosPara.map(b=>`<tr class="sub">
-        <td class="u">${b.nome}</td>
-        <td class="n dim">—</td>
-        <td class="n">${_n(b.ag)}</td>
-        <td class="n">${_n(b.comp)}</td>
-        <td class="n">${b.conv}%</td></tr>`).join('');
-    }
-    return l;
-  }).join('');
-
-  // ── Ranking de líderes ──
-  const leaderRows = (leaderRank||[]).map((l,i)=>`<tr>
-    <td class="u"><span class="pos">${i+1}</span>${l.leader}<span class="meta">${l.unit}</span></td>
-    <td class="n">${_n(l.leads)}</td>
-    <td class="n b">${_n(l.ag)}</td>
-    <td class="n">${_n(l.comp)}</td>
-    <td class="n b">${l.conv}%</td></tr>`).join('');
-  const leaderBlock = (leaderRank && leaderRank.length) ? `
-    <h2>Ranking de líderes</h2>
-    <table class="t-main">
-      <thead><tr><th>Líder</th><th class="n">Leads</th><th class="n">Agend.</th><th class="n">Comp.</th><th class="n">Conv.</th></tr></thead>
-      <tbody>${leaderRows}</tbody>
-    </table>` : '';
-
-  // ── Ranking de atendentes ──
-  const _unidsPdf = (typeof UNITS !== 'undefined' && UNITS.length) ? UNITS : [];
-  const _geralMapPdf = {};
-  (tmkRank||[]).forEach(t=>{
-    if(!_geralMapPdf[t.nome]) _geralMapPdf[t.nome] = {nome:t.nome, leads:0, ag:0, comp:0};
-    _geralMapPdf[t.nome].ag   += t.ag;
-    _geralMapPdf[t.nome].comp += t.comp;
-    _geralMapPdf[t.nome].leads = Math.max(_geralMapPdf[t.nome].leads, Number(t.leads)||0);
-  });
-  const _geralPdf = Object.values(_geralMapPdf)
-    .map(d=>Object.assign(d,{conv: d.ag>0?Math.round(d.comp/d.ag*100):0}))
-    .sort((a,b)=>b.ag-a.ag);
-
-  // offset mantém a numeração correta quando a lista é partida em colunas
-  function _pdfLinhas(lista, offset){
-    offset = offset || 0;
-    return lista.map((t,i)=>`<tr${(i+offset)%2?' class="z"':''}>
-      <td class="nm"><span class="pos">${i+offset+1}</span>${t.nome}</td>
-      <td class="n b">${_n(t.ag)}</td>
-      <td class="n">${_n(t.comp)}</td>
-      <td class="n b">${t.conv}%</td></tr>`).join('');
-  }
-  function _pdfTabela(lista, offset){
-    return `<table class="tmini">
-      <thead><tr><th>Nome</th><th class="n">Agd</th><th class="n">Cmp</th><th class="n">Cnv</th></tr></thead>
-      <tbody>${_pdfLinhas(lista, offset)}</tbody>
-    </table>`;
-  }
-  function _pdfBox(titulo, lista){
-    if(!lista || !lista.length) return '';
-    return `<div class="tbox">
-      <div class="tbox-h">${titulo}<span>${lista.length}</span></div>
-      ${_pdfTabela(lista, 0)}
-    </div>`;
-  }
-  // A caixa geral ocupa a largura toda e reparte a lista em 3 colunas,
-  // senão ela sozinha passaria de meia página.
-  function _pdfBoxGeral(lista){
-    if(!lista || !lista.length) return '';
-    const n = Math.ceil(lista.length / 3);
-    const partes = [lista.slice(0,n), lista.slice(n,2*n), lista.slice(2*n)];
-    return `<div class="tbox wide">
-      <div class="tbox-h">Geral — todas as unidades<span>${lista.length}</span></div>
-      <div class="split3">
-        ${partes.map((p,ix)=> p.length ? _pdfTabela(p, ix*n) : '').join('')}
-      </div>
-    </div>`;
-  }
-  const tmkBlock = (tmkRank && tmkRank.length) ? `
-    <h2>Ranking de atendentes</h2>
-    ${_pdfBoxGeral(_geralPdf)}
-    <div class="tgrid">
-      ${_unidsPdf.map(u => _pdfBox(u, (tmkRank||[]).filter(t => t.unit === u))).join('')}
-    </div>` : '';
-
-  const _hoje = new Date().toLocaleDateString('pt-BR',
-    {day:'2-digit', month:'long', year:'numeric'});
-
-  const win = window.open('', '_blank');
-  win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head>
-<meta charset="utf-8"><title>Connecting — ${label}</title>
-<style>
-  @page{ size:A4 portrait; margin:9mm 10mm 10mm; }
-
-  *{ box-sizing:border-box; margin:0; padding:0; }
-  body{
-    font-family:'Inter',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
-    color:#1c1c1e; font-size:8pt; line-height:1.35;
-    -webkit-font-smoothing:antialiased;
-  }
-
-  /* ── Moldura: o thead se repete em toda página impressa ── */
-  table.sheet{ width:100%; border-collapse:collapse; }
-  table.sheet > thead > tr > th{ padding:0 0 3.5mm; border:none; text-align:left; }
-  table.sheet > tbody > tr > td{ padding:0; border:none; vertical-align:top; }
-
-  .hd{
-    display:flex; align-items:center; gap:3.5mm;
-    border-bottom:0.8pt solid #c9a227; padding-bottom:2mm;
-  }
-  .hd img{ height:12mm; width:auto; display:block; flex:0 0 auto; }
-  .hd-t b{ display:block; font-size:9.5pt; font-weight:600;
-           letter-spacing:-.015em; color:#141416; }
-  .hd-t span{ display:block; font-size:5.5pt; letter-spacing:.14em;
-              text-transform:uppercase; color:#a09a88; margin-top:.6mm; }
-  .hd-p{ margin-left:auto; text-align:right; }
-  .hd-p b{ display:block; font-size:9pt; font-weight:600;
-           letter-spacing:-.01em; color:#141416; }
-  .hd-p span{ display:block; font-size:5.5pt; color:#a8a8ac; margin-top:.6mm; }
-
-  .lede{ font-size:6.5pt; color:#9a9a9f; margin-bottom:3mm; }
-
-  h2{
-    font-size:6.5pt; font-weight:700; letter-spacing:.13em; text-transform:uppercase;
-    color:#8a6a12; margin:4.5mm 0 1.6mm; padding-bottom:1mm;
-    border-bottom:0.5pt solid #e6e2d8;
-    break-after:avoid; page-break-after:avoid;
-  }
-  h2:first-of-type{ margin-top:0; }
-
-  /* ── Indicadores ── */
-  .kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:2mm; }
-  .kpi{ border:0.5pt solid #e4e4e0; border-radius:1.3mm; padding:1.8mm 2.2mm; }
-  .kpi .k{ font-size:5pt; letter-spacing:.12em; text-transform:uppercase;
-           color:#a0a0a5; margin-bottom:1mm; }
-  .kpi .v{ font-size:13pt; font-weight:650; letter-spacing:-.035em; line-height:1;
-           font-variant-numeric:tabular-nums; }
-  .kpi .d{ font-size:5.5pt; color:#9a9a9f; margin-top:1mm; }
-  .kpi .d i{ font-style:normal; font-weight:650; }
-  .up{ color:#2d7a43; } .down{ color:#b4342c; } .flat{ color:#a0a0a5; }
-
-  /* ── Tabela principal ── */
-  table.t-main{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-  .t-main th{
-    font-size:5pt; font-weight:700; letter-spacing:.11em; text-transform:uppercase;
-    color:#a0a0a5; text-align:left; padding:1.2mm 1.5mm; border-bottom:0.8pt solid #dcdcd6;
-  }
-  .t-main th.n{ text-align:right; }
-  .t-main td{ padding:0.75mm 1.5mm; border-bottom:0.4pt solid #f0f0eb; font-size:7pt; }
-  .t-main td.u{ color:#1c1c1e; font-weight:500; }
-  .t-main td.n{ text-align:right; color:#58585e; }
-  .t-main td.n.b{ color:#111; font-weight:650; }
-  .t-main td.dim{ color:#cfcfca; }
-  .t-main tr.sub td{ font-size:6.5pt; color:#7a7a80; border-bottom:0.3pt solid #f6f6f2; }
-  .t-main tr.sub td.u{ padding-left:5mm; font-weight:400; position:relative; }
-  .t-main tr.sub td.u::before{
-    content:''; position:absolute; left:2.3mm; top:50%;
-    width:1.6mm; height:0.4pt; background:#dcdcd6;
-  }
-  .t-main tfoot td{
-    border-top:1pt solid #c9a227; border-bottom:none; padding-top:1.4mm;
-    font-weight:700; font-size:7.5pt; color:#111;
-  }
-  .pos{ display:inline-block; width:5mm; color:#b4b4b8; font-size:5.5pt; font-weight:500; }
-  .meta{ color:#aeaeb2; font-size:5.5pt; font-weight:400; margin-left:1.5mm; }
-
-  /* ── Caixas do ranking de atendentes ── */
-  .tgrid{ display:grid; grid-template-columns:repeat(3,1fr); gap:2mm; align-items:start; }
-  .tbox{
-    border:0.5pt solid #e4e4e0; border-radius:1.3mm; overflow:hidden;
-    break-inside:avoid; page-break-inside:avoid;
-  }
-  .tbox.wide{ margin-bottom:2mm; }
-  .split3{ display:grid; grid-template-columns:repeat(3,1fr); }
-  .split3 > table{ border-left:0.4pt solid #f0f0eb; }
-  .split3 > table:first-child{ border-left:none; }
-  .tbox-h{
-    display:flex; align-items:center; gap:1.5mm; padding:1.1mm 2mm;
-    background:#faf8f2; border-bottom:0.5pt solid #ebe7dc;
-    font-size:5pt; font-weight:700; letter-spacing:.11em;
-    text-transform:uppercase; color:#8a6a12;
-  }
-  .tbox-h span{ margin-left:auto; color:#b5ad92; font-weight:600; }
-  table.tmini{ width:100%; border-collapse:collapse; table-layout:fixed;
-               font-variant-numeric:tabular-nums; }
-  table.tmini th{
-    font-size:4.5pt; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
-    color:#aeaeb2; padding:0.9mm 1.4mm; border-bottom:0.4pt solid #f0f0eb; text-align:left;
-  }
-  table.tmini th.n{ text-align:right; width:8mm; }
-  table.tmini td{ padding:0.25mm 1.4mm; border:none; font-size:6pt; }
-  table.tmini tr.z{ background:#fbfbf8; }
-  table.tmini td.nm{
-    text-align:left; white-space:nowrap; overflow:hidden;
-    text-overflow:ellipsis; color:#2c2c30;
-  }
-  table.tmini td.n{ text-align:right; color:#6e6e74; }
-  table.tmini td.n.b{ color:#111; font-weight:650; }
-  table.tmini .pos{ width:4mm; font-size:5pt; }
-
-  .foot{
-    margin-top:4mm; padding-top:1.6mm; border-top:0.4pt solid #f0f0eb;
-    font-size:5pt; letter-spacing:.06em; color:#b8b8bc;
-    display:flex; justify-content:space-between;
-  }
-</style></head><body>
-
-<table class="sheet">
-  <thead><tr><th>
-    <div class="hd">
-      <img class="rep-logo" src="/static/logo.png" alt="Connecting">
-      <div class="hd-t">
-        <b>Relatório de desempenho</b>
-        <span>Equipe de agendamento</span>
-      </div>
-      <div class="hd-p"><b>${label}</b><span>Emitido em ${_hoje}</span></div>
-    </div>
-  </th></tr></thead>
-  <tbody><tr><td>
-
-    <p class="lede">Comparativo com ${prevLabel} · dados do Acompanhamento Unidades e Leads Recebidos</p>
-
-    <div class="kpis">
-      <div class="kpi"><div class="k">Leads recebidos</div><div class="v">${_n(tot.leads)}</div>
-        <div class="d">vs ${prevLabel}: ${_pdfDelta(tot.leads, prevTot.leads)}</div></div>
-      <div class="kpi"><div class="k">Agendamentos</div><div class="v">${_n(tot.ag)}</div>
-        <div class="d">vs ${prevLabel}: ${_pdfDelta(tot.ag, prevTot.ag)}</div></div>
-      <div class="kpi"><div class="k">Comparecimentos</div><div class="v">${_n(tot.comp)}</div>
-        <div class="d">vs ${prevLabel}: ${_pdfDelta(tot.comp, prevTot.comp)}</div></div>
-      <div class="kpi"><div class="k">Conversão</div><div class="v">${tot.conv}%</div>
-        <div class="d">agendamentos × comparecimentos</div></div>
-    </div>
-
-    <h2>Detalhamento por unidade</h2>
-    <table class="t-main">
-      <thead><tr><th>Unidade</th><th class="n">Leads</th><th class="n">Agend.</th><th class="n">Comp.</th><th class="n">Conv.</th></tr></thead>
-      <tbody>${rows}</tbody>
-      <tfoot><tr>
-        <td class="u">Total</td><td class="n">${_n(tot.leads)}</td>
-        <td class="n">${_n(tot.ag)}</td><td class="n">${_n(tot.comp)}</td>
-        <td class="n">${tot.conv}%</td>
-      </tr></tfoot>
-    </table>
-
-    ${leaderBlock}
-    ${tmkBlock}
-
-    <div class="foot">
-      <span>Connecting · Sistema de Agendamentos</span>
-      <span>${_hoje}</span>
-    </div>
-
-  </td></tr></tbody>
-</table>
-</body></html>`);
-  win.document.close();
-
-  // Espera a logo carregar antes de abrir a impressão
-  const _img = win.document.querySelector('.rep-logo');
-  const _go = () => setTimeout(() => win.print(), 300);
-  if (_img && !_img.complete) { _img.onload = _go; _img.onerror = _go; }
-  else _go();
-}
-
-// Variação percentual formatada para o PDF (em texto, sem setas)
-function _pdfDelta(cur, prev) {
-  if(!prev) return cur > 0 ? '<i class="up">novo</i>' : '<i class="flat">—</i>';
-  const d = Math.round(((cur - prev) / prev) * 100);
-  if(d > 0) return `<i class="up">+${d}%</i>`;
-  if(d < 0) return `<i class="down">${d}%</i>`;
-  return '<i class="flat">0%</i>';
-}
-// Fecha modal ao clicar fora
-document.addEventListener('click', e=>{
-  if(e.target && e.target.id === 'extract-modal') closeExtract();
+document.addEventListener('DOMContentLoaded', function(){
+  rkMonta(); rgxAtalhos(); rgxTema();
+  document.querySelectorAll('#uc-vw button').forEach(function(b){ b.onclick = function(){ if(b.getAttribute('data-m') !== UC.modo) ucModo(b.getAttribute('data-m')); }; });
+  ucModo(UC.modo);
+  // Hoje se atualiza sozinho a cada minuto
+  setInterval(function(){ if(!document.hidden && RGX.per === 'd' && RGX.d) rgxCarrega(); }, 60000);
 });
 </script>
+
 <script>
 (function(){
   var target=null, mo=null;
