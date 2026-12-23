@@ -909,19 +909,46 @@ body.tema-claro .rk-dd-m{background:#fff;border-color:#E4E7EC}
 .rk-r .pun{color:var(--no)}
 .ps{flex:none;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--ic);color:var(--s)}
 .ps.p1{background:linear-gradient(145deg,#FFDD70,#FFBB00);color:#1A1405}.ps.p2{background:rgba(255,187,0,.28);color:var(--ourotx)}.ps.p3{background:rgba(255,187,0,.14);color:var(--ourotx)}
-.rk-uns{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;align-content:start;align-items:start}
+/* Rank: cada caixa é uma tabelinha. Largura fixa por coluna (em "em", cresce com a letra),
+   igual em todas as linhas: o título fica em cima do número e o nome nunca some. */
+.rk-top{position:relative}
+.rk-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:48px;width:auto;pointer-events:none}
+.rk-uns{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--ubw,250px),1fr));gap:12px;align-content:start;align-items:start}
 .rk-corpo::-webkit-scrollbar,.lb::-webkit-scrollbar,.ukg::-webkit-scrollbar,#uc-ags::-webkit-scrollbar{width:9px}
 .rk-corpo::-webkit-scrollbar-thumb,.lb::-webkit-scrollbar-thumb,.ukg::-webkit-scrollbar-thumb,#uc-ags::-webkit-scrollbar-thumb{background:rgba(127,127,127,.3);border-radius:9px;border:2px solid transparent;background-clip:padding-box}
-.rk-ub{border:1px solid var(--l);border-radius:12px;background:var(--ic);overflow:hidden}
+.rk-ub,.rk-geral{border:1px solid var(--l);border-radius:12px;background:var(--ic);overflow:hidden;min-width:0;break-inside:avoid}
+.rk-gcols{display:grid;gap:16px;align-items:start}
 .rk-ut{display:flex;align-items:center;padding:10px 12px;font-size:13px;font-weight:800;border-bottom:1px solid var(--l)}
 .rk-ut span{margin-left:auto;font-size:11px;color:var(--s)}
-.rk-ul{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:12.5px}
-.rk-ul .rn{flex:1;min-width:0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk-ul .kv{flex:none;display:flex;align-items:baseline;gap:3px;min-width:52px;justify-content:flex-end}.rk-ul .kv small{font-size:10px;color:var(--s)}
+.rk-ul{display:grid;grid-template-columns:var(--gc);align-items:center;column-gap:10px;padding:6px 12px;font-size:12.5px}
+.rk-ul + .rk-ul{border-top:1px solid var(--l)}
+.rk-ul:not(.rk-uh):hover{background:var(--cl)}
+.rk-uh{font-weight:700;text-transform:uppercase;color:var(--s);background:rgba(0,0,0,.12)}
+body.tema-claro .rk-uh{background:#F7F8FA}
+.rk-uh span{font-size:.78em;letter-spacing:.04em;white-space:nowrap}
+.rk-uh span.d{text-align:center}
+.rk-ul .ps{width:2.1em;height:2.1em;font-size:.95em}
+.rk-ul .rn{min-width:0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-ul .ru{min-width:0;color:var(--s);font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-ul .kv{text-align:center;font-variant-numeric:tabular-nums;color:var(--s);font-weight:600}
+.rk-ul .kv.f{color:var(--t);font-weight:800}
+.rk-ul .kv.pun{color:var(--no)}
+.rk-ul .rc{justify-self:center;text-align:center;min-width:3.4em;font-size:.92em;font-weight:800;padding:1px 6px;border-radius:5px}
+.rk-ul .rc.ok{background:var(--okbg);color:var(--ok)}.rk-ul .rc.no{background:var(--nobg);color:var(--no)}
 .rk-vazio{padding:60px 0;text-align:center;color:var(--s)}
+/* Modo tela: tudo cabe na tela, o palco encolhe (ou cresce) até caber */
 .rk-pn:fullscreen{width:100vw;height:100vh;border-radius:0;border:0;transform:none}
-.rk-pn:fullscreen .rk-r{font-size:20px;padding:12px 10px}.rk-pn:fullscreen .ps{width:34px;height:34px;font-size:16px}
-.rk-pn:fullscreen .rk-ul{font-size:18px;padding:9px 14px}.rk-pn:fullscreen .rk-ut{font-size:18px}
+.rk-pn:fullscreen .rk-top b{font-size:26px}
+.rk-pn:fullscreen .rk-logo{height:62px}
+.rk-pn:fullscreen .rk-fil{display:none}
+.rk-pn:fullscreen .rk-corpo{overflow:hidden;position:relative;padding:18px 24px}
+.rk-pn:fullscreen .rk-palco{position:absolute;top:18px;left:24px;transform-origin:top left}
+.rk-pn:fullscreen .rk-uns{display:block;column-gap:16px}
+.rk-pn:fullscreen .rk-ub{display:inline-block;width:100%;margin-bottom:16px}
+.rk-pn:fullscreen .rk-ut{font-size:18px;padding:12px 16px}
+.rk-pn:fullscreen .rk-ut span{font-size:13px}
+.rk-pn:fullscreen .rk-ul{column-gap:14px;padding:9px 16px;font-size:17px}
+.rk-pn:fullscreen .rk-uh{padding-top:7px;padding-bottom:7px}
 @media (max-width:1200px){.rgx-rel{grid-template-columns:repeat(3,1fr)}.rgx-meio{grid-template-columns:1fr;height:auto}}
 @media (prefers-reduced-motion:reduce){ #rgx *,#rgx *::before{animation:none !important}}
 </style>
@@ -2616,14 +2643,14 @@ function ucConv(c, a){ var v = a>0 ? Math.round(c/a*100) : 0, cl = v>=50 ? 'ok' 
   return '<span class="lcv"><span class="trk"><i class="'+cl+'" style="width:'+Math.min(100,v)+'%"></i></span><em class="'+cl+'">'+v+'%</em></span>'; }
 function ucNomeSub(s, pai){ var n = s.nome.replace(new RegExp('^'+pai.nome.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*-?\\s*','i'),'');
   return (n||s.nome).toLowerCase().replace(/(^|\s)\S/g, function(c){ return c.toUpperCase(); }); }
-  /* link para a tela da unidade, só se a pessoa pode abrir (a lista vem do menu escondido do base) */
+/* link para a tela da unidade, só se a pessoa pode abrir (a lista vem do menu escondido do base) */
 function ucLink(nm){ if(!UC.links){ UC.links = {}; [].forEach.call(document.querySelectorAll('#unit-links a'), function(a){ UC.links[a.getAttribute('href')] = 1; }); }
   var h = '/unit/' + encodeURIComponent(nm); return UC.links[h] ? h : null; }
 function ucNome(u, txt, cls){ var h = ucLink(u.nome); return h ? '<a class="'+cls+'" href="'+h+'" title="Abrir '+rgxEsc(u.nome)+'">'+txt+'</a>' : '<span class="'+cls+'">'+txt+'</span>'; }
 function ucLinha(u, pai, nSub){ var ok = u.meta>0 && u.ag>=u.meta;
   return '<div class="lr'+(pai?' sub':'')+'" title="'+rgxEsc(u.nome)+'"><span class="lnm">'+
    (nSub ? '<button type="button" class="rgx-tg" title="Abrir / minimizar sub-unidades">'+RGX_SETA+'</button>' : (pai ? '<i class="ram"></i>' : '<span class="ph"></span>'))+
-     ucNome(u, rgxEsc(pai ? ucNomeSub(u,pai) : u.nome), 'tx')+(nSub ? '<span class="qs">+'+nSub+'</span>' : '')+(ok ? '<span class="selo">META ✓</span>' : '')+'</span>'+
+   ucNome(u, rgxEsc(pai ? ucNomeSub(u,pai) : u.nome), 'tx')+(nSub ? '<span class="qs">+'+nSub+'</span>' : '')+(ok ? '<span class="selo">META ✓</span>' : '')+'</span>'+
    '<span class="num">'+rgxN(u.ld)+'</span><span class="num f">'+rgxN(u.ag)+'</span><span class="num">'+rgxN(u.cp)+'</span>'+ucConv(u.cp, u.ag)+'</div>'; }
 function rgxUnidades(){
   if(!RGX.d) return;
@@ -2683,25 +2710,55 @@ function rkPessoas(){
 function rkVal(p, c, x){ x = x || p; if(c==='un') return Object.keys(p.uni).join(' · '); if(c==='ld') return p.ld; if(c==='ag') return x.ag; if(c==='cp') return x.cp;
   if(c==='vd') return x.vd; if(c==='pun') return x.pun; if(c==='cr') return x.cp - x.pun; return x.ag>0 ? Math.round(x.cp/x.ag*100) : 0; }
 function rkOrdena(l, f){ return l.sort(function(a,b){ var A=f(a), B=f(b); return (B.cp-A.cp) || (B.ag-A.ag); }); }
+/* ── Rank: tabelinha. Cada coluna tem largura FIXA (em "em", cresce junto com a letra) e
+   igual em todas as linhas — assim o título fica em cima do número. O nome ocupa só o
+   tamanho do maior nome da lista; o que sobra vai para as colunas de números. ── */
+var RK_LARG = {ld:4, ag:4.2, cp:4, vd:4.4, pun:5.2, cr:5.6, cv:4.2}, _rkCv = null;
+function rkEm(t, peso){ try{ if(!_rkCv) _rkCv = document.createElement('canvas').getContext('2d');
+  _rkCv.font = (peso||650)+' 100px Inter, sans-serif'; return _rkCv.measureText(String(t)).width/100; }catch(e){ return String(t).length*.62; } }
+function rkLargNome(l){ var m = 0; l.forEach(function(p){ m = Math.max(m, rkEm(p.n)); }); return Math.min(16, Math.max(6, m+.4)); }
+function rkLargUni(l){ var m = 0; l.forEach(function(p){ m = Math.max(m, rkEm(rkVal(p,'un'), 400)*.92); }); return Math.min(14, Math.max(5, m+.4)); }
+function rkGc(cols, l){ return '2.1em '+rkLargNome(l).toFixed(2)+'em'+cols.map(function(c){ return c==='un' ? ' '+rkLargUni(l).toFixed(2)+'em' : ' minmax('+RK_LARG[c]+'em,1fr)'; }).join(''); }
+function rkLargEm(cols, l){ return 2.1 + rkLargNome(l) + cols.reduce(function(t,c){ return t + (c==='un' ? rkLargUni(l) : RK_LARG[c]); }, 0); }
 function rkCel(c, v){ if(c==='un') return '<span class="ru">'+rgxEsc(v)+'</span>'; if(c==='cv') return '<span class="rc '+(v>=50?'ok':'no')+'">'+v+'%</span>';
-  if(c==='pun') return '<span class="rv'+(v>0?' pun':'')+'">'+(v>0?'-'+v:0)+'</span>'; return '<span class="rv'+(c==='ag'?' f':'')+'">'+rgxN(v)+'</span>'; }
+  if(c==='pun') return '<span class="kv'+(v>0?' pun':'')+'">'+(v>0?'-'+v:0)+'</span>'; return '<span class="kv'+(c==='ag'?' f':'')+'">'+rgxN(v)+'</span>'; }
+function rkCab(cols){ return '<div class="rk-ul rk-uh"><span>#</span><span>Nome</span>'+cols.map(function(c){ return '<span'+(c==='un'?'':' class="d"')+'>'+RK_COLS[c][0]+'</span>'; }).join('')+'</div>'; }
+function rkLinha(p, i, cols, x){ return '<div class="rk-ul"><span class="ps p'+(i<3?i+1:0)+'">'+(i+1)+'</span><span class="rn" title="'+rgxEsc(p.n)+'">'+rgxEsc(p.n)+'</span>'+
+  cols.map(function(c){ return rkCel(c, rkVal(p,c,x)); }).join('')+'</div>'; }
+/* k = em quantas colunas a tela é dividida (só no Modo tela; fora dele é 0/1) */
+function rkHtml(P, k){
+  if(RK.aba === 'geral'){
+    var cols = RK.colG, L = rkOrdena(P.slice(), function(p){ return p; }), gc = rkGc(cols, L), kk = Math.max(1, k||1), por = Math.ceil(L.length/kk), out = '';
+    for(var c = 0; c < kk; c++){ var pt = L.slice(c*por, (c+1)*por); if(!pt.length) break;
+      out += '<div class="rk-geral" style="--gc:'+gc+'">'+rkCab(cols)+pt.map(function(p, j){ return rkLinha(p, c*por+j, cols); }).join('')+'</div>'; }
+    return '<div class="rk-gcols" style="grid-template-columns:repeat('+kk+',minmax(0,1fr))">'+out+'</div>';
+  }
+  var cols2 = RK.colU, uns = {}; P.forEach(function(p){ Object.keys(p.uni).forEach(function(u){ (uns[u] = uns[u] || []).push(p); }); });
+  var w = Math.max(250, Math.ceil(12.5*rkLargEm(cols2, P) + 10*(cols2.length+1) + 28));
+  return '<div class="rk-uns" style="--ubw:'+w+'px'+(k ? ';column-count:'+k : '')+'">'+Object.keys(uns).map(function(u){ var l = rkOrdena(uns[u].slice(), function(p){ return p.uni[u]; });
+    return '<div class="rk-ub" style="--gc:'+rkGc(cols2, l)+'"><div class="rk-ut">'+rgxEsc(u)+'<span>'+l.length+'</span></div>'+rkCab(cols2)+
+      l.map(function(p, i){ return rkLinha(p, i, cols2, p.uni[u]); }).join('')+'</div>'; }).join('')+'</div>';
+}
+function rkTela(){ var pn = document.querySelector('#rk-ov .rk-pn'); return !!(pn && document.fullscreenElement === pn); }
+/* Modo tela: tudo tem que caber. Testa de 1 a 6 colunas e fica com a que deixa a letra maior. */
+function rkEncaixa(P){
+  var cx = document.querySelector('#rk-ov .rk-corpo'), pl = cx.querySelector('.rk-palco');
+  pl.style.transform = ''; pl.style.width = '';
+  if(!rkTela()){ pl.innerHTML = rkHtml(P, 0); return; }
+  var W = cx.clientWidth - 48, H = cx.clientHeight - 36, cols = RK.aba==='geral' ? RK.colG : RK.colU;
+  if(W < 100 || H < 100){ pl.innerHTML = rkHtml(P, 1); return; }
+  var MIN = 17*rkLargEm(cols, P) + 14*(cols.length+1) + 32, melhor = null;
+  for(var k = 1; k <= 6; k++){ var colW = (W - (k-1)*16)/k; if(k > 1 && colW < MIN*.45) break;
+    pl.innerHTML = rkHtml(P, k); pl.style.width = W+'px'; var h = pl.scrollHeight || 1;
+    var e = Math.min(1.5, H/h, colW/MIN); if(!melhor || e > melhor.e + .001) melhor = {k:k, e:e}; }
+  pl.innerHTML = rkHtml(P, melhor.k); pl.style.width = (W/melhor.e)+'px'; pl.style.transform = 'scale('+melhor.e+')';
+}
 function rkDesenha(){
-  var P = rkPessoas(), cx = document.querySelector('#rk-ov .rk-corpo');
+  var P = rkPessoas(), pl = document.querySelector('#rk-ov .rk-palco');
   var MS = (typeof MONTHS !== 'undefined' ? MONTHS : []);
   document.querySelector('#rk-ov .rk-per').textContent = (RGX.per==='m' ? String(MS[new Date().getMonth()]||'Mês') : 'Hoje')+' · todas as unidades';
-  if(!P.length){ cx.innerHTML = '<div class="rk-vazio">Nenhum lançamento no período.</div>'; return; }
-  if(RK.aba === 'geral'){
-    var gtc = '34px minmax(0,1.6fr)'+RK.colG.map(function(c){ return ' '+RK_COLS[c][1]; }).join('');
-    cx.innerHTML = '<div class="rk-r rk-h" style="grid-template-columns:'+gtc+'"><span>#</span><span>Nome</span>'+RK.colG.map(function(c){ return '<span class="'+(c==='un'?'':'d')+'">'+RK_COLS[c][0]+'</span>'; }).join('')+'</div>'+
-      rkOrdena(P, function(p){ return p; }).map(function(p, i){ return '<div class="rk-r" style="grid-template-columns:'+gtc+'"><span class="ps p'+(i<3?i+1:0)+'">'+(i+1)+'</span><span class="rn">'+rgxEsc(p.n)+'</span>'+
-        RK.colG.map(function(c){ return rkCel(c, rkVal(p,c)); }).join('')+'</div>'; }).join('');
-  } else {
-    var uns = {}; P.forEach(function(p){ Object.keys(p.uni).forEach(function(u){ (uns[u] = uns[u] || []).push(p); }); });
-    cx.innerHTML = '<div class="rk-uns">'+Object.keys(uns).map(function(u){ var l = rkOrdena(uns[u].slice(), function(p){ return p.uni[u]; });
-      return '<div class="rk-ub"><div class="rk-ut">'+rgxEsc(u)+'<span>'+l.length+'</span></div>'+l.map(function(p, i){ var x = p.uni[u];
-        return '<div class="rk-ul"><span class="ps p'+(i<3?i+1:0)+'">'+(i+1)+'</span><span class="rn">'+rgxEsc(p.n)+'</span>'+
-          RK.colU.map(function(c){ var v = rkVal(p,c,x); return '<span class="kv"><b>'+(c==='cv'?v+'%':rgxN(v))+'</b><small>'+RK_COLS[c][0].toLowerCase()+'</small></span>'; }).join('')+'</div>'; }).join('')+'</div>'; }).join('')+'</div>';
-  }
+  if(!P.length){ pl.style.transform = ''; pl.style.width = ''; pl.innerHTML = '<div class="rk-vazio">Nenhum lançamento no período.</div>'; return; }
+  rkEncaixa(P);
 }
 function rkMenu(){ var g = RK.aba==='geral', l = g ? RK.colG : RK.colU, ord = g ? RK_ORDEM_G : RK_ORDEM_U;
   document.getElementById('rk-n').textContent = l.length;
@@ -2717,13 +2774,13 @@ function rkFechar(){ if(document.fullscreenElement) document.exitFullscreen(); d
 function rkMonta(){
   document.body.insertAdjacentHTML('beforeend','<div id="rk-ov"><div class="rk-pn">'+
    '<div class="rk-top"><span class="ico"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/></svg></span>'+
-   '<div><b>Rank</b><small class="rk-per"></small></div>'+
+   '<div><b>Rank</b><small class="rk-per"></small></div><img class="rk-logo" src="/static/logo.png" alt="Connecting">'+
    '<div class="rk-abas"><span class="ind"></span><button type="button" data-a="geral">Rank geral</button><button type="button" data-a="uni">Por unidade</button></div>'+
    '<button type="button" class="rk-tv"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Modo tela</span></button>'+
    '<button type="button" class="rk-x" title="Fechar (Esc)">✕</button></div>'+
    '<div class="rk-fil"><div class="rk-dd" id="rk-dd"><button type="button" class="rk-dd-bt" id="rk-dd-bt">Colunas <span class="n" id="rk-n">0</span> ▾</button><div class="rk-dd-m" id="rk-dd-m"></div></div>'+
    '<span class="rk-dica">escolha quais colunas aparecem nesta aba</span></div>'+
-   '<div class="rk-corpo"></div></div></div>');
+   '<div class="rk-corpo"><div class="rk-palco"></div></div></div></div>');
   var ov = document.getElementById('rk-ov'), dd = document.getElementById('rk-dd');
   ov.addEventListener('click', function(e){
     if(e.target.id === 'rk-ov' || e.target.closest('.rk-x')){ rkFechar(); return; }
@@ -2741,7 +2798,8 @@ function rkMonta(){
   document.getElementById('rk-dd-m').addEventListener('click', function(e){ var b = e.target.closest('[data-x]'); if(!b) return; e.stopPropagation();
     var g = RK.aba==='geral', novo = b.getAttribute('data-x')==='todas' ? (g?RK_ORDEM_G:RK_ORDEM_U).slice() : (g?['un','ld','ag','cp','cv']:['ag']);
     if(g) RK.colG = novo; else RK.colU = novo; try{ localStorage.setItem('rgxRankCols', JSON.stringify({g:RK.colG, u:RK.colU})); }catch(x){} rkMenu(); rkRefaz(1); });
-  document.addEventListener('fullscreenchange', function(){ var s = ov.querySelector('.rk-tv span'); if(s) s.textContent = (document.fullscreenElement === ov.querySelector('.rk-pn')) ? 'Sair da tela cheia' : 'Modo tela'; setTimeout(rkAbaInd, 60); });
+  document.addEventListener('fullscreenchange', function(){ var s = ov.querySelector('.rk-tv span'); if(s) s.textContent = (document.fullscreenElement === ov.querySelector('.rk-pn')) ? 'Sair da tela cheia' : 'Modo tela'; setTimeout(function(){ rkAbaInd(); if(ov.classList.contains('on')) rkDesenha(); }, 80); });
+  window.addEventListener('resize', function(){ clearTimeout(window._rkT); window._rkT = setTimeout(function(){ if(rkTela()) rkDesenha(); }, 150); });
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !document.fullscreenElement) rkFechar(); });
 }
 
