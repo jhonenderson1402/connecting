@@ -814,7 +814,9 @@ body.tema-claro .lcv .trk{background:#E6E8EC}
 .uk .h .n{flex:1;min-width:0;font-size:13px;font-weight:750;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .uk .mais{flex:none;border:0;background:rgba(127,127,127,.16);color:var(--s);border-radius:20px;padding:1px 8px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
 .uk .subs{display:none;flex-direction:column;gap:3px;margin-top:8px}.uk.aberto .subs{display:flex}
-.uk .s{display:flex;gap:6px;font-size:12px;color:var(--s)}.uk .s span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.uk .s b{color:var(--t)}
+.uk .s{display:flex;gap:6px;font-size:12px;color:var(--s)}.uk .s span,.uk .s .sn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.uk .s b{color:var(--t)}
+.lnm a.tx,.uk a.n,.uk a.sn{text-decoration:none;cursor:pointer}.lnm a.tx{color:var(--t)}.uk .s .sn{color:var(--s)}
+#rgx a.tx:hover,#rgx a.n:hover,#rgx a.sn:hover{color:var(--ourotx);text-decoration:underline;text-underline-offset:3px}
 .uk .v{display:flex;align-items:baseline;gap:5px;margin-top:auto;padding-top:8px}
 .uk .v b{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1}.uk .v span{font-size:12px;color:var(--s)}
 .uk .br{height:5px;border-radius:5px;background:rgba(127,127,127,.18);margin-top:8px;overflow:hidden}
@@ -2614,10 +2616,14 @@ function ucConv(c, a){ var v = a>0 ? Math.round(c/a*100) : 0, cl = v>=50 ? 'ok' 
   return '<span class="lcv"><span class="trk"><i class="'+cl+'" style="width:'+Math.min(100,v)+'%"></i></span><em class="'+cl+'">'+v+'%</em></span>'; }
 function ucNomeSub(s, pai){ var n = s.nome.replace(new RegExp('^'+pai.nome.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*-?\\s*','i'),'');
   return (n||s.nome).toLowerCase().replace(/(^|\s)\S/g, function(c){ return c.toUpperCase(); }); }
+  /* link para a tela da unidade, só se a pessoa pode abrir (a lista vem do menu escondido do base) */
+function ucLink(nm){ if(!UC.links){ UC.links = {}; [].forEach.call(document.querySelectorAll('#unit-links a'), function(a){ UC.links[a.getAttribute('href')] = 1; }); }
+  var h = '/unit/' + encodeURIComponent(nm); return UC.links[h] ? h : null; }
+function ucNome(u, txt, cls){ var h = ucLink(u.nome); return h ? '<a class="'+cls+'" href="'+h+'" title="Abrir '+rgxEsc(u.nome)+'">'+txt+'</a>' : '<span class="'+cls+'">'+txt+'</span>'; }
 function ucLinha(u, pai, nSub){ var ok = u.meta>0 && u.ag>=u.meta;
   return '<div class="lr'+(pai?' sub':'')+'" title="'+rgxEsc(u.nome)+'"><span class="lnm">'+
    (nSub ? '<button type="button" class="rgx-tg" title="Abrir / minimizar sub-unidades">'+RGX_SETA+'</button>' : (pai ? '<i class="ram"></i>' : '<span class="ph"></span>'))+
-   '<span class="tx">'+rgxEsc(pai ? ucNomeSub(u,pai) : u.nome)+'</span>'+(nSub ? '<span class="qs">+'+nSub+'</span>' : '')+(ok ? '<span class="selo">META ✓</span>' : '')+'</span>'+
+     ucNome(u, rgxEsc(pai ? ucNomeSub(u,pai) : u.nome), 'tx')+(nSub ? '<span class="qs">+'+nSub+'</span>' : '')+(ok ? '<span class="selo">META ✓</span>' : '')+'</span>'+
    '<span class="num">'+rgxN(u.ld)+'</span><span class="num f">'+rgxN(u.ag)+'</span><span class="num">'+rgxN(u.cp)+'</span>'+ucConv(u.cp, u.ag)+'</div>'; }
 function rgxUnidades(){
   if(!RGX.d) return;
@@ -2630,9 +2636,9 @@ function rgxUnidades(){
       ucLinha(g.u, null, g.subs.length)+g.subs.map(function(s){ return ucLinha(s, g.u); }).join('')+'</div>'; }).join('')+'</div>'+
    '<div class="lr lf"><span>Total</span><span class="num">'+rgxN(tL)+'</span><span class="num f">'+rgxN(tA)+'</span><span class="num">'+rgxN(tC)+'</span>'+ucConv(tC,tA)+'</div></div>';
   document.getElementById('uc-cards').innerHTML = '<div class="ukg">'+X.topo.map(function(g, i){ var u = g.u, ok = u.meta>0 && u.ag>=u.meta, pc = u.meta>0 ? Math.min(100, Math.round(u.ag/u.meta*100)) : 0;
-    return '<div class="uk'+(ok?' bat':'')+(UC.abertos[u.k]?' aberto':'')+'" data-g="'+rgxEsc(u.k)+'" style="animation-delay:'+(i*.03)+'s"><div class="h"><span class="n" title="'+rgxEsc(u.nome)+'">'+rgxEsc(u.nome)+'</span>'+
+    return '<div class="uk'+(ok?' bat':'')+(UC.abertos[u.k]?' aberto':'')+'" data-g="'+rgxEsc(u.k)+'" style="animation-delay:'+(i*.03)+'s"><div class="h">'+ucNome(u, rgxEsc(u.nome), 'n')+
       (g.subs.length ? '<button type="button" class="mais">+'+g.subs.length+'</button>' : '')+(ok ? '<span class="selo">META ✓</span>' : '')+'</div>'+
-      (g.subs.length ? '<div class="subs">'+g.subs.map(function(s){ return '<div class="s"><span>↳ '+rgxEsc(ucNomeSub(s,u))+'</span><b>'+rgxN(s.ag)+'</b>'+(s.meta ? '<small>/ '+rgxN(s.meta)+'</small>' : '')+'</div>'; }).join('')+'</div>' : '')+
+      (g.subs.length ? '<div class="subs">'+g.subs.map(function(s){ return '<div class="s">'+ucNome(s, '↳ '+rgxEsc(ucNomeSub(s,u)), 'sn')+'<b>'+rgxN(s.ag)+'</b>'+(s.meta ? '<small>/ '+rgxN(s.meta)+'</small>' : '')+'</div>'; }).join('')+'</div>' : '')+
       '<div class="v"><b>'+rgxN(u.ag)+'</b><span>'+(u.meta ? 'de '+rgxN(u.meta)+' agend.' : 'agend. · sem meta')+'</span></div><div class="br"><i style="width:'+pc+'%"></i></div></div>'; }).join('')+'</div>';
   document.querySelectorAll('#uc-lista .rgx-tg').forEach(function(b){ b.onclick = function(){ var g = b.closest('.lg'), k = g.getAttribute('data-g');
     g.classList.toggle('fechado'); UC.abertos[k] = !g.classList.contains('fechado'); ucSalva(); }; });
