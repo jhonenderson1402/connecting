@@ -192,7 +192,55 @@
     body.tema-claro .cdd-op{ color:#3f3f46; }
     body.tema-claro .cdd-op:hover, body.tema-claro .cdd-op.foco{ background:#f1f1ee; }
     body.tema-claro .cdd-op.tem{ background:#fdf6e3; color:#a16207; }
-    body.tema-claro .cdd-op.sel{ font-weight:700; }
+        body.tema-claro .cdd-op.sel{ font-weight:700; }
+
+    /* ══════════ Etapa 2: sem menu lateral fixo — barra no topo + menu que abre por cima ══════════
+       O menu lateral continua existindo (mesmos links, permissões e contadores), mas agora
+       fica escondido e abre pelo botão "Menu" da barra do topo. O conteúdo usa a largura toda. */
+    .app-wrapper{ flex-direction:column !important; }
+    .main-content{ margin-left:0 !important; }
+    .mobile-header{ display:none !important; }
+    .sidebar{ width:280px !important; transform:translateX(-105%) !important; transition:transform .3s cubic-bezier(.2,.8,.2,1) !important;
+              box-shadow:0 0 60px rgba(0,0,0,.6); z-index:300 !important; }
+    .sidebar.open{ transform:none !important; }
+    .sidebar-overlay{ z-index:299 !important; backdrop-filter:blur(3px); }
+    .rgx-top{ display:none !important; }          /* o Resumo Geral usa a barra nova */
+
+    .topo-sis{ position:sticky; top:0; z-index:90; display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+               gap:14px; height:66px; padding:0 22px; background:rgba(20,22,27,.88); backdrop-filter:blur(10px);
+               border-bottom:1px solid rgba(255,255,255,.07); }
+    body.tema-claro .topo-sis{ background:rgba(255,255,255,.92); border-bottom-color:#e8e8e4; }
+    .topo-sis .esq{ display:flex; align-items:center; gap:8px; }
+    .topo-sis .dir{ display:flex; align-items:center; gap:12px; justify-content:flex-end; }
+    .topo-sis .meio img{ height:54px; width:auto; display:block; }
+    .topo-bt{ display:inline-flex; align-items:center; gap:7px; height:36px; padding:0 13px; border-radius:9px; cursor:pointer;
+              border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.04); color:var(--fg);
+              font:600 12.5px Inter,sans-serif; text-decoration:none; transition:border-color .15s, background .15s; }
+    .topo-bt:hover{ border-color:#fbbf24; background:rgba(251,191,36,.08); }
+    .topo-bt svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    body.tema-claro .topo-bt{ border-color:#e2e5ea; background:#fff; }
+    .topo-usr{ text-align:right; line-height:1.25; }
+    .topo-usr b{ display:block; font-size:12.5px; }
+    .topo-usr small{ font-size:9.5px; color:var(--muted-fg); letter-spacing:.1em; text-transform:uppercase; }
+    .topo-sair{ width:34px; height:34px; border-radius:9px; display:grid; place-items:center; color:var(--muted-fg); }
+    .topo-sair:hover{ background:#2a1416; color:#f87171; }
+    body.tema-claro .topo-sair:hover{ background:#fee2e2; color:#dc2626; }
+    .topo-sair svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    /* chave sol / lua */
+    .topo-sw{ position:relative; width:72px; height:34px; border-radius:34px; border:1px solid rgba(255,255,255,.1); cursor:pointer; padding:0 8px;
+              display:flex; align-items:center; justify-content:space-between; background:linear-gradient(180deg,#14161b,#1d2027);
+              box-shadow:inset 0 2px 6px rgba(0,0,0,.6); transition:background .5s, border-color .5s; }
+    body.tema-claro .topo-sw{ background:linear-gradient(180deg,#FFF3CC,#FFE39A); border-color:#F2D27A; box-shadow:inset 0 2px 5px rgba(160,110,0,.25); }
+    .topo-sw .ico{ position:relative; z-index:2; width:17px; height:17px; display:grid; place-items:center; transition:color .4s, transform .5s, opacity .4s; }
+    .topo-sw svg{ width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .topo-sw .sol{ color:#8a7a50; opacity:.7; } .topo-sw .lua{ color:#1A1405; }
+    body.tema-claro .topo-sw .sol{ color:#1A1405; opacity:1; transform:rotate(90deg); } body.tema-claro .topo-sw .lua{ color:#a88a3a; opacity:.7; }
+    .topo-sw .knob{ position:absolute; z-index:1; top:50%; left:calc(100% - 30px); width:26px; height:26px; margin-top:-13px; border-radius:50%;
+                    background:linear-gradient(145deg,#FFD54F,#FFBB00); box-shadow:0 2px 6px rgba(0,0,0,.5); transition:left .5s cubic-bezier(.5,1.6,.4,.8), background .5s; }
+    body.tema-claro .topo-sw .knob{ left:3px; background:linear-gradient(145deg,#fff,#FFF6D8); }
+    ::view-transition-old(root), ::view-transition-new(root){ animation:none; mix-blend-mode:normal; }
+    body.tema-trocando, body.tema-trocando *{ transition:background-color .5s ease, color .5s ease, border-color .5s ease !important; }
+    @media (max-width:768px){ .topo-sis{ padding:0 10px; } .topo-usr{ display:none; } .topo-bt{ padding:0 9px; } .topo-bt span{ display:none; } }
   </style>
   <script>
     /* Numero no formato brasileiro: 17116 vira 17.116.
@@ -484,11 +532,29 @@
       <div class="sidebar-footer">v23.09 — Sistema de Agendamentos JH</div>
     </aside>
 
-    <!-- Mobile header -->
-    <div class="mobile-header">
-      <button class="hamburger" onclick="toggleSidebar()">☰</button>
-      <span class="mobile-title">CONNECTING</span>
-    </div>
+    <!-- Barra do topo (no lugar do menu lateral fixo) -->
+    <header class="topo-sis">
+      <div class="esq">
+        <button type="button" class="topo-bt" onclick="toggleSidebar()" title="Abrir o menu">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button>
+        {% if current_role in ('agendamento', 'all', 'admin', 'ambos', 'personalizado', 'visual') and pode('resumo') %}
+        <a href="/" class="topo-bt" id="topo-inicio" title="Voltar ao Resumo Geral">
+          <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>Início</span></a>
+        {% endif %}
+      </div>
+      <div class="meio">
+        {% if current_role in ('agendamento', 'all', 'admin', 'ambos', 'personalizado', 'visual') and pode('resumo') %}<a href="/">{% endif %}<img src="/static/logo.png" alt="Connecting"/>{% if current_role in ('agendamento', 'all', 'admin', 'ambos', 'personalizado', 'visual') and pode('resumo') %}</a>{% endif %}
+      </div>
+      <div class="dir">
+        {% if current_user %}<div class="topo-usr"><b>{{ current_user }}</b><small>{% if current_role == "agendamento" %}Agendamento{% elif current_role == "confirmacao" %}Confirmação{% elif current_role == "personalizado" %}Personalizado{% elif current_role == "ambos" %}Agend. + Confirm.{% elif current_role == "visual" %}Somente visualização{% else %}Admin{% endif %}</small></div>{% endif %}
+        <button type="button" class="topo-sw" id="topo-sw" title="Modo claro / escuro">
+          <span class="ico sol"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+          <span class="ico lua"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></span>
+          <span class="knob"></span>
+        </button>
+        {% if current_user %}<a href="/logout" class="topo-sair" title="Sair"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></a>{% endif %}
+      </div>
+    </header>
 
     <!-- Mobile overlay -->
     <div class="sidebar-overlay" id="overlay" onclick="toggleSidebar()"></div>
@@ -891,7 +957,33 @@
   var salvo = 'escuro';
   try { salvo = localStorage.getItem(KEY) || 'escuro'; } catch(e) {}
   if(document.body) document.body.classList.toggle('tema-claro', salvo === 'claro');
-  function init(){ montar(); aplicar(salvo); }
+  // a chave sol/lua agora mora na barra do topo, então os botões antigos não são mais criados
+  function init(){ aplicar(salvo); ligaTopo(); }
+  function ligaTopo(){
+    var no = location.pathname === '/' ? document.getElementById('topo-inicio') : null;
+    if(no) no.style.display = 'none';                     // no Resumo Geral o "Início" não faz sentido
+    document.addEventListener('keydown', function(e){
+      if(e.key === 'Escape'){ var sb = document.getElementById('sidebar');
+        if(sb && sb.classList.contains('open')) toggleSidebar(); }
+    });
+    var sw = document.getElementById('topo-sw');
+    if(!sw) return;
+    sw.addEventListener('click', function(){
+      var r = sw.getBoundingClientRect(), x = r.left + r.width/2, y = r.top + r.height/2,
+          raio = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      function troca(){ setTema(document.body.classList.contains('tema-claro') ? 'escuro' : 'claro'); }
+      var calmo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(document.startViewTransition && !calmo){
+        var t = document.startViewTransition(troca);
+        t.ready.then(function(){ document.documentElement.animate(
+          {clipPath:['circle(0px at '+x+'px '+y+'px)', 'circle('+raio+'px at '+x+'px '+y+'px)']},
+          {duration:650, easing:'cubic-bezier(.4,0,.2,1)', pseudoElement:'::view-transition-new(root)'}); }).catch(function(){});
+      } else {
+        document.body.classList.add('tema-trocando'); troca();
+        setTimeout(function(){ document.body.classList.remove('tema-trocando'); }, 550);
+      }
+    });
+  }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
