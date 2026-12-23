@@ -2519,7 +2519,7 @@ function rgxDk(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,
 async function rgxGet(url){ try{ var r = await fetch(url); return r.ok ? await r.json() : null; }catch(e){ return null; } }
 
 /* sub-unidades: aparecem dentro da unidade principal (nome sem acento) */
-var RGX_GRUPOS = { 'PARA':['PARA - BLACK FRIDAY'], 'MANAUS':['MANAUS - BLACK FRIDAY','MANAUS CENTRO'], 'FORTALEZA':['FORTALEZA - BLACK FRIDAY'] };
+var RGX_GRUPOS = { 'PARA':['PARA - BLACK FRIDAY'], 'MANAUS':['MANAUS - BLACK FRIDAY'], 'FORTALEZA':['FORTALEZA - BLACK FRIDAY'] };
 
 /* soma do Hora a Hora: agendamentos (horários + inclusão) e comparecimentos */
 function rgxSomaAppt(lista){
