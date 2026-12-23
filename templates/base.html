@@ -534,10 +534,11 @@
 
     <!-- Barra do topo (no lugar do menu lateral fixo) -->
     <header class="topo-sis">
-      <div class="esq">
+      <div class="esq">        {% if not (current_role in ('agendamento', 'all', 'admin', 'ambos', 'personalizado', 'visual') and pode('resumo')) %}
+        {# quem tem o Resumo Geral navega por ele; o Menu fica só para quem não tem #}
         <button type="button" class="topo-bt" onclick="toggleSidebar()" title="Abrir o menu">
           <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button>
-        {% if current_role in ('agendamento', 'all', 'admin', 'ambos', 'personalizado', 'visual') and pode('resumo') %}
+        {% endif %}        {% if current_role in ('agendamento', 'all', 'admin', 'ambos', 'personalizado', 'visual') and pode('resumo') %}
         <a href="/" class="topo-bt" id="topo-inicio" title="Voltar ao Resumo Geral">
           <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>Início</span></a>
         {% endif %}
