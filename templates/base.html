@@ -192,7 +192,7 @@
     body.tema-claro .cdd-op{ color:#3f3f46; }
     body.tema-claro .cdd-op:hover, body.tema-claro .cdd-op.foco{ background:#f1f1ee; }
     body.tema-claro .cdd-op.tem{ background:#fdf6e3; color:#a16207; }
-        body.tema-claro .cdd-op.sel{ font-weight:700; }
+    body.tema-claro .cdd-op.sel{ font-weight:700; }
 
     /* ══════════ Etapa 2: sem menu lateral fixo — barra no topo + menu que abre por cima ══════════
        O menu lateral continua existindo (mesmos links, permissões e contadores), mas agora
@@ -240,7 +240,7 @@
     body.tema-claro .topo-sw .knob{ left:3px; background:linear-gradient(145deg,#fff,#FFF6D8); }
     ::view-transition-old(root), ::view-transition-new(root){ animation:none; mix-blend-mode:normal; }
     body.tema-trocando, body.tema-trocando *{ transition:background-color .5s ease, color .5s ease, border-color .5s ease !important; }
-    @media (max-width:768px){ .topo-sis{ padding:0 10px; } .topo-usr{ display:none; } .topo-bt{ padding:0 9px; } .topo-bt span{ display:none; } }
+    @media (max-width:768px){ .topo-sis{ padding:0 10px; } .topo-usr{ display:none; } .topo-bt span{ display:none; } }
   </style>
   <script>
     /* Numero no formato brasileiro: 17116 vira 17.116.
@@ -534,11 +534,13 @@
 
     <!-- Barra do topo (no lugar do menu lateral fixo) -->
     <header class="topo-sis">
-      <div class="esq">        {% if not (current_role in ('agendamento', 'all', 'admin', 'ambos', 'personalizado', 'visual') and pode('resumo')) %}
+      <div class="esq">
+        {% if not (current_role in ('agendamento', 'all', 'admin', 'ambos', 'personalizado', 'visual') and pode('resumo')) %}
         {# quem tem o Resumo Geral navega por ele; o Menu fica só para quem não tem #}
         <button type="button" class="topo-bt" onclick="toggleSidebar()" title="Abrir o menu">
           <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button>
-        {% endif %}        {% if current_role in ('agendamento', 'all', 'admin', 'ambos', 'personalizado', 'visual') and pode('resumo') %}
+        {% endif %}
+        {% if current_role in ('agendamento', 'all', 'admin', 'ambos', 'personalizado', 'visual') and pode('resumo') %}
         <a href="/" class="topo-bt" id="topo-inicio" title="Voltar ao Resumo Geral">
           <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>Início</span></a>
         {% endif %}
@@ -923,6 +925,222 @@
       fechaDropdowns();
     }, true);
   </script>
+  {% if request.path.startswith('/unit/') %}
+  <!-- ══════════ Aba de unidades (só no Hora a Hora): passa o mouse na borda esquerda ══════════ -->
+  <style>
+    :root{ --au-f:#1f2229; --au-f2:#181a20; --au-t:#F4F4F5; --au-s:#8B93A3; --au-l:rgba(255,255,255,.08);
+           --au-ic:rgba(255,255,255,.06); --au-ouro:#FFBB00; --au-ourotx:#FFC933; --au-cl:rgba(255,187,0,.12);
+           --au-som:24px 0 60px -16px rgba(0,0,0,.9); }
+    body.tema-claro{ --au-f:#ffffff; --au-f2:#f7f8fa; --au-t:#1E2432; --au-s:#6A7284; --au-l:#E4E7EC;
+           --au-ic:#F1F3F6; --au-ourotx:#8F6A00; --au-cl:#FFF7DB; --au-som:24px 0 60px -20px rgba(30,36,50,.45); }
+    .au-gatilho{ position:fixed; left:0; top:66px; bottom:0; width:14px; z-index:80; }
+    .au-ling{ position:fixed; left:0; top:50%; z-index:81; transform:translateY(-50%); display:flex; flex-direction:column;
+              align-items:center; gap:10px; width:30px; padding:14px 0 12px; border-radius:0 14px 14px 0; cursor:pointer;
+              background:linear-gradient(180deg,#FFD54F,#FFBB00); color:#1A1405;
+              box-shadow:4px 0 16px -4px rgba(255,187,0,.6), inset -1px 0 0 rgba(255,255,255,.4);
+              transition:transform .3s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+    .au-ling svg{ width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+    .au-ling span{ writing-mode:vertical-rl; transform:rotate(180deg); font:850 10.5px Inter,sans-serif; letter-spacing:.16em; }
+    .au-ling i{ width:6px; height:6px; border-radius:50%; background:#1A1405; opacity:.55; animation:auPisca 2.2s ease-in-out infinite; }
+    @keyframes auPisca{ 50%{ opacity:.15 } }
+    .au-ling:hover{ transform:translateY(-50%) translateX(3px); }
+    body.au-on .au-ling{ opacity:0; transform:translateY(-50%) translateX(-30px); }
+    .au-veu{ position:fixed; inset:0; z-index:82; background:rgba(14,16,20,.28); backdrop-filter:blur(2px);
+             opacity:0; pointer-events:none; transition:opacity .3s; }
+    body.au-on .au-veu{ opacity:1; pointer-events:auto; }
+    .au-gav{ position:fixed; left:12px; top:78px; bottom:12px; width:350px; z-index:83; display:flex; flex-direction:column; overflow:hidden;
+             background:linear-gradient(180deg,var(--au-f),var(--au-f2)); border:1px solid var(--au-l); border-radius:18px;
+             box-shadow:var(--au-som); color:var(--au-t); font-family:Inter,sans-serif;
+             transform:translateX(calc(-100% - 24px)); transition:transform .38s cubic-bezier(.2,.9,.25,1); }
+    body.au-on .au-gav{ transform:none; }
+    .au-gav *{ box-sizing:border-box; }
+    .au-cab{ position:relative; padding:18px 18px 14px; overflow:hidden; }
+    .au-cab::before{ content:''; position:absolute; right:-60px; top:-70px; width:200px; height:200px; border-radius:50%;
+                     background:radial-gradient(circle,rgba(255,187,0,.22),transparent 65%); pointer-events:none; }
+    .au-tit{ position:relative; display:flex; align-items:center; gap:11px; }
+    .au-tit .ic{ width:38px; height:38px; border-radius:11px; display:grid; place-items:center; color:#1A1405;
+                 background:linear-gradient(145deg,#FFDD70,#FFBB00); box-shadow:0 6px 14px -6px rgba(255,187,0,.8); }
+    .au-tit .ic svg{ width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .au-tit b{ display:block; font-size:16px; font-weight:800; } .au-tit small{ font-size:11.5px; color:var(--au-s); }
+    .au-busca{ position:relative; margin-top:14px; }
+    .au-busca svg{ position:absolute; left:11px; top:50%; width:15px; height:15px; margin-top:-7.5px; fill:none; stroke:var(--au-s); stroke-width:2; stroke-linecap:round; }
+    .au-busca input{ width:100%; height:38px; border-radius:11px; border:1px solid var(--au-l); background:var(--au-ic);
+                     padding:0 12px 0 33px; font:inherit; font-size:13px; color:var(--au-t); outline:none;
+                     transition:border-color .2s, box-shadow .2s; }
+    .au-busca input::placeholder{ color:var(--au-s); }
+    .au-busca input:focus{ border-color:var(--au-ouro); box-shadow:0 0 0 3px rgba(255,187,0,.18); }
+    .au-rot{ display:flex; justify-content:space-between; padding:0 20px 6px; font-size:9.5px; font-weight:800;
+             letter-spacing:.1em; color:var(--au-s); text-transform:uppercase; }
+    .au-lista{ flex:1; overflow:auto; padding:2px 10px 10px; }
+    .au-lista::-webkit-scrollbar{ width:8px; }
+    .au-lista::-webkit-scrollbar-thumb{ background:rgba(127,127,127,.3); border-radius:8px; border:2px solid transparent; background-clip:padding-box; }
+    .au-un{ position:relative; display:flex; align-items:center; gap:11px; padding:9px 10px; border-radius:12px; cursor:pointer;
+            text-decoration:none; color:var(--au-t); transition:background .15s, transform .2s cubic-bezier(.2,.8,.2,1);
+            animation:auEntra .35s cubic-bezier(.2,.8,.2,1) backwards; }
+    @keyframes auEntra{ from{ opacity:0; transform:translateX(-14px) } }
+    .au-un:hover, .au-un.foco{ background:var(--au-ic); transform:translateX(3px); }
+    .au-un .uf{ flex:none; width:34px; height:34px; border-radius:10px; display:grid; place-items:center; font-size:11px;
+                font-weight:850; letter-spacing:.03em; background:var(--au-ic); color:var(--au-s); border:1px solid var(--au-l); }
+    .au-un .nm{ flex:1; min-width:0; display:flex; align-items:center; font-size:13.5px; font-weight:750; }
+    .au-un .nm .tx{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .au-un .vl{ flex:none; text-align:right; font-size:15px; font-weight:850; font-variant-numeric:tabular-nums; }
+    .au-un .vl small{ display:block; font-size:9.5px; font-weight:700; color:var(--au-s); letter-spacing:.04em; }
+    .au-un .vai{ flex:none; width:20px; color:var(--au-s); opacity:0; transform:translateX(-4px); transition:all .2s; }
+    .au-un .vai svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+    .au-un:hover .vai, .au-un.foco .vai, .au-un.sel .vai{ opacity:1; transform:none; color:var(--au-ourotx); }
+    .au-un.sel{ background:var(--au-cl); }
+    .au-un.sel::before{ content:''; position:absolute; left:-10px; top:10px; bottom:10px; width:4px; border-radius:0 4px 4px 0; background:var(--au-ouro); }
+    .au-un.sel .uf{ background:linear-gradient(145deg,#FFDD70,#FFBB00); color:#1A1405; border-color:transparent; }
+    .au-aqui{ flex:none; margin-left:6px; font-size:9px; font-weight:850; letter-spacing:.06em; color:#1A1405;
+              background:var(--au-ouro); border-radius:5px; padding:1px 5px; }
+    .au-mais{ flex:none; margin-left:6px; border:1px solid var(--au-l); background:var(--au-ic); color:var(--au-s); cursor:pointer;
+              font:800 10.5px Inter,sans-serif; border-radius:20px; padding:1px 8px; transition:all .15s; }
+    .au-mais:hover{ color:var(--au-ourotx); border-color:var(--au-ouro); }
+    .au-mais.on{ background:var(--au-cl); color:var(--au-ourotx); border-color:transparent; }
+    .au-un.sub{ margin-left:22px; padding:7px 10px; }
+    .au-un.sub::after{ content:''; position:absolute; left:-12px; top:-6px; width:10px; height:24px;
+                       border-left:1.5px solid var(--au-l); border-bottom:1.5px solid var(--au-l); border-radius:0 0 0 7px; }
+    .au-un.sub .uf{ width:28px; height:28px; font-size:9.5px; border-radius:8px; }
+    .au-un.sub .nm{ font-size:12.5px; font-weight:650; color:var(--au-s); }
+    .au-vazio{ padding:28px 10px; text-align:center; font-size:12.5px; color:var(--au-s); }
+    .au-rod{ display:flex; align-items:center; justify-content:space-between; padding:10px 18px; border-top:1px solid var(--au-l);
+             font-size:11px; color:var(--au-s); }
+    .au-rod kbd{ font:700 10px Inter,sans-serif; border:1px solid var(--au-l); border-bottom-width:2px; border-radius:5px;
+                 padding:1px 5px; background:var(--au-ic); color:var(--au-t); }
+    @media (prefers-reduced-motion:reduce){ .au-gav,.au-un,.au-ling{ transition:none; animation:none; } }
+  </style>
+  <script>
+  /* Aba de unidades do Hora a Hora. A lista vem do menu escondido (#unit-links),
+     que o base.html já monta só com as unidades que a pessoa pode abrir.
+     Os agendamentos de hoje vêm do /api/agendamentos_dia, o mesmo do Resumo. */
+  (function(){
+    var UF = {'PARA':'PA','MANAUS':'AM','MANOA':'AM','MANAUS CENTRO':'AM','SAO LUIS':'MA','SAO LUIZ':'MA',
+              'FORTALEZA':'CE','MARACANAU':'CE','RONDONIA':'RO','SALVADOR':'BA'};
+    var GRUPOS = {'PARA':['PARA - BLACK FRIDAY'], 'MANAUS':['MANAUS - BLACK FRIDAY'], 'FORTALEZA':['FORTALEZA - BLACK FRIDAY']};
+    var PREDIO = '<svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M10 21v-5h4v5"/></svg>';
+    var SETA = '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
+    function semAc(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase(); }
+    function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function hoje(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+    var atual = ''; try{ atual = decodeURIComponent(location.pathname.replace(/^\/unit\//,'')); }catch(e){}
+    var abertos = {}, foco = -1, tAbre = null, tFecha = null, totais = {}, pegouEm = 0;
+    try{ abertos = JSON.parse(localStorage.getItem('auAbertos') || '{}'); }catch(e){}
+
+    function unidades(){
+      // [{nome, href, k, sub, pai}] na ordem do menu, sub-unidade logo abaixo da principal
+      var lista = [].map.call(document.querySelectorAll('#unit-links a'), function(a){
+        return { nome:(a.textContent||'').trim(), href:a.getAttribute('href'), k:semAc(a.textContent) };
+      });
+      var porK = {}; lista.forEach(function(u){ porK[u.k] = u; });
+      var dentro = {};
+      Object.keys(GRUPOS).forEach(function(g){ if(porK[g]) GRUPOS[g].forEach(function(s){ if(porK[s]) dentro[s] = g; }); });
+      var out = [];
+      lista.forEach(function(u){
+        if(dentro[u.k]) return;
+        var subs = (GRUPOS[u.k] || []).filter(function(s){ return porK[s] && dentro[s] === u.k; }).map(function(s){ return porK[s]; });
+        out.push({ nome:u.nome, href:u.href, k:u.k, sub:false, nSub:subs.length });
+        subs.forEach(function(s){ out.push({ nome:s.nome, href:s.href, k:s.k, sub:true, pai:u.k }); });
+      });
+      return out;
+    }
+
+    function monta(){
+      if(document.getElementById('au-gav')) return true;
+      if(!document.querySelector('#unit-links a')) return false;
+      document.body.insertAdjacentHTML('beforeend',
+        '<div class="au-gatilho" id="au-gat"></div>' +
+        '<div class="au-ling" id="au-ling" title="Trocar de unidade">' + PREDIO + '<span>UNIDADES</span><i></i></div>' +
+        '<div class="au-veu" id="au-veu"></div>' +
+        '<aside class="au-gav" id="au-gav">' +
+          '<div class="au-cab"><div class="au-tit"><span class="ic">' + PREDIO + '</span><div><b>Unidades</b><small>clique para abrir o Hora a Hora</small></div></div>' +
+          '<div class="au-busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+          '<input id="au-q" placeholder="Buscar unidade" autocomplete="off" spellcheck="false"></div></div>' +
+          '<div class="au-rot"><span>Unidade</span><span>Agend. hoje</span></div>' +
+          '<div class="au-lista" id="au-lista"></div>' +
+          '<div class="au-rod"><span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> navegar &middot; <kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> fecha</span></div>' +
+        '</aside>');
+      var gav = document.getElementById('au-gav'), q = document.getElementById('au-q');
+      function querAbrir(){ clearTimeout(tFecha); clearTimeout(tAbre); tAbre = setTimeout(abre, 120); }
+      document.getElementById('au-gat').addEventListener('mouseenter', querAbrir);
+      document.getElementById('au-gat').addEventListener('mouseleave', function(){ clearTimeout(tAbre); });
+      document.getElementById('au-ling').addEventListener('mouseenter', querAbrir);
+      document.getElementById('au-ling').addEventListener('click', abre);
+      document.getElementById('au-veu').addEventListener('click', fecha);
+      gav.addEventListener('mouseenter', function(){ clearTimeout(tFecha); });
+      gav.addEventListener('mouseleave', function(){
+        if(document.activeElement === q && q.value) return;   // está buscando: não some
+        tFecha = setTimeout(fecha, 400);
+      });
+      gav.addEventListener('click', function(e){
+        var m = e.target.closest('.au-mais');
+        if(m){ e.preventDefault(); e.stopPropagation(); abertos[m.dataset.k] = !abertos[m.dataset.k];
+               try{ localStorage.setItem('auAbertos', JSON.stringify(abertos)); }catch(x){} desenha(false); }
+      });
+      q.addEventListener('input', function(){ foco = 0; desenha(false); });
+      q.addEventListener('keydown', function(e){
+        var itens = document.querySelectorAll('#au-lista .au-un');
+        if(e.key === 'ArrowDown'){ e.preventDefault(); foco = Math.min(itens.length - 1, foco + 1); desenha(false); }
+        else if(e.key === 'ArrowUp'){ e.preventDefault(); foco = Math.max(0, foco - 1); desenha(false); }
+        else if(e.key === 'Enter'){ var a = itens[Math.max(0, foco)]; if(a) location.href = a.getAttribute('href'); }
+      });
+      document.addEventListener('keydown', function(e){ if(e.key === 'Escape') fecha(); });
+      return true;
+    }
+
+    function desenha(animar){
+      var q = document.getElementById('au-q'), caixa = document.getElementById('au-lista');
+      if(!q || !caixa) return;
+      var t = semAc(q.value), vis = [];
+      unidades().forEach(function(u){
+        var casa = !t || u.k.indexOf(t) >= 0;
+        if(u.sub){ if(t ? casa : abertos[u.pai]) vis.push(u); }
+        else if(casa) vis.push(u);
+      });
+      if(!vis.length){ caixa.innerHTML = '<div class="au-vazio">Nenhuma unidade com &ldquo;' + esc(q.value) + '&rdquo;</div>'; return; }
+      var atualK = semAc(atual);
+      caixa.innerHTML = vis.map(function(u, i){
+        var sel = u.k === atualK;
+        var nome = u.sub ? u.nome.replace(/^.*?-\s*/, '').toLowerCase().replace(/(^|\s)\S/g, function(c){ return c.toUpperCase(); }) : u.nome;
+        var uf = u.sub ? 'BF' : (UF[u.k] || '—');
+        var n = Number(totais[u.k]) || 0;
+        return '<a class="au-un' + (u.sub ? ' sub' : '') + (sel ? ' sel' : '') + (i === foco ? ' foco' : '') + '" href="' + esc(u.href) + '"' +
+               ' style="animation-delay:' + (animar ? i * .025 : 0) + 's">' +
+               '<span class="uf">' + uf + '</span>' +
+               '<span class="nm"><span class="tx">' + esc(nome) + '</span>' + (sel ? '<span class="au-aqui">AQUI</span>' : '') +
+               (u.nSub && !t ? '<button type="button" class="au-mais' + (abertos[u.k] ? ' on' : '') + '" data-k="' + esc(u.k) + '" title="Mostrar / esconder sub-unidades">' +
+                 (abertos[u.k] ? '&minus;' : '+') + u.nSub + '</button>' : '') + '</span>' +
+               '<span class="vl">' + n + '<small>AGEND.</small></span><span class="vai">' + SETA + '</span></a>';
+      }).join('');
+    }
+
+    function contaHoje(){
+      if(Date.now() - pegouEm < 60000) return;
+      pegouEm = Date.now();
+      fetch('/api/agendamentos_dia?date=' + hoje()).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+        if(!d) return;
+        totais = {};
+        (d.unidades || []).forEach(function(u){ totais[semAc(u.unidade)] = u.total || 0; });
+        if(document.body.classList.contains('au-on')) desenha(false);
+      }).catch(function(){});
+    }
+
+    function abre(){
+      clearTimeout(tFecha);
+      if(!monta() || document.body.classList.contains('au-on')) return;
+      var q = document.getElementById('au-q'); q.value = ''; foco = -1;
+      desenha(true); contaHoje();
+      document.body.classList.add('au-on');
+    }
+    function fecha(){
+      document.body.classList.remove('au-on');
+      var q = document.getElementById('au-q'); if(q) q.blur();
+    }
+    // A lista de unidades chega depois do /api/constants: tenta montar até ela existir.
+    var tent = 0;
+    (function espera(){ if(monta() || ++tent > 40) return; setTimeout(espera, 300); })();
+  })();
+  </script>
+  {% endif %}
   {% block scripts %}{% endblock %}
   <script>
 /* ── Tema claro / escuro ── */
