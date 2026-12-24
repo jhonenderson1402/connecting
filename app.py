@@ -1087,6 +1087,8 @@ def api_constants():
     # aparecer dentro de PARA, MANAUS e companhia.
     _dias = _dias_agend()
     return jsonify({'units': _units(),
+                    # units_telas -> o que as telas de relatorio enxergam: tudo
+                    'units_telas': _todas_unidades(),
                     'units_resumo': [u for u in _units_resumo()
                                      if not _eh_agend_dia(u, _dias)],
                     'months': MONTHS, 'time_slots': TIME_SLOTS})
@@ -1570,7 +1572,8 @@ def unidades_page():
 @app.route('/api/unidades', methods=['GET'])
 @login_required
 def api_list_unidades():
-    livres = set(_units())
+    # so leitura da lista: nao abre o Hora a Hora de ninguem
+    livres = set(_todas_unidades())
     return jsonify([u for u in db.get_unidades() if u.get('nome') in livres])
 @app.route('/api/unidades', methods=['POST'])
 @admin_required
@@ -1687,7 +1690,7 @@ def api_list_bairros():
     unidade = request.args.get('unidade')
     if unidade:
         unidade = unquote(unidade)
-        if not _valid_unit(unidade):
+        if unidade not in _todas_unidades():
             return _err(f'Unidade inválida: {unidade}')
     return jsonify(db.get_bairros(unidade))
 @app.route('/api/bairros/mapa', methods=['GET'])
@@ -2169,7 +2172,8 @@ def api_acomp_tmk():
         except (TypeError, ValueError):
             return _err('Dia invalido.')
 
-    validas = set(_units())
+    # tela marcada = ve tudo: o recorte por unidade vale so para o Hora a Hora
+    validas = set(_todas_unidades())
     lead_keys = _lead_keys()
     pessoas = {}
 
