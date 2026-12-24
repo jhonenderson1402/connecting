@@ -587,7 +587,17 @@
       window.__unitsResumo = data.units_resumo || data.units;
       MONTHS.push(...data.months);
       TIME_SLOTS.push(...data.time_slots);
+      
       buildUnitLinks();
+      // Telas de relatorio (Acompanhamento, Leads, Fechamento, Faltas...)
+      // enxergam TODAS as unidades: tela marcada = ve tudo. A lista de links
+      // acima ja foi montada so com as unidades que a pessoa pode ABRIR.
+      // O painel (/) e o Hora a Hora (/unit/...) seguem com as listas deles.
+      var _pg = location.pathname;
+      if(data.units_telas && _pg !== '/' && _pg.indexOf('/unit/') !== 0){
+        UNITS.length = 0;
+        UNITS.push(...data.units_telas);
+      }
       if(typeof onConstantsLoaded === 'function') onConstantsLoaded();
     });
 
