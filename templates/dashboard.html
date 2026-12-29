@@ -2537,6 +2537,11 @@ function rgxSomaAppt(lista){
   return t;
 }
 function rgxLeadsDia(dias, alvo){ var n=0; (dias||[]).forEach(function(d){ if(alvo && d.date!==alvo) return; (d.rows||[]).forEach(function(l){ n += Number(l.leads)||0; }); }); return n; }
+/* leads do Leads Recebidos por região (LOCAL), chave sem acento. A lista de regiões
+   sai do mês inteiro; 'alvo' só limita a soma àquele dia. */
+function rgxLeadsReg(dias, alvo){ var m={}; (dias||[]).forEach(function(d){ (d.rows||[]).forEach(function(l){
+  var k = rgxSemAc(l.local).replace('SAO LUIZ','SAO LUIS'); if(!k) return; if(!(k in m)) m[k] = 0;
+  if(alvo && d.date!==alvo) return; m[k] += Number(l.leads)||0; }); }); return m; }
 function rgxAcomp(dias){ var t={ag:0,comp:0}; (dias||[]).forEach(function(d){ (d.rows||[]).forEach(function(l){ t.ag += Number(l.ag)||0; t.comp += Number(l.ex)||0; }); }); return t; }
 
 async function rgxCarrega(){
@@ -2549,7 +2554,7 @@ async function rgxCarrega(){
       on.getMonth() !== mi ? rgxGet('/api/leads_recebidos_mes?ano='+on.getFullYear()+'&mes='+(on.getMonth()+1)) : Promise.resolve(null),
       rgxGet('/api/leads_totais?date='+hoje), rgxGet('/api/agendamentos_dia?date='+hoje), rgxGet('/api/leads_por_tmk?date='+hoje)]);
     var c = rgxSomaAppt(r[0]), p = rgxSomaAppt(r[1]);
-    D = { ap:r[0]||[], lt:r[4]||{}, ad:r[5]||{}, lpt:r[6]||{}, cmp:'vs. ontem',
+    D = { ap:r[0]||[], lt:r[4]||{}, lr:rgxLeadsReg(r[2],hoje), ad:r[5]||{}, lpt:r[6]||{}, cmp:'vs. ontem',
           cur:{L:rgxLeadsDia(r[2],hoje), A:c.ag, C:c.comp}, prev:{L:rgxLeadsDia(r[3]||r[2],ontem), A:p.ag, C:p.comp}, uni:c.uni };
   } else {
     var pm = mi>0 ? mi-1 : 11, pa = mi>0 ? ano : ano-1;
@@ -2560,7 +2565,7 @@ async function rgxCarrega(){
       rgxGet('/api/agendamentos_dia?ano='+ano+'&mes='+(mi+1)), rgxGet('/api/leads_por_tmk?year='+ano+'&month='+(mi+1))]);
     var a1 = rgxAcomp(r2[0]), a0 = rgxAcomp(r2[1]), cu = rgxSomaAppt(r2[4]);
     var MS = (typeof MONTHS !== 'undefined' ? MONTHS : []);
-    D = { ap:r2[4]||[], lt:r2[5]||{}, ad:r2[6]||{}, lpt:r2[7]||{}, cmp:'vs. '+String(MS[pm]||'mês anterior').toLowerCase(),
+    D = { ap:r2[4]||[], lt:r2[5]||{}, lr:rgxLeadsReg(r2[2]), ad:r2[6]||{}, lpt:r2[7]||{}, cmp:'vs. '+String(MS[pm]||'mês anterior').toLowerCase(),
           cur:{L:rgxLeadsDia(r2[2]), A:a1.ag, C:a1.comp}, prev:{L:rgxLeadsDia(r2[3]), A:a0.ag, C:a0.comp}, uni:cu.uni };
   }
   allAppointments = D.ap;
@@ -2631,7 +2636,9 @@ function ucDados(){
   ad.forEach(function(u){ metaDe[u.unidade] = Number(mes ? u.meta_mes : u.meta_dia)||0; });
   var lista = (typeof UNITS !== 'undefined' ? UNITS : []).map(function(nm){
     var x = (D.uni && D.uni[nm]) || {ag:0, comp:0};
-    return {nome:nm, k:rgxSemAc(nm), ld:Number(D.lt[nm])||0, ag:x.ag, cp:x.comp, meta:metaDe[nm]||0};
+    // leads por região, do Leads Recebidos: unidade sem região própria fica null ("—")
+    var kr = rgxSemAc(nm).replace('SAO LUIZ','SAO LUIS'), lr = D.lr || {};
+    return {nome:nm, k:rgxSemAc(nm), ld:(kr in lr) ? lr[kr] : null, ag:x.ag, cp:x.comp, meta:metaDe[nm]||0};
   });
   var porK = {}; lista.forEach(function(u){ porK[u.k] = u; });
   var dentro = {}; Object.keys(RGX_GRUPOS).forEach(function(g){ if(porK[g]) RGX_GRUPOS[g].forEach(function(s){ if(porK[s]) dentro[s] = g; }); });
@@ -2651,11 +2658,11 @@ function ucLinha(u, pai, nSub){ var ok = u.meta>0 && u.ag>=u.meta;
   return '<div class="lr'+(pai?' sub':'')+'" title="'+rgxEsc(u.nome)+'"><span class="lnm">'+
    (nSub ? '<button type="button" class="rgx-tg" title="Abrir / minimizar sub-unidades">'+RGX_SETA+'</button>' : (pai ? '<i class="ram"></i>' : '<span class="ph"></span>'))+
    ucNome(u, rgxEsc(pai ? ucNomeSub(u,pai) : u.nome), 'tx')+(nSub ? '<span class="qs">+'+nSub+'</span>' : '')+(ok ? '<span class="selo">META ✓</span>' : '')+'</span>'+
-   '<span class="num">'+rgxN(u.ld)+'</span><span class="num f">'+rgxN(u.ag)+'</span><span class="num">'+rgxN(u.cp)+'</span>'+ucConv(u.cp, u.ag)+'</div>'; }
+   '<span class="num">'+(u.ld==null ? '<span style="opacity:.45" title="Os leads desta unidade já entram na região">—</span>' : rgxN(u.ld))+'</span><span class="num f">'+rgxN(u.ag)+'</span><span class="num">'+rgxN(u.cp)+'</span>'+ucConv(u.cp, u.ag)+'</div>'; }
 function rgxUnidades(){
   if(!RGX.d) return;
   var X = ucDados(), mes = RGX.per === 'm', tL=0, tA=0, tC=0;
-  X.lista.forEach(function(u){ tL+=u.ld; tA+=u.ag; tC+=u.cp; });
+  X.lista.forEach(function(u){ tL+=(u.ld||0); tA+=u.ag; tC+=u.cp; });
   document.getElementById('uc-sub').textContent = (mes ? 'números do mês' : 'números de hoje')+' · '+X.topo.length+' unidades'+(X.nSub ? ' e '+X.nSub+' sub-unidades' : '');
   document.getElementById('uc-lista').innerHTML = !X.lista.length ? '<div class="vazio">Nenhuma unidade.</div>' :
    '<div class="lt"><div class="lr lh"><span>Unidade</span><span>Leads recebidos</span><span>Agendamentos</span><span>Comparecimentos</span><span>Conversão <small style="text-transform:none;font-weight:500">(comp. ÷ agend.)</small></span></div>'+
