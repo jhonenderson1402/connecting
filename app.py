@@ -4128,6 +4128,234 @@ def api_historico():
         'marcas': db.get_historico_marcas(ano, base),
         'limite': lim,
     })
+# ── Historico de TODAS as telas ──────────────────────────────────────────────
+# As quatro funcoes embrulhadas acima cobrem as planilhas (Hora a Hora,
+# Fechamento, Leads, Inclusoes, Acompanhamento, Comparecimento e Metas). Tudo o
+# mais que grava pelo /api/ (usuarios, funcionarios, confirmacao, unidades,
+# flags, punicoes...) passa por aqui, no fim da requisicao: se deu certo e
+# ninguem registrou nada, registra. Rota nova entra sozinha.
+# Senha, token e o conteudo de indicacoes NUNCA vao para o historico.
+import re as _re_hg
+
+HG_TELAS = [   # prefixo da rota -> nome da tela no filtro "Tela"
+    ('/api/users', 'Usuários'),
+    ('/api/employees', 'Funcionários'),
+    ('/api/confirmacoes', 'Confirmação'),
+    ('/api/unidades', 'Unidades'),
+    ('/api/bairros', 'Bairros'),
+    ('/api/flags', 'Flags'),
+    ('/api/ocorrencias', 'Ocorrências'),
+    ('/api/punicoes_motivos', 'Motivos de Punição'),
+    ('/api/punicoes', 'Punições'),
+    ('/api/fontes', 'Fontes'),
+    ('/api/lead_opcoes', 'Opções de Lead'),
+    ('/api/atendentes', 'Atendentes'),
+    ('/api/siglas', 'Siglas'),
+    ('/api/meu_rd_token', 'Token RD'),
+    ('/api/crm_trocas', 'Trocas CRM'),
+    ('/api/indicacoes', 'Indicações'),
+]
+# ja tem historico proprio (as funcoes embrulhadas) ou nao e tela
+HG_FORA = ('/api/appointments', '/api/leads', '/api/inclusoes', '/api/metas',
+           '/api/acompanhamento', '/api/fechamento', '/api/leads_recebidos',
+           '/api/leads_hxh', '/api/externo', '/api/historico')
+HG_SEGREDO = _re_hg.compile(r'senha|password|token|secret|chave|key', _re_hg.I)
+HG_ROTULO = {'data_str': 'DATA', 'name': 'NOME', 'nome': 'NOME',
+             'username': 'USUÁRIO', 'role': 'PAPEL', 'unit': 'UNIDADE',
+             'obs': 'OBSERVAÇÃO', 'observacao': 'OBSERVAÇÃO',
+             'tv_mostrar': 'TV · MOSTRAR', 'tv_somar': 'TV · SOMAR',
+             'agend_dia': 'AGENDA P/ DIA', 'permissoes': 'PERMISSÕES',
+             'active': 'ATIVO', 'funcao': 'FUNÇÃO', 'password': 'SENHA'}
+
+
+def _hg_casa(p, pre):
+    return p == pre or p.startswith(pre + '/')
+
+
+def _hg_tela(p):
+    for pre, nome in HG_TELAS:
+        if _hg_casa(p, pre):
+            return nome
+    seg = p.split('/')[2] if p.count('/') >= 2 else p
+    return 'Outras telas · ' + seg.replace('_', ' ')
+
+
+def _hg_id(p):
+    m = _re_hg.search(r'/(\d+)(?:/|$)', p)
+    return int(m.group(1)) if m else None
+
+
+def _hg_antes_busca(p, rid):
+    """O registro como estava ANTES de gravar (so onde da para buscar)."""
+    if rid is None:
+        return None
+    if _hg_casa(p, '/api/confirmacoes'):
+        return db.get_confirmacao(rid)
+    lista = None
+    if _hg_casa(p, '/api/users'):
+        lista = db.list_users()
+    elif _hg_casa(p, '/api/employees'):
+        lista = db.get_employees()
+    elif _hg_casa(p, '/api/unidades'):
+        lista = db.get_unidades()
+    elif _hg_casa(p, '/api/atendentes'):
+        lista = db.get_atendentes()
+    if lista is None:
+        return None
+    return next((x for x in lista if isinstance(x, dict) and x.get('id') == rid), None)
+
+
+@app.before_request
+def _hg_antes():
+    try:
+        p = request.path
+        if (request.method not in ('POST', 'PUT', 'DELETE', 'PATCH')
+                or not p.startswith('/api/') or not session.get('username')
+                or any(_hg_casa(p, f) for f in HG_FORA)):
+            return
+        g._hg_antes = _hg_antes_busca(p, _hg_id(p))
+    except Exception as e:
+        print('[historico] antes:', e, flush=True)
+
+
+def _hg_data_ref(p, corpo, antes=None):
+    m = _re_hg.search(r'\d{4}-\d{2}-\d{2}', p)
+    if m:
+        return m.group(0)
+    ds = ''
+    if isinstance(antes, dict):            # a linha da confirmacao ja tem o dia dela
+        ds = antes.get('data_str') or ''
+    if not ds and isinstance(corpo, dict):
+        ds = corpo.get('data_str') or corpo.get('data') or ''
+        if not ds and isinstance(corpo.get('rows'), list) and corpo['rows']:
+            r0 = corpo['rows'][0]
+            ds = r0.get('data_str', '') if isinstance(r0, dict) else ''
+    ds = str(ds or request.args.get('data_str') or '').strip()
+    m = _re_hg.match(r'^(\d{2})/(\d{2})/(\d{4})$', ds)
+    if m:
+        return '%s-%s-%s' % (m.group(3), m.group(2), m.group(1))
+    if _re_hg.match(r'^\d{4}-\d{2}-\d{2}$', ds):
+        return ds
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo('America/Sao_Paulo')).strftime('%Y-%m-%d')
+    except Exception:
+        return datetime.now().strftime('%Y-%m-%d')
+
+
+def _hg_nome(antes, corpo, p, rid):
+    for fonte in (antes, corpo):
+        if isinstance(fonte, dict):
+            for k in ('username', 'nome', 'name', 'cliente', 'tmk'):
+                v = str(fonte.get(k) or '').strip()
+                if v and not HG_SEGREDO.search(k):
+                    return v
+    if _hg_casa(p, '/api/siglas') and request.method == 'DELETE':
+        return unquote(p.rsplit('/', 1)[-1])
+    return ('#%d' % rid) if rid is not None else ''
+
+
+def _hg_plano(v):
+    """Lista de textos vira um texto so ('a, b, c'): fica legivel no
+    historico e a troca de ordem nao conta como mudanca."""
+    if isinstance(v, dict):
+        return {k: _hg_plano(x) for k, x in v.items()}
+    if isinstance(v, list) and all(not isinstance(x, (dict, list)) for x in v):
+        return ', '.join(sorted(str(x) for x in v))
+    return v
+
+
+def _hg_rot(k):
+    return HG_ROTULO.get(k) or HIST_CAMPOS.get(k) or str(k).replace('_', ' ').upper()
+
+
+def _hg_mudancas(p, corpo, antes, linha):
+    met = request.method
+    fim = p.rstrip('/').rsplit('/', 1)[-1]
+    if p.endswith('/password'):
+        return [(linha, 'SENHA', '', '(trocada)')], 'ALTEROU'
+    if _hg_casa(p, '/api/meu_rd_token'):
+        return [('', 'TOKEN DO RD', '', '(apagado)' if met == 'DELETE' else '(trocado)')], 'ALTEROU'
+    if _hg_casa(p, '/api/indicacoes') or _hg_casa(p, '/api/crm_trocas'):
+        res = {'aprovar': 'APROVADO', 'recusar': 'RECUSADO'}.get(fim, fim.upper())
+        return [(linha, 'PEDIDO', '', res)], 'ALTEROU'
+    if p.endswith('/clear_day'):
+        return [('', '(dia limpo)', '', '')], 'LIMPOU'
+    if met == 'DELETE':
+        return [(linha, '(linha removida)', '', '')], 'APAGOU'
+    if not isinstance(corpo, dict):
+        return [(linha, 'GRAVOU', '', '')], 'ALTEROU'
+    if fim == 'bulk' and isinstance(corpo.get('rows'), list):
+        return [('', 'IMPORTOU', '', '%d linha(s)' % len(corpo['rows']))], 'CRIOU'
+    if fim == 'ordem':
+        n = len(corpo.get('ids') or [])
+        return [('', 'ORDEM DAS LINHAS', '', '%d linha(s)' % n)], 'ALTEROU'
+    if fim == 'cores':
+        n = sum(len(x.get('ids') or []) for x in (corpo.get('grupos') or [])
+                if isinstance(x, dict))
+        return [('', 'COR', '', '%d caixa(s)' % n)], 'ALTEROU'
+    if set(corpo.keys()) >= {'de', 'para'} and len(corpo) <= 3:
+        return [(linha, 'NOME', _hist_val(corpo.get('de')), _hist_val(corpo.get('para')))], 'ALTEROU'
+    cria = met == 'POST' and _hg_id(p) is None and not antes
+    mud = []
+    for k, v in corpo.items():
+        if HG_SEGREDO.search(str(k)):
+            mud.append((linha, _hg_rot(k), '', '(oculto)'))
+            continue
+        if isinstance(v, list):
+            mud.append((linha, _hg_rot(k), '', '%d item(ns)' % len(v)))
+            continue
+        de_v = antes.get(k) if isinstance(antes, dict) else None
+        if isinstance(v, dict):
+            pa, pd = {}, {}
+            if isinstance(de_v, dict):
+                _hist_achata(_hg_plano(de_v), (), pa)
+            _hist_achata(_hg_plano(v), (), pd)
+            for cam in list(pa.keys()) + [c for c in pd if c not in pa]:
+                if pa.get(cam, '') != pd.get(cam, ''):
+                    mud.append((linha, _hg_rot(k) + ' · ' + ' · '.join(cam).upper(),
+                                pa.get(cam, ''), pd.get(cam, '')))
+            continue
+        de, para = _hist_val(de_v), _hist_val(v)
+        if isinstance(antes, dict) and de == para:
+            continue                       # nao mudou de verdade
+        mud.append((linha, _hg_rot(k), de, para))
+    return mud, ('CRIOU' if cria else 'ALTEROU')
+
+
+@app.after_request
+def _hg_depois(response):
+    try:
+        p = request.path
+        if (request.method not in ('POST', 'PUT', 'DELETE', 'PATCH')
+                or not p.startswith('/api/') or not (200 <= response.status_code < 300)
+                or not session.get('username') or getattr(g, '_hist_lote', None)
+                or any(_hg_casa(p, f) for f in HG_FORA)):
+            return response
+        corpo = request.get_json(silent=True)
+        sigilo = _hg_casa(p, '/api/indicacoes') or _hg_casa(p, '/api/crm_trocas')
+        if sigilo:
+            corpo = None                   # pode ter dado de saude: so a acao
+        antes = getattr(g, '_hg_antes', None)
+        rid = _hg_id(p)
+        linha = _hg_nome(None if sigilo else antes, corpo, p, rid)
+        mud, acao = _hg_mudancas(p, corpo, antes, linha)
+        if not mud:
+            return response
+        quem = _hist_quem()
+        rota = request.method + ' ' + p
+        lote = _hist_lote()
+        aba = _hg_tela(p)
+        data_ref = _hg_data_ref(p, corpo, None if sigilo else antes)
+        itens = [{'usuario': quem[:120], 'aba': aba[:120], 'data_ref': data_ref[:20],
+                  'linha': str(l)[:200], 'campo': str(c)[:200],
+                  'de': str(de)[:300], 'para': str(pa)[:300], 'rota': rota[:200],
+                  'lote': lote, 'acao': acao, 'resumo_de': '', 'resumo_para': ''}
+                 for l, c, de, pa in mud[:HIST_MAX]]
+        db.registra_historico(itens)
+    except Exception as e:
+        print('[historico] geral:', e, flush=True)
+    return response
 # ── Bootstrap ─────────────────────────────────────────────────────────────────
 # Inicializa o banco assim que o módulo é importado (necessário pro Gunicorn
 # em produção). Em dev, o `python app.py` também passa por aqui antes do run.
