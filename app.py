@@ -514,6 +514,10 @@ def site_institucional():
     # Pagina institucional acessivel mesmo logado (botao HOME)
     return render_template('landing.html')
 
+@app.route('/privacidade-extensao')
+def privacidade_extensao():
+    # Pagina PUBLICA (sem login): e o link da politica na Chrome Web Store
+    return render_template('privacidade_extensao.html')
 @app.route('/google6b296435c4715c91.html')
 def google_site_verification():
     return 'google-site-verification: google6b296435c4715c91.html', 200, {'Content-Type': 'text/html; charset=utf-8'}
