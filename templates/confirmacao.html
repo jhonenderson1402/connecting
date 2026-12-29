@@ -726,6 +726,7 @@
         <div class="filter-group">
           <label class="filter-label">DIA</label>
           <select class="select" id="sel-day" onchange="onDateChange()">
+            <option value="todo">MÊS TODO</option>
             {% for d in range(1, 32) %}
             <option value="{{ d }}">{{ '%02d' % d }}</option>
             {% endfor %}
@@ -1113,10 +1114,25 @@
       document.getElementById('sel-day').value = selectedDay;
     }
   }
+  /* "MÊS TODO" no seletor DIA (valor 'todo'). O que só existe para UM dia
+     (colar, limpar, inclusões, mover linha, relatório do dia) usa o último
+     dia escolhido, guardado em CONF_ULTDIA. */
+  var CONF_ULTDIA = new Date().getDate();
+  function confMesTodo(){
+    var s = document.getElementById('sel-day');
+    return !!s && s.value === 'todo';
+  }
+  function confDia(){
+    var v = document.getElementById('sel-day').value;
+    return v === 'todo' ? CONF_ULTDIA : (parseInt(v, 10) || CONF_ULTDIA);
+  }
+  function avisoUmDia(oque){
+    showToast('Escolha um dia no filtro DIA para ' + oque + '.', 'error');
+  }
   function getDateStr() {
     const mi = parseInt(document.getElementById('sel-month').value);
     const y  = document.getElementById('sel-year').value;
-    const d  = String(document.getElementById('sel-day').value).padStart(2,'0');
+    const d  = String(confDia()).padStart(2,'0');
     const m  = String(mi+1).padStart(2,'0');
     return `${d}/${m}/${y}`;
   }
@@ -1125,6 +1141,8 @@
     return MONTHS[mi];
   }
   function onDateChange() {
+    var _vd = document.getElementById('sel-day').value;
+    if(_vd !== 'todo') CONF_ULTDIA = parseInt(_vd, 10) || CONF_ULTDIA;
     /* A lista de cada funil e feita do dia que esta na tela. Trocando de dia,
        os valores escolhidos podem nem existir mais — entao limpa. */
     FCOL = {};
@@ -1133,6 +1151,7 @@
     loadDay();
   }// ── Carregar dados do dia ──────────────────────────────────────────────────
   async function loadDay() {
+    if(confMesTodo()) return loadMes();
     const dataStr = getDateStr();
     // Mostra os registros do dia. Se há atendente selecionada, filtra só por ela.
     const res = await fetch(`/api/confirmacoes?data_str=${encodeURIComponent(dataStr)}${AT_QS}`);
@@ -1143,6 +1162,25 @@
     marcarDiasComDados();
     carregaIncl();      /* a caixa INCLUSÕES sempre mostra o dia que está na tela */
     carregaEnviadas();  /* o "+" verde das linhas que já foram para Punições */
+  }
+    /* MÊS TODO: todas as linhas desta atendente no mês e no ano escolhidos.
+     A rota pelo mês traz o nome do mês de qualquer ano — por isso o filtro. */
+  async function loadMes() {
+    const y  = parseInt(document.getElementById('sel-year').value);
+    const mm = String(parseInt(document.getElementById('sel-month').value) + 1).padStart(2,'0');
+    const res = await fetch(`/api/confirmacoes?mes=${encodeURIComponent(getMesStr())}${AT_QS}`);
+    if(res.status === 401) { window.location.href='/login'; return; }
+    const lista = res.ok ? await res.json() : [];
+    allConf = lista.filter(r => {
+      const m = (r.data_str||'').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      return m && m[2] === mm && parseInt(m[3]) === y;
+    });
+    window._avMes = Date.now();
+    applyFilter();
+    document.getElementById('btn-clear').style.display = 'none';   /* limpar é de um dia */
+    marcarDiasComDados();
+    if(allConf.length <= 400) carregaEnviadas();
+    if(typeof aoVivoSelo === 'function') aoVivoSelo('');
   }
   // Pinta de verde, no seletor de DIA, os dias com registros (desta atendente) no mês/ano atual
   async function marcarDiasComDados() {
@@ -1633,7 +1671,7 @@
       </span>
       <button type="button" class="conf-stat-chip stat-dup" id="bt-dup" onclick="alternaDup()" style="display:none" title="Linhas com o mesmo CLIENTE (nome)"></button>
       <button type="button" class="conf-stat-chip stat-cfg" onclick="abreFlagPick(event)" title="Escolher quais flags aparecem nesta linha">⚙ FLAGS</button>
-      <span class="conf-aovivo" id="conf-aovivo" title="A tabela se atualiza sozinha quando alguém mexe neste dia">AO VIVO</span>`;
+      <span class="conf-aovivo" id="conf-aovivo" title="A tabela se atualiza sozinha quando alguém mexe neste dia">${confMesTodo() ? 'ATUALIZA A CADA 30s' : 'AO VIVO'}</span>`;
     pintaDesfazer();   /* o botao e refeito a cada render: reaplica o estado */
     pintaChipDup(); 
   }
@@ -1943,7 +1981,9 @@ document.addEventListener('keydown', function(e){
     // sao os dois desfechos bons do contato, e a conta tem que ser a mesma em
     // toda a tela (aqui, no Extrair Dados e no Relatorio Fechamento).
     const pct = total>0?Math.round(((conf+exame)/total)*100):0;
-    document.getElementById('resumo-date-label').textContent = getDateStr();
+    document.getElementById('resumo-date-label').textContent = confMesTodo()
+      ? 'Mês todo · ' + getMesStr() + '/' + document.getElementById('sel-year').value
+      : getDateStr();
     document.getElementById('resumo-stats').innerHTML = `
       <div style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.2);border-radius:10px;padding:12px 6px;text-align:center">
         <div style="font-size:21px;font-weight:800;color:#fbbf24">${total}</div>
@@ -2096,7 +2136,7 @@ document.addEventListener('keydown', function(e){
       else if(r.flag === 'SEM RETORNO') byDay[d].semret++;
     });
     const WD = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-    const selDay = String(document.getElementById('sel-day').value).padStart(2,'0');
+    const selDay = confMesTodo() ? '' : String(confDia()).padStart(2,'0');
     const z = v => v > 0 ? '' : 'color:#52525b';
     // Só os dias que têm dados, em ordem crescente
     const diasComDados = Object.keys(byDay).sort((a,b)=>parseInt(a)-parseInt(b));
@@ -2144,7 +2184,7 @@ document.addEventListener('keydown', function(e){
   function inclIso(){
     var mi = parseInt(document.getElementById('sel-month').value);
     var y  = document.getElementById('sel-year').value;
-    var d  = String(document.getElementById('sel-day').value).padStart(2,'0');
+    var d  = String(confDia()).padStart(2,'0');
     return y + '-' + String(mi + 1).padStart(2,'0') + '-' + d;
   }
   
@@ -2313,6 +2353,7 @@ document.addEventListener('keydown', function(e){
   }
   
   function openInclModal(){
+    if(confMesTodo()){ avisoUmDia('lançar inclusões'); return; }
     var sel = document.getElementById('incl-uni');
     if(sel && !sel.options.length){
       sel.innerHTML = '<option value="">—</option>' +
@@ -2733,7 +2774,7 @@ document.addEventListener('keydown', function(e){
     if(!ATENDENTE) return vazio;
     const mi = parseInt(document.getElementById('sel-month').value);
     const y  = parseInt(document.getElementById('sel-year').value);
-    const d  = parseInt(document.getElementById('sel-day').value);
+    const d  = confDia();
     const chave = periodo + '|' + y + '|' + mi + '|' + d;
     if(_relInclCache[chave]) return _relInclCache[chave];
     let out = vazio;
@@ -2782,7 +2823,7 @@ document.addEventListener('keydown', function(e){
   async function getRelatorioData(periodo) {
     const mi = parseInt(document.getElementById('sel-month').value);
     const y  = parseInt(document.getElementById('sel-year').value);
-    const d  = parseInt(document.getElementById('sel-day').value);
+    const d  = confDia();
     const mm = String(mi+1).padStart(2,'0');
     if(periodo === 'day') {
       const res = await fetch(`/api/confirmacoes?data_str=${encodeURIComponent(getDateStr())}${AT_QS}`);
@@ -2813,7 +2854,7 @@ document.addEventListener('keydown', function(e){
   async function getLideresPorTmk(periodo) {
     const mi = parseInt(document.getElementById('sel-month').value);
     const y  = parseInt(document.getElementById('sel-year').value);
-    const d  = parseInt(document.getElementById('sel-day').value);
+    const d  = confDia();
     let appts = [];
     try {
       if(periodo === 'day') {
@@ -2851,7 +2892,7 @@ document.addEventListener('keydown', function(e){
   async function getBairrosPara(periodo) {
     const mi = parseInt(document.getElementById('sel-month').value);
     const y  = parseInt(document.getElementById('sel-year').value);
-    const d  = parseInt(document.getElementById('sel-day').value);
+    const d  = confDia();
     let appts = [];
     try {
       if(periodo === 'day') {
@@ -2895,7 +2936,7 @@ document.addEventListener('keydown', function(e){
     // semana
     const mi = parseInt(document.getElementById('sel-month').value);
     const y  = parseInt(document.getElementById('sel-year').value);
-    const d  = parseInt(document.getElementById('sel-day').value);
+    const d  = confDia();
     const base = new Date(y, mi, d);
     const dow = base.getDay();
     const ini = new Date(y, mi, d - dow);
@@ -3303,6 +3344,7 @@ document.addEventListener('keydown', function(e){
   }
   // ── Colar da Planilha ──────────────────────────────────────────────────────
   function openPasteModal() {
+    if(confMesTodo()){ avisoUmDia('colar a planilha'); return; }
     document.getElementById('paste-textarea').value = '';
     document.getElementById('paste-preview-info').textContent = '';
     document.getElementById('modal-paste').classList.add('show');
@@ -3880,6 +3922,7 @@ document.addEventListener('keydown', function(e){
      modal e ja chama o seletor de arquivo. Sem setTimeout de proposito — o
      navegador so deixa abrir a janela de arquivo durante o clique do usuario. */
   function abreCsvDoVazio(){
+    if(confMesTodo()){ avisoUmDia('carregar o CSV'); return; }
     openPasteModal();
     var i = document.getElementById('csv-file');
     if(i) i.click();
@@ -3907,6 +3950,7 @@ document.addEventListener('keydown', function(e){
       var arq = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if(!arq) return;
       if(!/\.csv$/i.test(arq.name)){ showToast('Só arquivo .csv por aqui.', 'error'); return; }
+      if(confMesTodo()){ avisoUmDia('carregar o CSV'); return; }
       openPasteModal();
       var leitor = new FileReader();
       leitor.onerror = function(){ showToast('Não consegui ler o arquivo.', 'error'); };
@@ -3951,6 +3995,7 @@ document.addEventListener('keydown', function(e){
     }).filter(r => r.cliente || r.contato);
   }
   async function confirmPaste() {
+    if(confMesTodo()){ avisoUmDia('colar a planilha'); return; }
     const text = document.getElementById('paste-textarea').value.trim();
     if(!text) { showToast('Cole algum dado antes de importar.','error'); return; }
     const rows = parsePasteText(text);
@@ -4143,6 +4188,7 @@ document.addEventListener('keydown', function(e){
     var id = Number(tr.dataset.id);
     /* clicou numa linha já azul: agora o arrasto MOVE */
     if(LSEL.indexOf(id) >= 0 && !e.shiftKey){
+      if(confMesTodo()){ avisoUmDia('mudar as linhas de lugar'); return; }
       if(filtered.length !== allConf.length){
         showToast('Limpe os filtros para mudar as linhas de lugar.', 'error');
         return;
@@ -4269,7 +4315,8 @@ document.addEventListener('keydown', function(e){
       if(!n) return;
       var c = String(r.contato == null ? '' : r.contato).replace(/\D/g, '');
       if(c.length >= 12 && c.slice(0, 2) === '55') c = c.slice(2);
-      (grupos[n] = grupos[n] || []).push(r.id);
+      var gk = n + '|' + String(r.data_str || '').trim();   /* repetido no MESMO dia */
+      (grupos[gk] = grupos[gk] || []).push(r.id);
       tels[r.id] = c;
     });
     DUP = {};
@@ -4382,6 +4429,13 @@ document.addEventListener('keydown', function(e){
     if(depois.join(',') === antes.join(',')){
       ORD = {c:c, d:d}; pintaOrd();
       showToast('A tabela já estava nessa ordem.');
+      return;
+    }
+    if(confMesTodo()){
+      /* mês todo: ordena só na tela — a ordem gravada é a de cada dia */
+      ORD = {c:c, d:d};
+      applyFilter();
+      showToast('Ordenado só na tela: no MÊS TODO a ordem não é gravada.');
       return;
     }
     if(!(await salvaOrdem(depois))){
@@ -5087,6 +5141,7 @@ document.addEventListener('keydown', function(e){
     if(!ta) return;
     var at = document.activeElement;
     var naCaixa = (at === ta);
+    if(!naCaixa && confMesTodo()) return;   /* MÊS TODO: o aviso sai no "colar" lá do fim */
     if(!naCaixa){
       /* fora da caixa: só quando essa colagem abriria o "Colar da Planilha" */
       if(at && (at.tagName === 'INPUT' || at.tagName === 'TEXTAREA' ||
@@ -5652,11 +5707,25 @@ document.addEventListener('keydown', function(e){
     s.classList.toggle('pausado', estado === 'pausado');
     s.classList.toggle('chegou', estado === 'chegou');
     s.textContent = estado === 'chegou' ? 'ATUALIZADO AGORA'
-                  : estado === 'pausado' ? 'AO VIVO · PAUSADO' : 'AO VIVO';
+                  : estado === 'pausado' ? 'AO VIVO · PAUSADO'
+                  : (confMesTodo() ? 'ATUALIZA A CADA 30s' : 'AO VIVO');
   }
 
+  /* MÊS TODO: a conferência rápida (a cada 2s) só existe para UM dia. No mês
+     todo a tela se recarrega a cada 30s — e nunca no meio de uma edição. */
+  async function aoVivoMes(){
+    if(Date.now() - (window._avMes || 0) < 30000) return;
+    if(avTravado() || Date.now() - AOVIVO.mexeu < 10000) return;
+    window._avMes = Date.now();
+    AOVIVO.ocupado = true;
+    var rolY = window.scrollY;
+    try{ await loadDay(); window.scrollTo(window.scrollX, rolY); aoVivoSelo(''); }
+    catch(e){ aoVivoSelo('pausado'); }
+    finally{ AOVIVO.ocupado = false; }
+  }
   async function aoVivoRodada(){
     if(AOVIVO.ocupado || AOVIVO.parado || document.hidden || avGravando()) return;
+    if(confMesTodo()){ aoVivoMes(); return; }
     AOVIVO.ocupado = true;
     try{
       var dia = getDateStr();
@@ -5705,6 +5774,7 @@ document.addEventListener('keydown', function(e){
                 active.tagName === 'SELECT' || active.isContentEditable)) return;
     e.preventDefault();
     const text = (e.clipboardData || window.clipboardData).getData('text');
+    if(confMesTodo()){ if(text && text.includes('\t')) avisoUmDia('colar a planilha'); return; }
     if(text && text.includes('\t')) {
       document.getElementById('paste-textarea').value = text;
       previewPaste();
