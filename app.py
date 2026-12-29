@@ -1492,13 +1492,14 @@ def api_inclusoes_rank():
         nome = unit[len(INCL_PREFIX):]
         if nome.strip().upper() not in livres:
             continue          # atendente fora do cadastro nao entra no rank
-        n = 0
+        por_uni = {}
         for r in (a.get('rows') or []):
             if isinstance(r, dict) and str(r.get('nome') or '').strip():
-                n += 1
-        if n:
+                u = str(r.get('unidade') or '').strip().upper()
+                por_uni[u] = por_uni.get(u, 0) + 1
+        for u, n in por_uni.items():
             saida.append({'atendente': nome, 'data': a.get('date') or '',
-                          'total': n})
+                          'unidade': u, 'total': n})
     return jsonify(saida)
 # ── API: Metas ────────────────────────────────────────────────────────────────
 @app.route('/api/metas', methods=['GET'])
