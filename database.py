@@ -1398,14 +1398,18 @@ def get_inclusoes_mes(ano, mes):
     fim = ('%04d-01-01' % (ano + 1)) if mes == 12 else ('%04d-%02d-01' % (ano, mes + 1))
     try:
         with engine.connect() as c:
+            # separa tambem por unidade: o card mostra "Por unidade" e
+            # quem lancou sem unidade ('' = SEM UNIDADE na tela)
             linhas = c.execute(text(
-                "SELECT atendente, to_char(data, 'YYYY-MM-DD') AS data, count(*) AS total "
+                "SELECT atendente, to_char(data, 'YYYY-MM-DD') AS data, "
+                "       trim(coalesce(unidade, '')) AS unidade, count(*) AS total "
                 "  FROM inclusoes "
                 " WHERE data >= CAST(:i AS date) AND data < CAST(:f AS date) "
                 "   AND coalesce(nome, '') <> '' "
-                " GROUP BY atendente, data "
+                " GROUP BY atendente, data, trim(coalesce(unidade, '')) "
                 " ORDER BY data, atendente"), {'i': ini, 'f': fim}).mappings().all()
         return [{'atendente': r['atendente'], 'data': r['data'],
+                 'unidade': r['unidade'] or '',
                  'total': int(r['total'])} for r in linhas]
     except Exception as e:
         print('[inclusoes] rank pela tabela falhou, usando o JSON:', e, flush=True)
