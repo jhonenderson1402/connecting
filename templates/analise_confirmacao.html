@@ -531,6 +531,7 @@
 <script>
 const UNIDADES_CONF = {
   'MANAUS':    ['MANAUS'],
+  'MANAUS CENTRO': ['MANAUS CENTRO'],
   'MANOA':     ['MANOA'],
   'PARÁ':      ['ANANINDEUA','AUGUSTO','AUGUSTO MONTENEGRO','BRAGANÇA','CAPANEMA',
                  'CAPITAO POÇO','CASTANHAL','CIDADE NOVA','JOSÉ BONIFÁCIO',
@@ -722,16 +723,18 @@ function copiarWhatsApp() {
   });
   const rank = Object.entries(tmkMap).map(([name,d]) => ({name, ...d})).sort((a,b) => b.total - a.total);
   const medals = ['🥇','🥈','🥉'];
-  // Performance por unidade (todas)
+  // Performance por unidade (todas) — nome EXATO, igual à tabela da tela:
+  // MANAUS e MANAUS CENTRO são unidades diferentes e não somam juntas
   const uLines = [];
+  const _igual = (r, s) => _normUnid(r.unidade) === _normUnid(s);
   Object.entries(UNIDADES_CONF).forEach(([grupo, subs]) => {
-    const rows = data.filter(r => subs.some(s => (r.unidade||'').toUpperCase().includes(s.toUpperCase())));
+    const rows = data.filter(r => subs.some(s => _igual(r, s)));
     const t = rows.length, c = rows.filter(r=>r.flag==='CONFIRMADO').length;
     const p = t>0?Math.round((c/t)*100):0;
     uLines.push('• ' + grupo + ': ' + t + ' total · ' + c + ' conf · ' + p + '%');
     if(subs.length > 1) {
       subs.forEach(sub => {
-        const rr = data.filter(r => (r.unidade||'').toUpperCase().includes(sub.toUpperCase()));
+        const rr = data.filter(r => _igual(r, sub));
         if(rr.length > 0) {
           const cc = rr.filter(r=>r.flag==='CONFIRMADO').length;
           const pp = Math.round((cc/rr.length)*100);
@@ -1294,6 +1297,7 @@ var PP_BAIRROS = null, _ppCarregando = null, _ppAnima = null, _ppFechando = fals
 var PP_REGIOES = [
   {k:'PARA',      nome:'Pará',      cor:'#fbbf24', comeca:['PARA']},
   {k:'MANAUS',    nome:'Manaus',    cor:'#60a5fa', comeca:['MANAUS']},
+  {k:'MANAUS CENTRO', nome:'Manaus Centro', cor:'#818cf8', comeca:['MANAUS CENTRO']},
   {k:'MANOA',     nome:'Manoa',     cor:'#22d3ee', comeca:['MANOA']},
   {k:'SAO LUIS',  nome:'São Luís',  cor:'#fb923c', comeca:['SAO LUIS', 'SAO LUIZ']},
   {k:'FORTALEZA', nome:'Fortaleza', cor:'#f472b6', comeca:['FORTALEZA']},
@@ -1396,13 +1400,17 @@ function ppAnimaFecha(depois){
 function _ppOnde(unidade, bairros){
   var k = _ppChave(unidade);
   if(bairros[k]) return {r:'PARA', b:k};
+  // o começo MAIS LONGO ganha: "MANAUS CENTRO" não pode cair em "MANAUS"
+  var achou = null, tam = -1;
   for(var i = 0; i < PP_REGIOES.length; i++){
     var c = PP_REGIOES[i].comeca;
     for(var j = 0; j < c.length; j++){
-      if(k === c[j] || k.indexOf(c[j] + ' ') === 0 || k.indexOf(c[j] + '-') === 0)
-        return {r:PP_REGIOES[i].k};
+      if((k === c[j] || k.indexOf(c[j] + ' ') === 0 || k.indexOf(c[j] + '-') === 0) && c[j].length > tam){
+        achou = PP_REGIOES[i].k; tam = c[j].length;
+      }
     }
   }
+  if(achou) return {r:achou};
   return {r:'OUTRAS', nome: k || '(sem unidade)'};
 }
 
