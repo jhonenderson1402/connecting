@@ -312,6 +312,21 @@
 .pp-ub-v{font-size:1.15vh;font-weight:700;color:#fbbf24;text-align:right;white-space:nowrap;
   font-variant-numeric:tabular-nums;line-height:1.3vh}
 .pp-ub-v em{font-style:normal;color:#4ade80}
+/* Rank de Inclusões: dois lados — por atendente e por unidade */
+.incl-dois{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.incl-lado{background:rgba(255,255,255,.015);border:1px solid #1f1f1f;border-radius:10px;padding:12px 14px;min-width:0}
+.incl-st{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#fbbf24;font-weight:700;margin:2px 0 8px}
+.incl-su{display:inline-block;margin-left:8px;font-size:10.5px;font-weight:700;color:#f87171;background:rgba(239,68,68,.12);
+  border:1px solid rgba(239,68,68,.3);border-radius:20px;padding:1px 8px;vertical-align:1px}
+.ext-table td.incl-pc{color:#a1a1aa;font-weight:600;width:52px}
+.incl-barc{width:34%}
+.incl-trk{height:7px;border-radius:7px;background:#1f1f23;overflow:hidden}
+.incl-trk i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#d9a000,#fbbf24)}
+.ext-table tr.incl-sem td:first-child{color:#a1a1aa;font-style:italic}
+.incl-sem .incl-trk i{background:#52525b}
+.ext-table tr.incl-totl td{border-top:1px solid #2a2a2e;font-weight:800}
+.ext-table tr.incl-totl td:first-child{color:#fbbf24}
+@media(max-width:900px){.incl-dois{grid-template-columns:1fr}}
 </style>
 <div class="page-content">
   <div class="page-header">
@@ -475,8 +490,19 @@
       <button type="button" class="btn btn-outline" onclick="copiarRankIncl()"
               style="margin-left:auto">📋 Copiar p/ WhatsApp</button>
     </div>
-    <div style="overflow-x:auto">
-      <table class="ext-table" id="rank-incl-table" style="min-width:420px"></table>
+    <div class="incl-dois">
+      <div class="incl-lado">
+        <div class="incl-st">Por atendente</div>
+        <div style="overflow-x:auto">
+          <table class="ext-table" id="rank-incl-table" style="min-width:300px"></table>
+        </div>
+      </div>
+      <div class="incl-lado">
+        <div class="incl-st">Por unidade</div>
+        <div style="overflow-x:auto">
+          <table class="ext-table" id="rank-incl-uni" style="min-width:300px"></table>
+        </div>
+      </div>
     </div>
     <p style="font-size:11px;color:#52525b;margin-top:9px">
       Clientes lançados à mão na caixa INCLUSÕES de cada atendente.</p>
@@ -957,22 +983,65 @@ async function carregaRankIncl(){
 }
 
 function _inclPorAtendente(){
-  var map = {};
+  var map = {}, sem = {};
   /* a equipe toda aparece, mesmo quem fez zero — igual ao Rank Confirmação */
   (ATENDENTES || []).forEach(function(at){ map[String(at).trim().toUpperCase()] = 0; });
   INCL_RANK.forEach(function(x){
     var nome = String(x.atendente || '').trim().toUpperCase();
     if(!nome) return;
-    map[nome] = (map[nome] || 0) + (Number(x.total) || 0);
+    var n = Number(x.total) || 0;
+    map[nome] = (map[nome] || 0) + n;
+    /* lançada sem unidade: conta à parte, para o aviso ao lado do nome */
+    if(!String(x.unidade || '').trim()) sem[nome] = (sem[nome] || 0) + n;
   });
   return Object.keys(map).map(function(nome){
-    return {nome: nome, total: map[nome]};
+    return {nome: nome, total: map[nome], sem: sem[nome] || 0};
   }).sort(function(a, b){
     return b.total - a.total || a.nome.localeCompare(b.nome);
   });
 }
 
+/* Por unidade: a inclusão lançada sem unidade vira a linha "SEM UNIDADE" */
+function _inclPorUnidade(){
+  var map = {};
+  INCL_RANK.forEach(function(x){
+    var bruto = String(x.unidade || '').trim().toUpperCase();
+    var k = bruto ? _normUnid(bruto) : '';
+    var it = map[k] || (map[k] = {nome: bruto || 'SEM UNIDADE', sem: !bruto, total: 0});
+    it.total += Number(x.total) || 0;
+  });
+  return Object.keys(map).map(function(k){ return map[k]; })
+    .filter(function(u){ return u.total > 0; })
+    .sort(function(a, b){ return b.total - a.total || a.nome.localeCompare(b.nome); });
+}
+
+function pintaInclUnidade(){
+  var tbl = document.getElementById('rank-incl-uni');
+  if(!tbl) return;
+  var lista = _inclPorUnidade();
+  var soma = lista.reduce(function(s, u){ return s + u.total; }, 0);
+  if(!lista.length){
+    tbl.innerHTML = '<tbody><tr><td style="text-align:center;color:#52525b;padding:20px">' +
+                    'Nenhuma inclusão no período.</td></tr></tbody>';
+    return;
+  }
+  var mx = lista[0].total || 1;
+  tbl.innerHTML =
+    '<thead><tr><th style="text-align:left">UNIDADE</th><th style="color:#fbbf24">INCLUSÕES</th>' +
+    '<th>% DO TOTAL</th><th class="incl-barc"></th></tr></thead><tbody>' +
+    lista.map(function(u){
+      var p = soma ? Math.round(u.total * 100 / soma) : 0;
+      return '<tr' + (u.sem ? ' class="incl-sem"' : '') + '><td style="text-align:left">' + esc(u.nome) + '</td>' +
+             '<td style="color:#fbbf24;font-weight:700">' + u.total + '</td>' +
+             '<td class="incl-pc">' + p + '%</td>' +
+             '<td class="incl-barc"><div class="incl-trk"><i style="width:' + (u.total / mx * 100) + '%"></i></div></td></tr>';
+    }).join('') +
+    '<tr class="incl-totl"><td style="text-align:left">Total</td>' +
+    '<td style="color:#fbbf24;font-weight:800">' + soma + '</td><td class="incl-pc">100%</td><td></td></tr></tbody>';
+}
+
 function pintaRankIncl(){
+  pintaInclUnidade();
   var tbl = document.getElementById('rank-incl-table');
   if(!tbl) return;
   var lista = _inclPorAtendente();
@@ -991,7 +1060,9 @@ function pintaRankIncl(){
     lista.map(function(r, i){
       /* medalha só para quem fez alguma: 🥇 com zero é piada ruim */
       var pos = (i < 3 && r.total > 0) ? medals[i] : (i + 1) + 'º';
-      return '<tr><td style="text-align:left">' + pos + ' ' + esc(r.nome) + '</td>' +
+      return '<tr><td style="text-align:left">' + pos + ' ' + esc(r.nome) +
+             (r.sem ? ' <span class="incl-su" title="Inclusões lançadas sem unidade">⚠ ' +
+                      r.sem + ' sem unidade</span>' : '') + '</td>' +
              '<td style="color:' + (r.total > 0 ? '#fbbf24' : '#3f3f46') +
              ';font-weight:700">' + r.total + '</td></tr>';
     }).join('') + '</tbody>';
@@ -1004,10 +1075,18 @@ function copiarRankIncl(){
   var L = ['🏆 RANK DE INCLUSÕES', '📅 ' + _periodoLabel(), ''];
   lista.forEach(function(r, i){
     var pos = (i < 3 && r.total > 0) ? medals[i] : (i + 1) + 'º';
-    L.push(pos + ' ' + r.nome + ' — ' + r.total);
+    L.push(pos + ' ' + r.nome + ' — ' + r.total + (r.sem ? ' (⚠ ' + r.sem + ' sem unidade)' : ''));
   });
   L.push('');
   L.push('Total: ' + soma + (soma === 1 ? ' inclusão' : ' inclusões'));
+  var uni = _inclPorUnidade();
+  if(uni.length){
+    L.push('');
+    L.push('🏢 POR UNIDADE');
+    uni.forEach(function(u){
+      L.push('• ' + u.nome + ': ' + u.total + ' (' + (soma ? Math.round(u.total * 100 / soma) : 0) + '%)');
+    });
+  }
   var txt = L.join('\n');
   var ok = function(){
     if(typeof showToast === 'function') showToast('Copiado! Cole no WhatsApp.');
@@ -1019,7 +1098,7 @@ function copiarRankIncl(){
     _fallbackCopyWA(txt, ok);
   }
 }
-const FLAGS_RANK = [
+  const FLAGS_RANK = [
   { key: 'CANCELADO',       label: 'CANCELADO',        short: 'CANCEL.',   color: '#ef4444' },
   { key: 'DUPLICADO',       label: 'DUPLICADO',        short: 'DUPLIC.',   color: '#ec4899' },
   { key: 'HORÁRIO ERRADO',  label: 'HOR./DATA ERRADO', short: 'HOR.ERR.',  color: '#60a5fa' },
