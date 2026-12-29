@@ -1,0 +1,178 @@
+{# ══ Política de Privacidade da extensão EXTN CONNECTING ══
+   Página PÚBLICA (sem login): é o link que vai na aba "Privacidade" da Chrome Web Store.
+   Preencha as TRÊS linhas abaixo antes de comitar. #}
+{% set EMPRESA = "PREENCHER: razão social da empresa" %}
+{% set CNPJ    = "PREENCHER: 00.000.000/0000-00" %}
+{% set EMAIL   = "PREENCHER: e-mail de contato" %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Política de Privacidade — EXTN CONNECTING</title>
+<link rel="icon" type="image/png" href="/static/favicon.png"/>
+<style>
+  :root{ --f:#0f1115; --p:#171a20; --l:rgba(255,255,255,.08); --t:#ECEDEF; --s:#9AA1AE; --o:#FFBB00; --ot:#FFC933; }
+  *{ box-sizing:border-box }
+  html,body{ margin:0; background:var(--f); color:var(--t); font-family:Inter,"Segoe UI",system-ui,sans-serif; line-height:1.65 }
+  .topo{ border-bottom:1px solid var(--l); background:linear-gradient(180deg,#14161b,#0f1115) }
+  .topo .in{ max-width:880px; margin:0 auto; padding:22px 22px 18px; display:flex; align-items:center; gap:14px }
+  .topo img{ height:46px; width:auto }
+  .topo b{ display:block; font-size:18px }
+  .topo small{ color:var(--s); font-size:12.5px }
+  main{ max-width:880px; margin:0 auto; padding:30px 22px 60px }
+  h1{ font-size:28px; margin:0 0 6px; letter-spacing:-.02em }
+  .atual{ color:var(--s); font-size:13px; margin-bottom:26px }
+  .res{ background:rgba(255,187,0,.08); border:1px solid rgba(255,187,0,.3); border-radius:14px; padding:16px 18px; margin-bottom:28px }
+  .res b{ color:var(--ot) }
+  h2{ font-size:18px; margin:34px 0 10px; padding-top:18px; border-top:1px solid var(--l); color:var(--ot) }
+  h3{ font-size:15px; margin:18px 0 6px }
+  p, li{ font-size:14.5px; color:#d6d8dc }
+  ul{ padding-left:20px; margin:6px 0 12px }
+  li{ margin:4px 0 }
+  table{ width:100%; border-collapse:collapse; margin:10px 0 14px; font-size:13.5px }
+  th, td{ text-align:left; vertical-align:top; padding:9px 10px; border-bottom:1px solid var(--l) }
+  th{ color:var(--s); font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; background:var(--p) }
+  a{ color:var(--ot) }
+  .rod{ margin-top:40px; color:var(--s); font-size:12.5px }
+</style>
+</head>
+<body>
+  <div class="topo"><div class="in">
+    <img src="/static/logo.png" alt="Connecting"/>
+    <div><b>EXTN CONNECTING</b><small>extensão do Google Chrome · Política de Privacidade</small></div>
+  </div></div>
+
+  <main>
+    <h1>Política de Privacidade</h1>
+    <div class="atual">Última atualização: 29 de dezembro de 2026 · vale para a extensão EXTN CONNECTING (versão 2.8.1 em diante)</div>
+
+    <div class="res">
+      <b>Resumo:</b> a EXTN CONNECTING é uma ferramenta de uso interno dos operadores da {{ EMPRESA }}.
+      Ela lê os dados da conversa aberta no WhatsApp Web ou no vbot para preencher o cadastro do cliente
+      e, <b>só quando o operador clica para enviar</b>, grava esse cadastro no CRM RD Station e nos sistemas
+      da própria Connecting. Os dados não são vendidos, não são usados para publicidade e não são repassados
+      a ninguém fora dos serviços listados nesta política.
+    </div>
+
+    <h2>1. Quem é o responsável pelos dados</h2>
+    <p>O controlador dos dados tratados pela extensão é <b>{{ EMPRESA }}</b>, CNPJ {{ CNPJ }},
+       responsável pelo sistema Connecting (<a href="https://connectingsales.com.br">connectingsales.com.br</a>).
+       Contato para assuntos de privacidade e proteção de dados: <a href="mailto:{{ EMAIL }}">{{ EMAIL }}</a>.</p>
+
+    <h2>2. Para que serve a extensão</h2>
+    <p>A extensão tem uma única finalidade: permitir que o operador de atendimento crie o contato e a
+       negociação do cliente no CRM RD Station direto da conversa do WhatsApp Web (ou do vbot), registre
+       agendamentos e indicações, peça a troca de responsável de uma negociação e acompanhe esses pedidos.
+       Ela funciona apenas nos sites <i>web.whatsapp.com</i> e <i>chat.vbot.com.br</i> e é usada somente
+       por operadores autorizados, que entram com o próprio token do RD Station.</p>
+
+    <h2>3. Quais dados são coletados</h2>
+
+    <h3>3.1 Dados do cliente atendido (lidos da conversa aberta e preenchidos pelo operador)</h3>
+    <ul>
+      <li><b>Identificação e contato:</b> nome, telefone, e-mail e cargo do contato.</li>
+      <li><b>Conversa:</b> o texto das mensagens da conversa aberta, usado para preencher o campo
+          "Resumo WhatsApp". O operador pode revisar e editar esse resumo antes de enviar. A extensão só lê
+          a conversa que está aberta na tela; ela não varre outras conversas.</li>
+      <li><b>Agendamento:</b> unidade, data, horário, processo de confirmação, fonte do lead, funil e etapa
+          da negociação, além de outros campos personalizados do CRM que o operador preencher.</li>
+      <li><b>Informações de saúde:</b> o campo "patologias", quando o operador o preenche (por exemplo, a
+          queixa ou condição informada pelo cliente para o agendamento da consulta).</li>
+      <li><b>Vínculo e indicação:</b> quando outra pessoa usa o mesmo número ou quando o cliente indica
+          alguém: nome da outra pessoa, tipo de vínculo e grau de parentesco; nome e telefone de quem indicou.</li>
+    </ul>
+
+    <h3>3.2 Dados do operador (usuário da extensão)</h3>
+    <ul>
+      <li>Nome, e-mail e identificador do operador no RD Station, obtidos a partir do token que ele mesmo informa.</li>
+      <li>O <b>token de acesso do RD Station</b> do operador (dado de autenticação).</li>
+      <li>Registro técnico de cada cadastro enviado: data e hora, organização, versão da extensão e o
+          identificador da negociação criada.</li>
+    </ul>
+
+    <h3>3.3 O que a extensão NÃO coleta</h3>
+    <ul>
+      <li>Histórico de navegação, outros sites visitados, localização, senhas ou dados de pagamento.</li>
+      <li>Conversas que não estejam abertas na tela, nem dados de páginas fora dos dois sites citados.</li>
+    </ul>
+
+    <h2>4. Como os dados são usados</h2>
+    <ul>
+      <li>Criar ou atualizar o contato e a negociação do cliente no CRM RD Station, incluindo a anotação com
+          o resumo da conversa no histórico da negociação.</li>
+      <li>Registrar o agendamento e gerar os relatórios internos de produtividade e de agendamentos por
+          unidade e horário do sistema Connecting.</li>
+      <li>Encaminhar indicações e pedidos de troca de responsável para aprovação da líder da equipe e mostrar
+          ao operador o andamento dos pedidos que ele fez.</li>
+      <li>Evitar cadastros duplicados (procurando no CRM se o telefone ou o nome já existem).</li>
+    </ul>
+    <p>Os dados <b>não</b> são usados para publicidade, para traçar perfil de crédito, nem para qualquer
+       finalidade diferente das listadas acima. Os dados não são vendidos.</p>
+
+    <h2>5. Onde os dados ficam armazenados</h2>
+    <table>
+      <thead><tr><th>Local</th><th>O que fica lá</th></tr></thead>
+      <tbody>
+        <tr><td><b>CRM RD Station</b> (crm.rdstation.com)</td>
+            <td>Contato, negociação, campos do agendamento e anotação com o resumo da conversa. É a conta de CRM da própria empresa.</td></tr>
+        <tr><td><b>Sistema Connecting</b> (connectingsales.com.br)</td>
+            <td>Indicações aguardando aprovação e pedidos de troca de responsável, com os dados necessários para a líder decidir.</td></tr>
+        <tr><td><b>Banco de dados central da Connecting</b> (servidor próprio da empresa)</td>
+            <td>Cópia do cadastro de cada negociação criada, usada nos relatórios internos. A extensão só consegue gravar nesse banco; a leitura feita por ela traz apenas contagens (quantidade de agendamentos por unidade e hora), sem nome, telefone ou conversa.</td></tr>
+        <tr><td><b>Navegador do operador</b> (armazenamento da extensão no Chrome)</td>
+            <td>O token do RD Station e as preferências (tema claro/escuro) ficam no armazenamento sincronizado do Chrome do operador. Uma fila temporária de cadastros que ainda não puderam ser enviados e um histórico curto das negociações criadas ficam no armazenamento local, só naquele computador.</td></tr>
+      </tbody>
+    </table>
+    <p>Todo o tráfego entre a extensão e esses serviços é feito por conexão criptografada (HTTPS).</p>
+
+    <h2>6. Com quem os dados são compartilhados</h2>
+    <ul>
+      <li><b>RD Station (RD Gestão e Sistemas S.A.)</b>, fornecedora do CRM usado pela empresa, que recebe os
+          dados do cliente para criar o contato e a negociação, conforme a política de privacidade dela.</li>
+      <li><b>Equipe interna autorizada</b> da {{ EMPRESA }} (operadores, líderes e gestão), de acordo com o nível de acesso de cada pessoa no sistema Connecting e no CRM.</li>
+      <li><b>Provedores de hospedagem</b> contratados pela empresa para manter o sistema Connecting e o banco de dados no ar, que apenas armazenam os dados em nome da empresa.</li>
+      <li><b>Autoridades</b>, somente quando houver obrigação legal ou ordem judicial.</li>
+    </ul>
+    <p>Fora desses casos, nenhum dado é compartilhado, vendido ou transferido a terceiros.</p>
+
+    <h2>7. Por quanto tempo os dados são guardados</h2>
+    <p>Os dados do cliente ficam guardados enquanto forem necessários para o atendimento, o agendamento e os
+       relatórios da empresa, e pelo prazo exigido por obrigações legais. Após esse período, ou a pedido do
+       titular quando a lei permitir, os dados são excluídos ou anonimizados. Os dados guardados no navegador
+       do operador são apagados ao remover a extensão ou ao limpar o token na página de opções.</p>
+
+    <h2>8. Segurança</h2>
+    <ul>
+      <li>Conexões sempre criptografadas (HTTPS).</li>
+      <li>Acesso ao CRM feito com o token individual de cada operador; acesso ao sistema Connecting com usuário e senha e permissões por função.</li>
+      <li>A chave que a extensão usa para o banco central só permite gravar novos cadastros, não ler os dados de clientes.</li>
+      <li>Os tokens das líderes guardados no sistema Connecting ficam cifrados no banco de dados.</li>
+      <li>Informações de saúde e indicações são mostradas apenas nas telas de quem precisa delas para o trabalho.</li>
+    </ul>
+
+    <h2>9. Direitos do titular (LGPD)</h2>
+    <p>Nos termos da Lei Geral de Proteção de Dados (Lei nº 13.709/2018), o titular pode pedir a
+       confirmação de que seus dados são tratados, o acesso, a correção, a anonimização, o bloqueio ou a
+       eliminação de dados desnecessários, a portabilidade, informações sobre compartilhamento e a revogação
+       do consentimento, quando o tratamento se basear nele. Para exercer esses direitos, escreva para
+       <a href="mailto:{{ EMAIL }}">{{ EMAIL }}</a>.</p>
+    <p>As bases legais usadas são a execução de contrato e de procedimentos preliminares a pedido do titular
+       (agendamento solicitado pelo próprio cliente), o legítimo interesse da empresa na organização do
+       atendimento e, para dados de saúde, a tutela da saúde e o consentimento do titular, conforme o caso.</p>
+
+    <h2>10. Uso limitado (Chrome Web Store)</h2>
+    <p>O uso que a EXTN CONNECTING faz das informações recebidas segue a
+       <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use" target="_blank" rel="noopener">Política de Dados do Usuário da Chrome Web Store</a>,
+       incluindo os requisitos de Uso Limitado: os dados são usados apenas para a finalidade única descrita
+       no item 2, não são transferidos para fins de publicidade, não são vendidos e não são usados para
+       determinar crédito.</p>
+
+    <h2>11. Alterações desta política</h2>
+    <p>Esta política pode ser atualizada quando a extensão mudar. A data no topo indica a versão em vigor.
+       Mudanças relevantes são avisadas aos operadores antes de entrarem em uso.</p>
+
+    <div class="rod">{{ EMPRESA }} · CNPJ {{ CNPJ }} · <a href="mailto:{{ EMAIL }}">{{ EMAIL }}</a></div>
+  </main>
+</body>
+</html>
