@@ -655,6 +655,25 @@ def api_rename_employee():
         return jsonify(db.renomear_funcionario(data.get('de'), data.get('para')))
     except ValueError as e:
         return _err(str(e))
+@app.route('/api/employees/funcao', methods=['POST'])
+@login_required
+def api_funcao_employee():
+    """Troca ATENDENTE <-> LIDER da pessoa em todas as unidades dela."""
+    data = request.get_json(silent=True) or {}
+    nome = (data.get('name') or '').strip()
+    try:
+        # como estava antes: o Historico mostra "ATENDENTE -> LIDER"
+        eram = [e for e in (db.get_employees() or [])
+                if (e.get('name') or '').strip().upper() == nome.upper()]
+        if eram:
+            g._hg_antes = {'name': nome, 'funcao': 'LIDER' if any(
+                e.get('funcao') == 'LIDER' for e in eram) else 'ATENDENTE'}
+    except Exception:
+        pass
+    try:
+        return jsonify(db.set_funcao_funcionario(nome, data.get('funcao')))
+    except ValueError as e:
+        return _err(str(e))
 # ── Webhook: avisa um sistema externo a cada salvamento do Hora a Hora ────────
 # Ligado so por ambiente (Easypanel > connecting2 > Environment):
 #   WEBHOOK_URL       para onde mandar. Sem ela, nada e enviado.
