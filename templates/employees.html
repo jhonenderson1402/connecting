@@ -368,7 +368,7 @@ function renderFuncionarios() {
 }
 
 // ── Diálogo de confirmação no padrão do sistema ──
-function fnConfirm(msg, onOk) {
+function fnConfirm(msg, onOk, rotulo) {
   const ov = document.createElement('div');
   ov.className = 'modal-overlay show';
   ov.style.zIndex = 10000;
@@ -379,7 +379,7 @@ function fnConfirm(msg, onOk) {
         '<p style="font-size:13px;line-height:1.55;color:var(--fg);margin-bottom:18px">' + msg + '</p>' +
         '<div style="display:flex;gap:8px;justify-content:flex-end">' +
           '<button class="btn btn-outline" data-cancel="1">Cancelar</button>' +
-          '<button class="btn btn-primary" data-ok="1">Remover</button>' +
+          '<button class="btn btn-primary" data-ok="1">' + (rotulo || 'Remover') + '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -463,6 +463,7 @@ function openRename(btn) {
   const meus = allEmployees.filter(e => String(e.name || '').trim() === nome);
   const funcAtual = meus.some(e => e.funcao === 'LIDER') ? 'LIDER' : 'ATENDENTE';
   let funcEsc = funcAtual;
+  let hist = {dias: 0}, histOk = false;   // dias de historico do nome atual
   const ov = document.createElement('div');
   ov.className = 'modal-overlay show';
   ov.style.zIndex = 10000;
@@ -514,6 +515,11 @@ function openRename(btn) {
     if (funcEsc !== funcAtual && meus.length > 1)
       txt += '<br>A função muda nas <b style="color:var(--primary)">' + meus.length +
              ' unidades</b> em que a pessoa está.';
+    if (v && v !== chave(nome) && hist.dias > 0)
+      txt += '<br>⚠ <b style="color:var(--primary)">' + fnEsc(nome) + ' tem ' + hist.dias +
+             ' dia(s) de histórico</b>' +
+             (hist.primeiro ? ' (' + fnEsc(hist.primeiro) + ' a ' + fnEsc(hist.ultimo) + ')' : '') +
+             '. Renomear leva tudo para o nome novo. Se for outra pessoa, cancele e use <b>+ Adicionar</b>.';
     aviso.innerHTML = txt;
   }
   function marcaFunc(v) {
@@ -528,6 +534,11 @@ function openRename(btn) {
   });
   campo.focus();
   campo.select();
+  // quantos dias de lancamento o nome atual tem: e o que decide o aviso abaixo
+  const histPronto = fetch('/api/employees/historico?nome=' + encodeURIComponent(nome))
+    .then(r => r.ok ? r.json() : {dias: 0})
+    .then(d => { hist = d || {dias: 0}; checar(); })
+    .catch(() => {});
 
   ov.addEventListener('click', async ev => {
     const t = ev.target;
@@ -542,6 +553,19 @@ function openRename(btn) {
     const mudouNome = novo !== nome;
     const mudouFunc = funcEsc !== funcAtual;
     if (!mudouNome && !mudouFunc) { ov.remove(); return; }
+    // renomear quem ja tem lancamento leva o historico junto: confirma antes
+    if (mudouNome && !histOk) {
+      await histPronto;
+      if (hist.dias > 0) {
+        fnConfirm('<b>' + fnEsc(nome) + '</b> tem <b>' + hist.dias + ' dia(s)</b> de histórico' +
+          (hist.primeiro ? ' (' + fnEsc(hist.primeiro) + ' a ' + fnEsc(hist.ultimo) + ')' : '') +
+          '. Renomear para <b>' + fnEsc(novo) + '</b> leva <b>tudo</b> junto: Hora a Hora, ' +
+          'comparecimento, vendas, punições e metas.<br><span style="color:var(--muted-fg);' +
+          'font-size:12px">Se for outra pessoa, cancele e cadastre pelo + Adicionar.</span>',
+          () => { histOk = true; ok.click(); }, 'Renomear e levar o histórico');
+        return;
+      }
+    }
 
     ok.disabled = true;
     ok.textContent = 'Salvando...';
