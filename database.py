@@ -993,6 +993,32 @@ def set_funcao_funcionario(nome, funcao):
         s.execute(update(Employee).where(Employee.id.in_(ids)).values(funcao=funcao))
         s.commit()
     return {'nome': (nome or '').strip(), 'funcao': funcao, 'unidades': len(ids)}
+def historico_funcionario(nome):
+    """Quantos dias a pessoa tem lancados (Hora a Hora como TMK ou lider, e
+    Comparecimento), com o primeiro e o ultimo dia. A tela de Funcionarios
+    usa para avisar antes de renomear. Em SQLite conta pelo jeito antigo."""
+    alvo = (nome or '').strip()
+    vazio = {'dias': 0, 'primeiro': '', 'ultimo': ''}
+    if not alvo:
+        return vazio
+    if _eh_postgres():
+        try:
+            with engine.connect() as c:
+                r = c.execute(text(
+                    "WITH p AS (SELECT public.id_colaborador(:n) AS id), "
+                    "d AS (SELECT a.data FROM agendamento_geral a, p "
+                    "       WHERE p.id IS NOT NULL AND (a.colaborador_id = p.id OR a.lider_id = p.id) "
+                    "      UNION SELECT c.data FROM comparecimentos c, p "
+                    "       WHERE p.id IS NOT NULL AND c.colaborador_id = p.id) "
+                    "SELECT count(*) AS n, to_char(min(data), 'DD/MM/YYYY') AS ini, "
+                    "       to_char(max(data), 'DD/MM/YYYY') AS fim FROM d"),
+                    {'n': alvo}).mappings().first()
+            return {'dias': int(r['n'] or 0), 'primeiro': r['ini'] or '',
+                    'ultimo': r['fim'] or ''}
+        except Exception as e:
+            print('[funcionario] historico falhou:', e, flush=True)
+            return vazio
+    return {'dias': contar_registros_funcionario(alvo), 'primeiro': '', 'ultimo': ''}
 def deactivate_employee(eid):
     with SessionLocal() as s:
         s.execute(update(Employee).where(Employee.id == eid).values(active=0))
