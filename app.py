@@ -674,6 +674,12 @@ def api_funcao_employee():
         return jsonify(db.set_funcao_funcionario(nome, data.get('funcao')))
     except ValueError as e:
         return _err(str(e))
+@app.route('/api/employees/historico', methods=['GET'])
+@login_required
+def api_historico_employee():
+    """Quantos dias de lancamento a pessoa tem: a tela avisa antes de renomear."""
+    nome = (request.args.get('nome') or '').strip()
+    return jsonify(db.historico_funcionario(nome))
 # ── Webhook: avisa um sistema externo a cada salvamento do Hora a Hora ────────
 # Ligado so por ambiente (Easypanel > connecting2 > Environment):
 #   WEBHOOK_URL       para onde mandar. Sem ela, nada e enviado.
