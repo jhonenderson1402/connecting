@@ -116,6 +116,18 @@
     .fn-input{ width:160px }
     .fn-tbl thead th, .fn-tbl tbody td{ padding-left:10px; padding-right:10px }
   }
+    /* janela Editar funcionario: ATENDENTE / LIDER */
+  .fn-seg{ display:flex; gap:6px }
+  .fn-seg button{
+    flex:1; height:34px; border-radius:8px; border:1px solid var(--border);
+    background:var(--secondary); color:var(--muted-fg); font-size:12px; font-weight:600;
+    font-family:inherit; cursor:pointer; display:flex; align-items:center;
+    justify-content:center; gap:7px; transition:all .13s;
+  }
+  .fn-seg button i{ width:8px; height:8px; border-radius:50%; display:block }
+  .fn-seg button:hover{ color:var(--fg) }
+  .fn-seg button.on{ border-color:var(--primary); color:var(--fg); background:rgba(251,191,36,.08) }
+  .fn-seg button.on.lid{ color:var(--primary) }
 </style>
 
 <div class="page-content fn-page">
@@ -329,7 +341,7 @@ function renderFuncionarios() {
         (ehLider ? 'Líder' : 'Atendente') + '</span></td>' +
       '<td><span class="fn-princ"><i></i>' + fnEsc(p.principal) + '</span></td>' +
       '<td><div class="fn-acoes">' +
-        '<button class="fn-ib" title="Renomear" ' +
+        '<button class="fn-ib" title="Editar" ' +
           'data-name="' + fnEsc(p.nome) + '" onclick="openRename(this)">' + ICO_LAPIS + '</button>' +
         '<button class="fn-ib danger" title="Remover do sistema" ' +
           'data-name="' + fnEsc(p.nome) + '" onclick="removerPessoa(this)">' + ICO_LIXO + '</button>' +
@@ -425,17 +437,21 @@ function openAddUnit(btn) {
   });
   document.body.appendChild(ov);
 }
-// ── Renomear a pessoa em todo o sistema ──
+// ── Editar a pessoa: nome e função ──
 // O nome e a chave do historico. Quem troca aqui, troca no Hora a Hora,
 // no comparecimento, nas vendas, nas punicoes, nas metas e nas confirmacoes.
+// A funcao vale para TODAS as unidades da pessoa: a lista e uma linha por pessoa.
 function openRename(btn) {
   const nome = btn.getAttribute('data-name') || '';
+  const meus = allEmployees.filter(e => String(e.name || '').trim() === nome);
+  const funcAtual = meus.some(e => e.funcao === 'LIDER') ? 'LIDER' : 'ATENDENTE';
+  let funcEsc = funcAtual;
   const ov = document.createElement('div');
   ov.className = 'modal-overlay show';
   ov.style.zIndex = 10000;
   ov.innerHTML =
     '<div class="modal" style="max-width:380px">' +
-      '<div class="modal-header"><span>Renomear funcionário</span>' +
+      '<div class="modal-header"><span>Editar funcionário</span>' +
         '<button class="modal-close" data-cancel="1">✕</button></div>' +
       '<div class="modal-body">' +
         '<div class="filter-group" style="margin-bottom:10px">' +
@@ -446,12 +462,17 @@ function openRename(btn) {
           '<label class="filter-label">NOVO NOME</label>' +
           '<input class="input" id="rn-novo" value="' + fnEsc(nome) + '" style="width:100%"/>' +
         '</div>' +
-        '<p id="rn-aviso" style="font-size:11.5px;line-height:1.5;color:var(--muted-fg);margin-bottom:14px">' +
-          'O nome vale para todo o histórico: Hora a Hora, comparecimento, vendas, ' +
-          'punições, metas e confirmações.</p>' +
+        '<div class="filter-group" style="margin-bottom:10px">' +
+          '<label class="filter-label">FUNÇÃO</label>' +
+          '<div class="fn-seg" id="rn-func">' +
+            '<button type="button" data-v="ATENDENTE"><i style="background:#71717a"></i>ATENDENTE</button>' +
+            '<button type="button" data-v="LIDER" class="lid"><i style="background:var(--primary)"></i>LÍDER</button>' +
+          '</div>' +
+        '</div>' +
+        '<p id="rn-aviso" style="font-size:11.5px;line-height:1.5;color:var(--muted-fg);margin-bottom:14px"></p>' +
         '<div style="display:flex;gap:8px;justify-content:flex-end">' +
           '<button class="btn btn-outline" data-cancel="1">Cancelar</button>' +
-          '<button class="btn btn-primary" data-ok="1">Renomear</button>' +
+          '<button class="btn btn-primary" data-ok="1">Salvar</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -459,19 +480,31 @@ function openRename(btn) {
 
   const campo = ov.querySelector('#rn-novo');
   const aviso = ov.querySelector('#rn-aviso');
-  const base  = aviso.innerHTML;
+  const base  = 'O nome vale para todo o histórico: Hora a Hora, comparecimento, vendas, ' +
+                'punições, metas e confirmações.';
   const chave = s => String(s == null ? '' : s).trim().toUpperCase();
 
-  // Avisa ANTES de clicar, se o nome digitado ja pertence a outra pessoa.
+  // Avisa ANTES de clicar: nome que ja pertence a outra pessoa, e funcao que
+  // vai mudar em mais de uma unidade.
   function checar() {
     const v = chave(campo.value);
     const existe = v && v !== chave(nome) &&
       allEmployees.some(e => chave(e.name) === v);
-    aviso.innerHTML = existe
+    let txt = existe
       ? '<b style="color:var(--primary)">Já existe alguém com esse nome.</b> ' +
         'As duas viram uma pessoa só e os números somam no histórico. Isso não tem volta.'
       : base;
+    if (funcEsc !== funcAtual && meus.length > 1)
+      txt += '<br>A função muda nas <b style="color:var(--primary)">' + meus.length +
+             ' unidades</b> em que a pessoa está.';
+    aviso.innerHTML = txt;
   }
+  function marcaFunc(v) {
+    funcEsc = v;
+    ov.querySelectorAll('#rn-func button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    checar();
+  }
+  marcaFunc(funcAtual);
   campo.addEventListener('input', checar);
   campo.addEventListener('keydown', ev => {
     if (ev.key === 'Enter') ov.querySelector('[data-ok]').click();
@@ -482,34 +515,52 @@ function openRename(btn) {
   ov.addEventListener('click', async ev => {
     const t = ev.target;
     if (t === ov || (t.closest && t.closest('[data-cancel]'))) { ov.remove(); return; }
+    const fb = t.closest && t.closest('#rn-func button');
+    if (fb) { marcaFunc(fb.dataset.v); return; }
     const ok = t.closest && t.closest('[data-ok]');
     if (!ok) return;
 
     const novo = campo.value.trim();
     if (!novo) { showToast('Digite o novo nome.', 'error'); return; }
-    if (novo === nome) { ov.remove(); return; }
+    const mudouNome = novo !== nome;
+    const mudouFunc = funcEsc !== funcAtual;
+    if (!mudouNome && !mudouFunc) { ov.remove(); return; }
 
     ok.disabled = true;
-    ok.textContent = 'Renomeando...';
+    ok.textContent = 'Salvando...';
+    const volta = () => { ok.disabled = false; ok.textContent = 'Salvar'; };
+    const feito = [];
     try {
-      const r = await fetch('/api/employees/rename', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({de: nome, para: novo})
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        showToast(d.error || 'Erro ao renomear.', 'error');
-        ok.disabled = false; ok.textContent = 'Renomear';
-        return;
+      if (mudouNome) {
+        const r = await fetch('/api/employees/rename', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({de: nome, para: novo})
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { showToast(d.error || 'Erro ao renomear.', 'error'); volta(); return; }
+        feito.push(d.juntou ? 'nomes juntados em um só'
+                            : 'nome trocado em ' + (d.dias || 0) + ' dia(s) de histórico');
+      }
+      if (mudouFunc) {
+        const r = await fetch('/api/employees/funcao', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({name: mudouNome ? novo : nome, funcao: funcEsc})
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          showToast(d.error || 'Erro ao trocar a função.', 'error');
+          if (mudouNome) { ov.remove(); await loadEmployees(); } else volta();
+          return;
+        }
+        feito.push('agora é ' + (funcEsc === 'LIDER' ? 'Líder' : 'Atendente'));
       }
       ov.remove();
       await loadEmployees();
-      showToast(d.juntou
-        ? 'Nomes juntados em um só.'
-        : 'Nome trocado em ' + (d.dias || 0) + ' dia(s) de histórico.');
+      const msg = feito.join(' e ');
+      showToast(msg.charAt(0).toUpperCase() + msg.slice(1) + '.');
     } catch (e) {
-      showToast('Erro ao renomear.', 'error');
-      ok.disabled = false; ok.textContent = 'Renomear';
+      showToast('Erro ao salvar.', 'error');
+      volta();
     }
   });
 }
