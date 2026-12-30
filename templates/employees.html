@@ -128,6 +128,14 @@
   .fn-seg button:hover{ color:var(--fg) }
   .fn-seg button.on{ border-color:var(--primary); color:var(--fg); background:rgba(251,191,36,.08) }
   .fn-seg button.on.lid{ color:var(--primary) }
+  /* Novo funcionario: NOME e SOBRENOME obrigatorios */
+  .fn-dois{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:4px }
+  .fn-obr{ color:#ef4444; font-weight:700 }
+  .input.fn-erro{ border-color:#ef4444 !important; box-shadow:0 0 0 3px rgba(239,68,68,.14) }
+  .fn-fica{ font-size:11px; color:var(--muted-fg); margin:2px 0 10px; min-height:15px }
+  .fn-fica b{ color:var(--fg) }
+  .fn-msg{ font-size:11.5px; color:#ef4444; margin:-4px 0 10px; display:none }
+  .fn-msg.ver{ display:block }
 </style>
 
 <div class="page-content fn-page">
@@ -188,11 +196,20 @@
       <button class="modal-close" onclick="closeAddModal()">✕</button>
     </div>
     <div class="modal-body">
-      <div class="filter-group" style="margin-bottom:12px">
-        <label class="filter-label">NOME</label>
-        <input class="input" id="new-name" placeholder="Nome completo" style="width:100%"
-               onkeydown="if(event.key==='Enter')addEmployee()"/>
+      <div class="fn-dois">
+        <div class="filter-group">
+          <label class="filter-label">NOME <b class="fn-obr">*</b></label>
+          <input class="input" id="new-name" placeholder="Ex.: Ana" style="width:100%"
+                 oninput="fnNomeNovo()" onkeydown="if(event.key==='Enter')addEmployee()"/>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label">SOBRENOME <b class="fn-obr">*</b></label>
+          <input class="input" id="new-sobrenome" placeholder="Ex.: Souza" style="width:100%"
+                 oninput="fnNomeNovo()" onkeydown="if(event.key==='Enter')addEmployee()"/>
+        </div>
       </div>
+      <p class="fn-fica" id="new-fica"></p>
+      <p class="fn-msg" id="new-msg"></p>
       <div class="filter-group" style="margin-bottom:12px">
         <label class="filter-label">FUNÇÃO</label>
         <select class="select" id="new-funcao" style="width:100%">
@@ -565,21 +582,67 @@ function openRename(btn) {
   });
 }
 // ── Novo funcionário ──
+// NOME e SOBRENOME sao obrigatorios e viram um nome so, em maiusculas
+// ("Ana" + "Souza" = "ANA SOUZA"), o mesmo formato do resto da lista.
+// A regra vale so aqui, na tela: o servidor continua aceitando um nome so,
+// porque "adicionar a outra unidade" reusa o nome de quem ja esta cadastrado.
+function fnLimpa(v){ return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+function fnNomeCompleto(){
+  const n = fnLimpa(document.getElementById('new-name').value);
+  const s = fnLimpa(document.getElementById('new-sobrenome').value);
+  return (n + ' ' + s).trim().toUpperCase();
+}
+function fnMsgNovo(txt){
+  const m = document.getElementById('new-msg');
+  m.textContent = txt || '';
+  m.classList.toggle('ver', !!txt);
+}
+function fnNomeNovo(){
+  const ni = document.getElementById('new-name');
+  const si = document.getElementById('new-sobrenome');
+  [ni, si].forEach(x => { if (fnLimpa(x.value)) x.classList.remove('fn-erro'); });
+  const nome = fnNomeCompleto();
+  let txt = '';
+  if (fnLimpa(ni.value) || fnLimpa(si.value)) {
+    txt = 'Vai ficar: <b>' + fnEsc(nome) + '</b>';
+    const ja = allEmployees.filter(e => fnLimpa(e.name).toUpperCase() === nome).map(e => e.unit);
+    if (ja.length) txt += ' · já cadastrada em ' + fnEsc(ja.join(', '));
+  }
+  document.getElementById('new-fica').innerHTML = txt;
+  fnMsgNovo('');
+}
 function openAddModal() {
+  fnNomeNovo();
   document.getElementById('modal-add').classList.add('show');
   document.getElementById('new-name').focus();
 }
 function closeAddModal() {
   document.getElementById('modal-add').classList.remove('show');
-  document.getElementById('new-name').value = '';
+  ['new-name', 'new-sobrenome'].forEach(id => {
+    const x = document.getElementById(id);
+    x.value = '';
+    x.classList.remove('fn-erro');
+  });
+  fnNomeNovo();
   const f = document.getElementById('new-funcao');
   if(f) f.value = 'ATENDENTE';
 }
 async function addEmployee() {
-  const name = document.getElementById('new-name').value.trim();
+  const ni = document.getElementById('new-name');
+  const si = document.getElementById('new-sobrenome');
+  const falta = [ni, si].filter(x => !fnLimpa(x.value));
+  falta.forEach(x => x.classList.add('fn-erro'));
+  if(falta.length) { fnMsgNovo('Preencha o nome e o sobrenome.'); falta[0].focus(); return; }
+  const name = fnNomeCompleto();
   const unit = document.getElementById('new-unit').value;
   const funcao = document.getElementById('new-funcao').value;
-  if(!name) { showToast('Digite um nome.', 'error'); return; }
+  // mesmo nome na MESMA unidade e cadastro repetido; em outra unidade e a
+  // mesma pessoa ganhando mais uma unidade, e isso continua valendo
+  const ja = allEmployees.filter(e => fnLimpa(e.name).toUpperCase() === name);
+  if(ja.some(e => e.unit === unit)) {
+    fnMsgNovo(name + ' já está cadastrada em ' + unit + '.');
+    return;
+  }
   try {
     const r = await fetch('/api/employees', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -587,12 +650,13 @@ async function addEmployee() {
     });
     if(!r.ok) {
       const d = await r.json().catch(() => ({}));
-      showToast(d.error || 'Erro ao adicionar.', 'error');
+      fnMsgNovo(d.error || 'Erro ao adicionar.');
       return;
     }
     closeAddModal();
     await loadEmployees();
-    showToast('Funcionário adicionado.');
+    showToast(ja.length ? name + ' adicionada também em ' + unit + '.'
+                        : 'Funcionário adicionado: ' + name + '.');
   } catch(e) { showToast('Erro ao adicionar.', 'error'); }
 }
 </script>
