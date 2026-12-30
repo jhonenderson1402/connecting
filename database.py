@@ -972,6 +972,27 @@ def create_employee(name, unit, active=True, funcao='ATENDENTE'):
         s.commit()
         s.refresh(e)
         return e.id
+def set_funcao_funcionario(nome, funcao):
+    """Troca a funcao (ATENDENTE ou LIDER) da pessoa em TODAS as unidades dela.
+
+    A tela de Funcionarios mostra uma linha por pessoa, e nao por unidade:
+    trocar so um registro deixaria a mesma pessoa lider numa unidade e
+    atendente na outra, sem ninguem ver.
+    """
+    funcao = str(funcao or '').strip().upper()
+    if funcao not in ('ATENDENTE', 'LIDER'):
+        raise ValueError("Funcao invalida. Use ATENDENTE ou LIDER.")
+    alvo = _nome_chave(nome)
+    if not alvo:
+        raise ValueError("Informe o nome.")
+    with SessionLocal() as s:
+        ids = [e.id for e in s.scalars(select(Employee)).all()
+               if _nome_chave(e.name) == alvo]
+        if not ids:
+            raise ValueError("Funcionario nao encontrado.")
+        s.execute(update(Employee).where(Employee.id.in_(ids)).values(funcao=funcao))
+        s.commit()
+    return {'nome': (nome or '').strip(), 'funcao': funcao, 'unidades': len(ids)}
 def deactivate_employee(eid):
     with SessionLocal() as s:
         s.execute(update(Employee).where(Employee.id == eid).values(active=0))
