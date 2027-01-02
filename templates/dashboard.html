@@ -2,7 +2,7 @@
 {% block content %}
 <script>
 (function(){
-function metasAnoMes(){ var now=new Date(); return {ano:now.getFullYear(), mes:parseInt(document.getElementById("filter-month").value)+1}; }
+function metasAnoMes(){ var now=new Date(), fy=document.getElementById("filter-year"); return {ano:(parseInt(fy && fy.value)||now.getFullYear()), mes:parseInt(document.getElementById("filter-month").value)+1}; }
 function realizadoComp(list){ var arr=list||(typeof allAppointments!=="undefined"?allAppointments:[]); var un={}, ba={}, ea={}, ec={}; arr.forEach(function(a){ var cd=a.comparecimento_data||{}; var c=0; Object.keys(cd).forEach(function(k){ if(/^__.*__$/.test(k)) return; c+=Number(cd[k])||0; ec[k]=(ec[k]||0)+(Number(cd[k])||0); }); un[a.unit]=(un[a.unit]||0)+c; var bd=cd.__bairros__||{}; Object.keys(bd).forEach(function(nm){ ba[nm]=(ba[nm]||0)+(Number(bd[nm]&&bd[nm].comp)||0); }); (a.rows||[]).forEach(function(row){ var nm=(row.name||"").trim(); if(!nm) return; var ag=0, sl=row.slots||{}; Object.keys(sl).forEach(function(h){ ag+=Number(sl[h])||0; }); ea[nm]=(ea[nm]||0)+ag; }); }); return {un:un, ba:ba, ea:ea, ec:ec}; }
 function metaEmpRowHtml(name,key,mAg,rAg,mComp,rComp){ var ca=(mAg>0&&rAg>=mAg)?"#22c55e":"#a1a1aa"; var cc=(mComp>0&&rComp>=mComp)?"#22c55e":"#a1a1aa"; var conv=rAg>0?Math.round((rComp/rAg)*100):0; var cv=conv>=60?"#22c55e":(conv>=30?"#fbbf24":"#ef4444"); return "<div style=\"display:grid;grid-template-columns:1fr 66px 34px 66px 34px 42px;gap:4px;align-items:center;padding:4px 8px;border-bottom:1px solid #161616\"><span style=\"font-size:11px;color:#c7c7cc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\">"+name+"</span><input type=\"text\" inputmode=\"numeric\" class=\"input meta-input\" data-key=\""+key+"\" data-field=\"agend\" value=\""+(mAg?nBR(mAg):"")+"\" placeholder=\"0\" style=\"height:26px;text-align:center;font-size:11px\"/><span style=\"text-align:center;font-size:11px;font-weight:700;color:"+ca+"\">"+rAg+"</span><input type=\"text\" inputmode=\"numeric\" class=\"input meta-input\" data-key=\""+key+"\" data-field=\"comp\" value=\""+(mComp?nBR(mComp):"")+"\" placeholder=\"0\" style=\"height:26px;text-align:center;font-size:11px\"/><span style=\"text-align:center;font-size:11px;font-weight:700;color:"+cc+"\">"+rComp+"</span><span style=\"text-align:right;font-size:11px;font-weight:700;color:"+cv+"\">"+conv+"%</span></div>"; }
 function metaRowHtml(label, key, cMes, cDiaAtual, aMes, aDiaAtual, aHora, isUnit, cReal, aReal, dias){
@@ -719,6 +719,67 @@ body.rgx-trocando,body.rgx-trocando *{transition:background-color .5s ease,color
 .rg-seg .ind{position:absolute;top:3px;bottom:3px;border-radius:6px;background:#1A1405;transition:left .4s cubic-bezier(.3,1.35,.5,1),width .4s cubic-bezier(.3,1.35,.5,1)}
 .rg-seg button{position:relative;z-index:1;border:0;background:none;font:inherit;font-size:12px;font-weight:750;color:rgba(26,20,5,.7);padding:5px 12px;border-radius:6px;cursor:pointer;transition:color .3s}
 .rg-seg button.on{color:#FFD54F}
+/* Data / Mês / Ano: cada botão abre a sua lista */
+.rg-seg button{display:flex;align-items:center;gap:4px}
+.rg-seg button svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.75;transition:transform .2s}
+.rg-seg button.aberto svg{transform:rotate(180deg)}
+#rg.carregando .rg-nums,#rg.carregando .rg-funil,#rg.carregando .rg-meta{opacity:.45;transition:opacity .2s}
+#rg.carregando .rg-cab span::after{content:' · carregando…'}
+#rg-pm{position:fixed;z-index:9999;display:none;width:210px;padding:6px;border-radius:12px;background:#1f2228;border:1px solid rgba(255,255,255,.1);
+ box-shadow:0 18px 40px -12px rgba(0,0,0,.85);color:#F4F4F5;font-family:Inter,system-ui,sans-serif;text-align:left;box-sizing:border-box}
+#rg-pm *{box-sizing:border-box}
+#rg-pm.on{display:block;animation:rgPm .16s ease-out}
+@keyframes rgPm{from{opacity:0;transform:translateY(-4px)}}
+#rg-pm button{font:inherit}
+#rg-pm .bx{width:100%;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:#16181d;color:#F4F4F5;font:inherit;font-size:12px;padding:0 10px;outline:none;margin-bottom:5px}
+#rg-pm .bx:focus{border-color:#FFBB00}
+#rg-pm .ops{max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
+#rg-pm .gr{font-size:10px;font-weight:800;letter-spacing:.08em;color:#FFC933;padding:8px 9px 3px;position:sticky;top:0;background:#1f2228}
+#rg-pm .op{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:7px;font-size:12.5px;color:#d4d4d8;cursor:pointer}
+#rg-pm .op:hover{background:rgba(255,255,255,.07)}
+#rg-pm .op i{width:14px;font-style:normal;color:#4ade80;font-weight:900}
+#rg-pm .op.sel{font-weight:800;color:#fff}
+#rg-pm .op small{margin-left:auto;font-size:10.5px;color:#8B93A3}
+#rg-pm .nada{padding:10px;font-size:12px;color:#8B93A3;text-align:center}
+#rg-pm.cal{width:276px;padding:10px}
+#rg-pm .pas{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+#rg-pm .pas span{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#6b7280}
+#rg-pm .pas span i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:800;background:rgba(255,255,255,.06);color:#8B93A3}
+#rg-pm .pas span.atual{color:#F4F4F5}#rg-pm .pas span.atual i{background:linear-gradient(180deg,#FFCB2E,#FFBB00);color:#1A1405}
+#rg-pm .pas span.feito{color:#4ade80}#rg-pm .pas span.feito i{background:rgba(34,197,94,.16);color:#4ade80}
+#rg-pm .pas em{flex:1;height:1px;background:rgba(255,255,255,.1)}
+#rg-pm .tr{display:flex;align-items:center;gap:5px;margin-bottom:10px;min-height:28px;flex-wrap:wrap}
+#rg-pm .tr span{color:#6b7280;font-weight:800}#rg-pm .tr b{font-size:12px;color:#8B93A3;font-weight:650}
+#rg-pm .tr button{border:1px solid rgba(255,187,0,.35);background:rgba(255,187,0,.1);color:#FFC933;font-size:12.5px;font-weight:800;border-radius:7px;padding:4px 9px;cursor:pointer}
+#rg-pm .tr button:hover{background:rgba(255,187,0,.25);color:#fff}
+#rg-pm .tr button.on{border-color:transparent;background:none;color:#8B93A3;font-weight:650;cursor:default;padding-left:0}
+#rg-pm .lista{display:flex;flex-direction:column;gap:6px}
+#rg-pm .lista button{display:flex;align-items:center;gap:10px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);border-radius:10px;padding:10px 12px;color:#F4F4F5;cursor:pointer;text-align:left}
+#rg-pm .lista button b{font-size:16px;font-weight:850}#rg-pm .lista button small{flex:1;font-size:11px;color:#8B93A3}#rg-pm .lista button span{color:#FFC933;font-size:18px}
+#rg-pm .lista button:hover{border-color:rgba(255,187,0,.6);background:rgba(255,187,0,.08)}
+#rg-pm .lista button.on{border-color:#FFBB00;box-shadow:inset 3px 0 0 #FFBB00}
+#rg-pm .grade{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#rg-pm .grade button{height:38px;border:1px solid rgba(255,255,255,.08);background:rgba(255,187,0,.1);color:#FFC933;font-size:13px;font-weight:800;border-radius:9px;cursor:pointer}
+#rg-pm .dias{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+#rg-pm .dias .sem{font-size:9.5px;font-weight:800;color:#6b7280;text-align:center;padding:2px 0 4px}
+#rg-pm .dias button{height:28px;border:0;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;background:rgba(255,187,0,.12);color:#FFC933;padding:0}
+#rg-pm .grade button:hover:not(:disabled),#rg-pm .dias button:hover:not(:disabled){background:rgba(255,187,0,.3);color:#fff}
+#rg-pm .grade button:disabled,#rg-pm .dias button:disabled{background:none;color:#4b5060;cursor:default;font-weight:500}
+#rg-pm .grade button.on,#rg-pm .dias button.on{background:linear-gradient(180deg,#FFCB2E,#FFBB00);color:#1A1405;border-color:#FFBB00}
+#rg-pm .dias button.hj:not(.on){box-shadow:inset 0 0 0 1px #FFBB00}
+#rg-pm .rod{display:flex;justify-content:space-between;align-items:center;margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07);font-size:11px;color:#8B93A3}
+#rg-pm .rod button{border:0;background:rgba(255,255,255,.07);color:#F4F4F5;font-size:11.5px;font-weight:700;border-radius:7px;padding:5px 10px;cursor:pointer}
+#rg-pm .rod button:hover{background:rgba(255,187,0,.25)}
+body.tema-claro #rg-pm{background:#fff;border-color:#E4E7EC;color:#1E2432;box-shadow:0 18px 40px -14px rgba(30,36,50,.35)}
+body.tema-claro #rg-pm .bx{background:#F7F8FA;border-color:#E4E7EC;color:#1E2432}
+body.tema-claro #rg-pm .gr{background:#fff;color:#8F6A00}
+body.tema-claro #rg-pm .op{color:#1E2432}body.tema-claro #rg-pm .op:hover{background:#F1F3F6}body.tema-claro #rg-pm .op.sel{color:#000}
+body.tema-claro #rg-pm .pas span.atual,body.tema-claro #rg-pm .lista button{color:#1E2432}
+body.tema-claro #rg-pm .lista button{background:#F7F8FA;border-color:#E4E7EC}
+body.tema-claro #rg-pm .tr button,body.tema-claro #rg-pm .lista button span{color:#8F6A00}
+body.tema-claro #rg-pm .grade button,body.tema-claro #rg-pm .dias button{background:#FFF7DB;color:#8F6A00;border-color:#F2E3B0}
+body.tema-claro #rg-pm .grade button:disabled,body.tema-claro #rg-pm .dias button:disabled{background:none;color:#C4C8D0;border-color:#EEF0F3}
+body.tema-claro #rg-pm .rod{border-color:#E4E7EC}body.tema-claro #rg-pm .rod button{background:#F1F3F6;color:#1E2432}
 .rg-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .rg-n{background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:8px 10px;animation:rgxSobe .5s cubic-bezier(.2,.8,.2,1) backwards}
 .rg-n:nth-child(2){animation-delay:.05s}.rg-n:nth-child(3){animation-delay:.1s}.rg-n:nth-child(4){animation-delay:.15s}
@@ -957,7 +1018,8 @@ body.tema-claro .rk-uh{background:#F7F8FA}
   <!-- filtros escondidos: o cartão Agendamentos do dia e o modal de Metas leem daqui -->
   <div style="display:none">
     <select id="filter-month"></select>
-    <select id="filter-type"><option value="month">Mês inteiro</option><option value="day" selected>Dia</option></select>
+    <select id="filter-type"><option value="month">Mês inteiro</option><option value="day" selected>Dia</option><option value="year">Ano inteiro</option></select>
+    <input type="hidden" id="filter-year">
     <select id="filter-day"></select>
   </div>
 
@@ -1691,8 +1753,15 @@ body.tema-claro .rk-uh{background:#F7F8FA}
       var ed  = document.getElementById('filter-day');
       var mi  = em ? parseInt(em.value) : hj.getMonth();
       if(isNaN(mi)) mi = hj.getMonth();
-      var ano = hj.getFullYear();
+      var ey  = document.getElementById('filter-year');
+      var ano = parseInt(ey && ey.value) || hj.getFullYear();
       var MS  = (typeof MONTHS !== 'undefined' ? MONTHS : []);
+
+      // Ano inteiro: só leitura, sem comemoração (a meta é a soma dos meses)
+      if(et && et.value === 'year'){
+        return { modo:'ano', url:'/api/agendamentos_dia?ano=' + ano,
+                 titulo:'Agendamentos do ano', rotulo:'Hora a Hora de ' + ano, vivo:false };
+      }
 
       if(et && et.value === 'day'){
         var dia = ed ? (parseInt(ed.value) || hj.getDate()) : hj.getDate();
@@ -1706,7 +1775,7 @@ body.tema-claro .rk-uh{background:#F7F8FA}
       return { modo:'mes', url:'/api/agendamentos_dia?ano=' + ano + '&mes=' + (mi+1),
                titulo:'Agendamentos do mês',
                rotulo:'Hora a Hora de ' + ((MS[mi] || '').toLowerCase() || 'mês'),
-               vivo: (mi === hj.getMonth()) };
+                 vivo: (mi === hj.getMonth() && ano === hj.getFullYear()) };
     }
     function emTV(){
       return !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -1745,7 +1814,7 @@ body.tema-claro .rk-uh{background:#F7F8FA}
           tx = document.getElementById('ag-tvmeta');
       if(!bm || !pc || !tx) return;
       var f = function(v){ return (typeof nBR === 'function') ? nBR(v) : v; };
-      var qual = (modo === 'mes') ? 'do mês' : 'do dia';
+      var qual = (modo === 'ano') ? 'do ano' : (modo === 'mes') ? 'do mês' : 'do dia';
       if(!(meta > 0)){ bm.style.width = '0'; pc.textContent = ''; tx.textContent = 'Meta ' + qual + ' não cadastrada'; return; }
       var p = Math.round(feito / meta * 100);
       bm.style.width = Math.min(100, p) + '%';
@@ -1852,12 +1921,12 @@ body.tema-claro .rk-uh{background:#F7F8FA}
         // No filtro Dia escreve em meta_dia; no filtro Mes, em meta_agend.
         // Meta zerada tambem vira campo, senao a unidade sem meta so poderia
         // ser ajustada abrindo o modal — que e justo o que queremos evitar.
-        var mensal = (modo === 'mes');
+        var mensal = (modo === 'mes' || modo === 'ano');
         var meta   = Number(mensal ? u.meta_mes : u.meta_dia) || 0;
         var feito  = u.total || 0;
         var campo  = '<input class="ag-meta-in" data-uni="' + esc(u.unidade) +
                      '" data-campo="' + (mensal ? 'mes' : 'dia') +
-                     '" value="' + (meta || '') + '" placeholder="—"' +
+                     '" value="' + (meta || '') + '" placeholder="—"' + (modo === 'ano' ? ' readonly' : '') +
                      ' title="Clique para editar a meta ' + (mensal ? 'do mês' : 'do dia') + '"/>' +
                      '<span class="ag-meta-sv" data-sv="' + esc(u.unidade) + '"></span>';
         var bloco;
@@ -1866,14 +1935,14 @@ body.tema-claro .rk-uh{background:#F7F8FA}
           var pct   = Math.min(100, Math.round(feito / meta * 100));
           var cor   = (feito >= meta) ? '#22c55e' : (pct >= 60 ? '#fbbf24' : '#f59e0b');
           bloco = '<div class="ag-meta"><div class="l">' +
-                    '<span class="k">Meta<span class="vn-only"> ' + (mensal ? 'do mês' : 'do dia') + '</span></span>' + campo +
+                  '<span class="k">Meta<span class="vn-only"> ' + (modo === 'ano' ? 'do ano' : mensal ? 'do mês' : 'do dia') + '</span></span>' + campo +
                     (feito >= meta
                       ? '<span class="ok">✓ Meta batida</span>'
                       : '<span class="falta" style="color:' + cor + '"><small>Faltam</small>' + falta + '</span>') +
                   '</div><div class="ag-barra"><i style="width:' + pct + '%;background:' + cor + '"></i></div></div>';
         } else {
           bloco = '<div class="ag-meta"><div class="l">' +
-                    '<span class="k">Meta<span class="vn-only"> ' + (mensal ? 'do mês' : 'do dia') + '</span></span>' + campo +
+                    '<span class="k">Meta<span class="vn-only"> ' + (modo === 'ano' ? 'do ano' : mensal ? 'do mês' : 'do dia') + '</span></span>' + campo +
                     '<span class="semmeta">não cadastrada</span>' +
                   '</div><div class="ag-barra"><i style="width:0"></i></div></div>';
         }
@@ -1909,7 +1978,8 @@ body.tema-claro .rk-uh{background:#F7F8FA}
       var em = document.getElementById('filter-month');
       var mi = em ? parseInt(em.value) : hj.getMonth();
       if(isNaN(mi)) mi = hj.getMonth();
-      return { ano: hj.getFullYear(), mes: mi + 1 };
+      var ey = document.getElementById('filter-year');
+      return { ano: (parseInt(ey && ey.value) || hj.getFullYear()), mes: mi + 1 };
     }
     function avisoMeta(uni, texto, cls){
       var el = document.querySelector('.ag-meta-sv[data-sv="' +
@@ -1920,6 +1990,8 @@ body.tema-claro .rk-uh{background:#F7F8FA}
       if(cls === 'salvo') setTimeout(function(){ el.classList.remove('on'); }, 1800);
     }
     async function salvaMetaCartao(uni, qual, valor){
+      // no Ano inteiro a meta mostrada é a soma dos meses: não grava nada
+      if((document.getElementById('filter-type') || {}).value === 'year') return;
       var am = metaAnoMes();
       avisoMeta(uni, 'salvando…', 'salvando');
       try{
@@ -2510,14 +2582,18 @@ body.tema-claro .rk-uh{background:#F7F8FA}
 let allAppointments = [];
 let allEmployees = [];
 
-var RGX = { per:'d', d:null, prevNums:{} };
+var RGX = { per:'d', d:null, prevNums:{}, seq:0, cal:null };
+(function(){ var h = new Date(); RGX.dAno = RGX.mAno = RGX.aAno = h.getFullYear(); RGX.dMes = RGX.mMes = h.getMonth()+1; RGX.dDia = h.getDate(); })();
+var RGX_SEM = ['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
 var RGX_SETA = '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
 function rgxN(v){ return (typeof nBR === 'function') ? nBR(v) : v; }
 function rgxSemAc(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase(); }
 function rgxEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function rgxDk(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 async function rgxGet(url){ try{ var r = await fetch(url); return r.ok ? await r.json() : null; }catch(e){ return null; } }
-
+function rgxCap(t){ t = String(t||''); return t.charAt(0) + t.slice(1).toLowerCase(); }
+function rgx2(n){ return String(n).padStart(2,'0'); }
+  
 /* sub-unidades: aparecem dentro da unidade principal (nome sem acento) */
 var RGX_GRUPOS = { 'PARA':['PARA - BLACK FRIDAY'], 'MANAUS':['MANAUS - BLACK FRIDAY'], 'FORTALEZA':['FORTALEZA - BLACK FRIDAY'] };
 
@@ -2545,39 +2621,81 @@ function rgxLeadsReg(dias, alvo){ var m={}; (dias||[]).forEach(function(d){ (d.r
 function rgxAcomp(dias){ var t={ag:0,comp:0}; (dias||[]).forEach(function(d){ (d.rows||[]).forEach(function(l){ t.ag += Number(l.ag)||0; t.comp += Number(l.ex)||0; }); }); return t; }
 
 async function rgxCarrega(){
-  var hj = new Date(), ano = hj.getFullYear(), mi = hj.getMonth(), D = {};
+  var seq = ++RGX.seq, hj = new Date(), D = {}, MS = (typeof MONTHS !== 'undefined' ? MONTHS : []);
+  if(!RGX.cal) RGX.cal = (await rgxGet('/api/periodos_com_dados')) || {};
   if(RGX.per === 'd'){
-    var hoje = rgxDk(hj), on = new Date(hj); on.setDate(hj.getDate()-1); var ontem = rgxDk(on);
+    var dt = new Date(RGX.dAno, RGX.dMes-1, RGX.dDia), k = rgxDk(dt), hoje = (k === rgxDk(hj));
+    var an = rgxDiaAnterior(dt), ka = rgxDk(an), on = new Date(hj); on.setDate(hj.getDate()-1);
+    var outroMes = an.getMonth() !== dt.getMonth() || an.getFullYear() !== dt.getFullYear();
     var r = await Promise.all([
-      rgxGet('/api/appointments?date='+hoje), rgxGet('/api/appointments?date='+ontem),
-      rgxGet('/api/leads_recebidos_mes?ano='+ano+'&mes='+(mi+1)),
-      on.getMonth() !== mi ? rgxGet('/api/leads_recebidos_mes?ano='+on.getFullYear()+'&mes='+(on.getMonth()+1)) : Promise.resolve(null),
-      rgxGet('/api/leads_totais?date='+hoje), rgxGet('/api/agendamentos_dia?date='+hoje), rgxGet('/api/leads_por_tmk?date='+hoje)]);
-    var c = rgxSomaAppt(r[0]), p = rgxSomaAppt(r[1]);
-    D = { ap:r[0]||[], lt:r[4]||{}, lr:rgxLeadsReg(r[2],hoje), ad:r[5]||{}, lpt:r[6]||{}, cmp:'vs. ontem',
-          cur:{L:rgxLeadsDia(r[2],hoje), A:c.ag, C:c.comp}, prev:{L:rgxLeadsDia(r[3]||r[2],ontem), A:p.ag, C:p.comp}, uni:c.uni };
+      rgxGet('/api/appointments?date='+k), rgxGet('/api/appointments?date='+ka),
+      rgxGet('/api/leads_recebidos_mes?ano='+RGX.dAno+'&mes='+RGX.dMes),
+      outroMes ? rgxGet('/api/leads_recebidos_mes?ano='+an.getFullYear()+'&mes='+(an.getMonth()+1)) : Promise.resolve(null),
+      rgxGet('/api/agendamentos_dia?date='+k), rgxGet('/api/leads_por_tmk?date='+k)]);
+    if(seq !== RGX.seq) return;                  // trocaram de novo no meio: vale o último
+    var c = rgxSomaAppt(r[0]), p = rgxSomaAppt(r[1]), dtx = rgx2(RGX.dDia)+'/'+rgx2(RGX.dMes)+'/'+RGX.dAno;
+    D = { ap:r[0]||[], lr:rgxLeadsReg(r[2],k), ad:r[4]||{}, lpt:r[5]||{},
+          cmp: (hoje && ka === rgxDk(on)) ? 'vs. ontem' : 'vs. '+rgx2(an.getDate())+'/'+rgx2(an.getMonth()+1),
+          cur:{L:rgxLeadsDia(r[2],k), A:c.ag, C:c.comp}, prev:{L:rgxLeadsDia(r[3]||r[2],ka), A:p.ag, C:p.comp}, uni:c.uni,
+          rot: hoje ? 'hoje até agora' : RGX_SEM[dt.getDay()].toLowerCase()+', '+dtx, curto: hoje ? 'Hoje' : dtx, vivo: hoje };
+  } else if(RGX.per === 'm'){
+    var a = RGX.mAno, m = RGX.mMes, pm = m>1 ? m-1 : 12, pa = m>1 ? a : a-1, outroAno = (a !== hj.getFullYear());
+    var r2 = await Promise.all([rgxMesDados(a, m, true), rgxMesDados(pa, pm, false), rgxGet('/api/agendamentos_dia?ano='+a+'&mes='+m)]);
+    if(seq !== RGX.seq) return;
+    var a1 = rgxAcomp(r2[0].ac), a0 = rgxAcomp(r2[1].ac), cu = rgxSomaAppt(r2[0].ap);
+    D = { ap:r2[0].ap, lr:rgxLeadsReg(r2[0].lr), ad:r2[2]||{}, lpt:r2[0].lpt,
+          cmp: (r2[1].ac.length || r2[1].lr.length) ? 'vs. '+String(MS[pm-1]||'').toLowerCase()+(pa !== a ? ' '+pa : '') : 'mês anterior sem dados',
+          cur:{L:rgxLeadsDia(r2[0].lr), A:a1.ag, C:a1.comp}, prev:{L:rgxLeadsDia(r2[1].lr), A:a0.ag, C:a0.comp}, uni:cu.uni,
+          rot: String(MS[m-1]||'').toLowerCase()+(outroAno ? ' de '+a : ''), curto: rgxCap(MS[m-1])+(outroAno ? ' '+a : ''),
+          vivo: !outroAno && m === hj.getMonth()+1 };
   } else {
-    var pm = mi>0 ? mi-1 : 11, pa = mi>0 ? ano : ano-1;
-    var r2 = await Promise.all([
-      rgxGet('/api/acompanhamento_mes?ano='+ano+'&mes='+(mi+1)), rgxGet('/api/acompanhamento_mes?ano='+pa+'&mes='+(pm+1)),
-      rgxGet('/api/leads_recebidos_mes?ano='+ano+'&mes='+(mi+1)), rgxGet('/api/leads_recebidos_mes?ano='+pa+'&mes='+(pm+1)),
-      rgxGet('/api/appointments?year='+ano+'&month='+(mi+1)), rgxGet('/api/leads_totais?year='+ano+'&month='+(mi+1)),
-      rgxGet('/api/agendamentos_dia?ano='+ano+'&mes='+(mi+1)), rgxGet('/api/leads_por_tmk?year='+ano+'&month='+(mi+1))]);
-    var a1 = rgxAcomp(r2[0]), a0 = rgxAcomp(r2[1]), cu = rgxSomaAppt(r2[4]);
-    var MS = (typeof MONTHS !== 'undefined' ? MONTHS : []);
-    D = { ap:r2[4]||[], lt:r2[5]||{}, lr:rgxLeadsReg(r2[2]), ad:r2[6]||{}, lpt:r2[7]||{}, cmp:'vs. '+String(MS[pm]||'mês anterior').toLowerCase(),
-          cur:{L:rgxLeadsDia(r2[2]), A:a1.ag, C:a1.comp}, prev:{L:rgxLeadsDia(r2[3]), A:a0.ag, C:a0.comp}, uni:cu.uni };
+    var y = RGX.aAno;
+    var r3 = await Promise.all([rgxMeses(y, rgxMesesAno(y), true), rgxMeses(y-1, rgxMesesDe(y-1), false), rgxGet('/api/agendamentos_dia?ano='+y)]);
+    if(seq !== RGX.seq) return;
+    var b1 = rgxAcomp(r3[0].ac), b0 = rgxAcomp(r3[1].ac), cy = rgxSomaAppt(r3[0].ap);
+    D = { ap:r3[0].ap, lr:rgxLeadsReg(r3[0].lr), ad:r3[2]||{}, lpt:r3[0].lpt,
+          cmp: (r3[1].ac.length || r3[1].lr.length) ? 'vs. '+(y-1) : 'ano anterior sem dados',
+          cur:{L:rgxLeadsDia(r3[0].lr), A:b1.ag, C:b1.comp}, prev:{L:rgxLeadsDia(r3[1].lr), A:b0.ag, C:b0.comp}, uni:cy.uni,
+          rot: 'ano de '+y, curto: 'Ano de '+y, vivo: y === hj.getFullYear() };
   }
   allAppointments = D.ap;
   RGX.d = D;
+  document.getElementById('rg').classList.remove('carregando');
   rgxResumo(); rgxUnidades();
   if(document.getElementById('rk-ov') && document.getElementById('rk-ov').classList.contains('on')) rkDesenha();
+}
+
+/* ── anos, meses e dias que têm lançamento: {2026:{8:[1,2,4,...]}} (/api/periodos_com_dados) ── */
+function rgxAnos(){ var l = Object.keys(RGX.cal || {}).map(Number).sort(function(a,b){ return b-a; }); return l.length ? l : [new Date().getFullYear()]; }
+function rgxMesesDe(a){ return Object.keys((RGX.cal || {})[a] || {}).map(Number).sort(function(x,y){ return x-y; }); }
+function rgxDiasDe(a, m){ return (((RGX.cal || {})[a] || {})[m] || []).map(Number); }
+function rgxMesesAno(a){ var ms = rgxMesesDe(a); if(ms.length) return ms;
+  var hj = new Date(), ult = (a === hj.getFullYear()) ? hj.getMonth()+1 : 12, out = []; for(var m = 1; m <= ult; m++) out.push(m); return out; }
+function rgxDiaAnterior(dt){ var t = new Date(dt);
+  for(var i = 0; i < 60; i++){ t.setDate(t.getDate()-1); if(rgxDiasDe(t.getFullYear(), t.getMonth()+1).indexOf(t.getDate()) >= 0) return t; }
+  t = new Date(dt); t.setDate(t.getDate()-1); return t; }      // sem a lista: o dia de antes
+/* um mês inteiro; comAp = também o Hora a Hora e os leads por TMK (Unidades e Rank) */
+async function rgxMesDados(a, m, comAp){
+  var q = [rgxGet('/api/acompanhamento_mes?ano='+a+'&mes='+m), rgxGet('/api/leads_recebidos_mes?ano='+a+'&mes='+m)];
+  if(comAp) q.push(rgxGet('/api/appointments?year='+a+'&month='+m), rgxGet('/api/leads_por_tmk?year='+a+'&month='+m));
+  var r = await Promise.all(q);
+  return {ac:r[0]||[], lr:r[1]||[], ap:r[2]||[], lpt:r[3]||{}};
+}
+/* vários meses, de 3 em 3 para não pesar no servidor */
+async function rgxMeses(a, meses, comAp){
+  var t = {ac:[], lr:[], ap:[], lpt:{}};
+  for(var i = 0; i < meses.length; i += 3){
+    var r = await Promise.all(meses.slice(i, i+3).map(function(m){ return rgxMesDados(a, m, comAp); }));
+    r.forEach(function(x){ t.ac = t.ac.concat(x.ac); t.lr = t.lr.concat(x.lr); t.ap = t.ap.concat(x.ap);
+      Object.keys(x.lpt).forEach(function(k){ t.lpt[k] = (t.lpt[k]||0) + (Number(x.lpt[k])||0); }); });
+  }
+  return t;
 }
 
 /* ── Resumo Geral dourado ── */
 function rgxTag(c, p){ if(!p) return '<em>—</em>'; var d = Math.round((c-p)/p*100); return '<em class="'+(d<0?'dn':'')+'">'+(d>0?'+':'')+d+'%</em>'; }
 function rgxMetaTotal(){
-  var ad = (RGX.d && RGX.d.ad && RGX.d.ad.unidades) || [], mes = RGX.per === 'm', meta=0, feito=0, ok=0, n=0;
+  var ad = (RGX.d && RGX.d.ad && RGX.d.ad.unidades) || [], mes = RGX.per !== 'd', meta=0, feito=0, ok=0, n=0;
   ad.forEach(function(u){ var m = Number(mes ? u.meta_mes : u.meta_dia)||0, f = u.total||0;
     if(u.tv_somar === false) return; meta += m; feito += f; if(m>0){ n++; if(f>=m) ok++; } });
   return {meta:meta, feito:feito, ok:ok, n:n};
@@ -2585,14 +2703,22 @@ function rgxMetaTotal(){
 function rgxDiasUteis(){ var hj=new Date(), ult=new Date(hj.getFullYear(), hj.getMonth()+1, 0).getDate(), n=0;
   for(var d=hj.getDate(); d<=ult; d++) if(new Date(hj.getFullYear(), hj.getMonth(), d).getDay() !== 0) n++; return n; }
 function rgxResumo(){
-  var D = RGX.d, c = D.cur, p = D.prev, el = document.getElementById('rg');
+  var D = RGX.d, c = D.cur, p = D.prev, el = document.getElementById('rg'), per = RGX.per;
   var cA = c.L>0 ? Math.round(c.A/c.L*100) : 0, cC = c.A>0 ? Math.round(c.C/c.A*100) : 0, pC = p.A>0 ? Math.round(p.C/p.A*100) : 0;
-  var mt = rgxMetaTotal(), pm = mt.meta>0 ? Math.round(mt.feito/mt.meta*100) : 0, mes = RGX.per === 'm';
-  var MS = (typeof MONTHS !== 'undefined' ? MONTHS : []), mn = String(MS[new Date().getMonth()]||'').toLowerCase();
-  var rod = mt.meta>0 ? (mes ? 'faltam '+rgxN(Math.max(0, mt.meta-mt.feito))+' · '+rgxDiasUteis()+' dias úteis' : mt.ok+' de '+mt.n+' unidades já bateram') : 'meta não cadastrada';
+  var mt = rgxMetaTotal(), pm = mt.meta>0 ? Math.round(mt.feito/mt.meta*100) : 0;
+  var MS = (typeof MONTHS !== 'undefined' ? MONTHS : []), falta = rgxN(Math.max(0, mt.meta-mt.feito));
+  var rod = !(mt.meta>0) ? 'meta não cadastrada'
+          : !D.vivo ? 'fechou · '+mt.ok+' de '+mt.n+' unidades bateram'
+          : per === 'd' ? mt.ok+' de '+mt.n+' unidades já bateram'
+          : per === 'm' ? 'faltam '+falta+' · '+rgxDiasUteis()+' dias úteis'
+          : 'faltam '+falta+' · até dezembro';
+  function on(x){ return per === x ? ' class="on"' : ''; }
   el.innerHTML =
-   '<div class="rg-cab"><div><b>Resumo Geral</b><span>todas as unidades · '+(mes ? mn : 'hoje até agora')+'</span></div>'+
-     '<div class="rg-seg" id="rg-seg"><span class="ind"></span><button type="button" data-p="d"'+(mes?'':' class="on"')+'>Hoje</button><button type="button" data-p="m"'+(mes?' class="on"':'')+'>Mês</button></div></div>'+
+   '<div class="rg-cab"><div><b>Resumo Geral</b><span>todas as unidades · '+D.rot+'</span></div>'+
+     '<div class="rg-seg" id="rg-seg"><span class="ind"></span>'+
+       '<button type="button" data-p="d"'+on('d')+' title="Escolher o dia">'+rgxRotData()+RGX_SETA+'</button>'+
+       '<button type="button" data-p="m"'+on('m')+' title="Escolher o mês">'+rgxCap(MS[RGX.mMes-1]||'Mês')+RGX_SETA+'</button>'+
+       '<button type="button" data-p="a"'+on('a')+' title="Escolher o ano">'+RGX.aAno+RGX_SETA+'</button></div></div>'+
    '<div class="rg-nums">'+
      '<div class="rg-n"><small>Leads recebidos</small><b data-v="'+c.L+'">'+rgxN(c.L)+'</b>'+rgxTag(c.L,p.L)+'<span class="cp">'+D.cmp+'</span></div>'+
      '<div class="rg-n"><small>Agendamentos</small><b data-v="'+c.A+'">'+rgxN(c.A)+'</b>'+rgxTag(c.A,p.A)+'<span class="cp">'+D.cmp+'</span></div>'+
@@ -2602,7 +2728,7 @@ function rgxResumo(){
    '<div class="rg-funil"><div class="lb">Conversão do funil</div><div class="et"><span>Leads</span><span class="seta"><b>'+cA+'%</b></span><span>Agend.</span><span class="seta"><b>'+cC+'%</b></span><span>Comp.</span></div></div>'+
    '<div class="rk-btn" id="rk-btn" role="button" tabindex="0"><span class="ico"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/></svg></span>'+
      '<div><b>Rank</b><small>geral e por unidade</small></div><span class="seta">→</span></div>'+
-   '<div class="rg-meta"><div class="l">'+(mes?'Meta do mês':'Meta do dia')+' <b data-v="'+pm+'" data-pc="1">'+pm+'%</b><span>'+rgxN(mt.feito)+' de '+rgxN(mt.meta)+'</span></div>'+
+   '<div class="rg-meta"><div class="l">'+(per==='d' ? 'Meta do dia' : per==='m' ? 'Meta do mês' : 'Meta do ano')+' <b data-v="'+pm+'" data-pc="1">'+pm+'%</b><span>'+rgxN(mt.feito)+' de '+rgxN(mt.meta)+'</span></div>'+
      '<div class="br"><i style="width:'+(RGX.prevNums.w||0)+'%"></i></div><div class="rod">'+rod+'</div></div>';
   // números contam do valor anterior até o novo
   el.querySelectorAll('b[data-v]').forEach(function(b, i){ var alvo = Number(b.getAttribute('data-v'))||0, pc = b.hasAttribute('data-pc'),
@@ -2611,28 +2737,142 @@ function rgxResumo(){
     requestAnimationFrame(passo); });
   RGX.prevNums.v = [].map.call(el.querySelectorAll('b[data-v]'), function(b){ return Number(b.getAttribute('data-v'))||0; });
   var bi = el.querySelector('.rg-meta .br i'); requestAnimationFrame(function(){ bi.style.width = Math.min(100,pm)+'%'; }); RGX.prevNums.w = Math.min(100,pm);
-  // Hoje / Mês com o fundo que desliza
-  var sg = document.getElementById('rg-seg'), on = sg.querySelector('button.on'), ind = sg.querySelector('.ind');
-  ind.style.transition='none'; ind.style.left=(RGX.prevNums.l!=null?RGX.prevNums.l:on.offsetLeft)+'px'; ind.style.width=(RGX.prevNums.lw||on.offsetWidth)+'px'; void ind.offsetWidth;
-  ind.style.transition=''; requestAnimationFrame(function(){ ind.style.left=on.offsetLeft+'px'; ind.style.width=on.offsetWidth+'px'; });
-  RGX.prevNums.l = on.offsetLeft; RGX.prevNums.lw = on.offsetWidth;
-  sg.querySelectorAll('button').forEach(function(b){ b.onclick = function(){ var np=b.getAttribute('data-p'); if(np===RGX.per) return; rgxTrocaPer(np); }; });
+  // Data / Mês / Ano com o fundo que desliza
+  var sg = document.getElementById('rg-seg'), bo = sg.querySelector('button.on'), ind = sg.querySelector('.ind');
+  ind.style.transition='none'; ind.style.left=(RGX.prevNums.l!=null?RGX.prevNums.l:bo.offsetLeft)+'px'; ind.style.width=(RGX.prevNums.lw||bo.offsetWidth)+'px'; void ind.offsetWidth;
+  ind.style.transition=''; requestAnimationFrame(function(){ ind.style.left=bo.offsetLeft+'px'; ind.style.width=bo.offsetWidth+'px'; });
+  RGX.prevNums.l = bo.offsetLeft; RGX.prevNums.lw = bo.offsetWidth;
+  // clicar troca para o período e abre a lista; clicar de novo fecha
+  sg.querySelectorAll('button').forEach(function(b){ b.onclick = function(e){ e.stopPropagation(); var np = b.getAttribute('data-p');
+    if(rgxPm().dataset.t === np){ rgxMenuFecha(); return; }
+    if(np !== RGX.per) rgxTrocaPer(np);
+    rgxMenuAbre(np); }; });
+  rgxMenuPos();
   document.getElementById('rk-btn').onclick = function(){ rkAbrir(); };
 }
+function rgxRotData(){ return rgx2(RGX.dDia)+'/'+rgx2(RGX.dMes)+'/'+String(RGX.dAno).slice(2); }
 function rgxTrocaPer(np){
   RGX.per = np;
-  // o cartão Agendamentos do dia (Acompanhamento AGS) segue o mesmo Hoje / Mês
-  var ft = document.getElementById('filter-type'); ft.value = (np === 'm') ? 'month' : 'day'; ft.dispatchEvent(new Event('change'));
-  var rg = document.getElementById('rg'); rg.classList.remove('trocou'); void rg.offsetWidth; rg.classList.add('trocou');
+  rgxFiltros();
+  var rg = document.getElementById('rg'); rg.classList.remove('trocou'); void rg.offsetWidth; rg.classList.add('trocou', 'carregando');
   var cp = document.getElementById('uc-corpo'); cp.classList.remove('troca'); void cp.offsetWidth; cp.classList.add('troca');
   rgxCarrega();
+}
+/* o cartão Agendamentos (Acompanhamento AGS) e o modal de Metas leem estes filtros escondidos */
+function rgxFiltros(){
+  var fy = document.getElementById('filter-year'), fm = document.getElementById('filter-month'),
+      fd = document.getElementById('filter-day'), ft = document.getElementById('filter-type');
+  if(!ft || !fy) return;
+  if(RGX.per === 'd'){ fy.value = RGX.dAno; fm.value = RGX.dMes-1; fd.value = RGX.dDia; ft.value = 'day'; }
+  else if(RGX.per === 'm'){ fy.value = RGX.mAno; fm.value = RGX.mMes-1; ft.value = 'month'; }
+  else { fy.value = RGX.aAno; ft.value = 'year'; }
+  ft.dispatchEvent(new Event('change'));
+}
+
+/* ── a lista de Data / Mês / Ano: mora no <body>, então o Resumo pode se redesenhar sem fechá-la ── */
+function rgxPm(){
+  var pm = document.getElementById('rg-pm');
+  if(!pm){
+    pm = document.createElement('div'); pm.id = 'rg-pm'; pm.className = 'rg-pm'; document.body.appendChild(pm);
+    pm.addEventListener('click', function(e){ e.stopPropagation(); });
+    document.addEventListener('click', rgxMenuFecha);
+    window.addEventListener('resize', rgxMenuFecha);
+    window.addEventListener('scroll', function(e){ if(!pm.contains(e.target)) rgxMenuFecha(); }, true);
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape') rgxMenuFecha(); });
+  }
+  return pm;
+}
+function rgxMenuFecha(){
+  var pm = document.getElementById('rg-pm'); if(!pm) return;
+  pm.className = 'rg-pm'; pm.dataset.t = ''; pm.innerHTML = ''; pm.onclick = null;
+  document.querySelectorAll('#rg-seg button.aberto').forEach(function(b){ b.classList.remove('aberto'); });
+}
+function rgxMenuPos(){
+  var pm = document.getElementById('rg-pm'), t = pm && pm.dataset.t; if(!t) return;
+  var bt = document.querySelector('#rg-seg button[data-p="'+t+'"]'); if(!bt){ rgxMenuFecha(); return; }
+  document.querySelectorAll('#rg-seg button').forEach(function(b){ b.classList.toggle('aberto', b === bt); });
+  var r = bt.getBoundingClientRect(), w = pm.offsetWidth, x = (t === 'd') ? r.left : r.right - w;
+  pm.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
+  pm.style.top = (r.bottom + 8) + 'px';
+}
+function rgxMenuAbre(tipo){
+  var pm = rgxPm(), MS = (typeof MONTHS !== 'undefined' ? MONTHS : []);
+  pm.dataset.t = tipo; pm.className = 'rg-pm on' + (tipo === 'd' ? ' cal' : ''); pm.onclick = null;
+  if(tipo === 'd') return rgxCalAbre();
+  pm.innerHTML = '<input class="bx" placeholder="'+(tipo === 'm' ? 'DIGITE O MÊS' : 'DIGITE O ANO')+'"><div class="ops"></div>';
+  var bx = pm.querySelector('.bx'), ops = pm.querySelector('.ops');
+  function sa(s){ return rgxSemAc(s).toLowerCase(); }
+  function desenha(){ var q = sa(bx.value), h = '';
+    if(tipo === 'm'){
+      // só os meses com dados, agrupados por ano, do mais novo para o mais velho
+      rgxAnos().forEach(function(y){
+        var ms = rgxMesesAno(y).slice().reverse().filter(function(m){ return !q || sa(MS[m-1]+' '+y).indexOf(q) >= 0; });
+        if(!ms.length) return;
+        h += '<div class="gr">'+y+'</div>' + ms.map(function(m){ var sel = RGX.per === 'm' && RGX.mAno === y && RGX.mMes === m;
+          return '<div class="op'+(sel?' sel':'')+'" data-a="'+y+'" data-m="'+m+'"><i>'+(sel?'✓':'')+'</i>'+rgxCap(MS[m-1])+'</div>'; }).join('');
+      });
+    } else {
+      rgxAnos().forEach(function(y){ if(q && String(y).indexOf(q) < 0) return; var n = rgxMesesDe(y).length, sel = RGX.per === 'a' && RGX.aAno === y;
+        h += '<div class="op'+(sel?' sel':'')+'" data-a="'+y+'"><i>'+(sel?'✓':'')+'</i>'+y+'<small>'+n+(n === 1 ? ' mês' : ' meses')+'</small></div>'; });
+    }
+    ops.innerHTML = h || '<div class="nada">Nada encontrado</div>';
+    var s = ops.querySelector('.sel'); if(s) ops.scrollTop = Math.max(0, s.offsetTop - 60); }
+  bx.oninput = desenha;
+  bx.onkeydown = function(e){ if(e.key === 'Enter'){ var f = ops.querySelector('.op'); if(f) f.click(); } };
+  ops.onclick = function(e){ var o = e.target.closest('.op'); if(!o) return;
+    if(tipo === 'm'){ RGX.mAno = Number(o.dataset.a); RGX.mMes = Number(o.dataset.m); } else RGX.aAno = Number(o.dataset.a);
+    rgxMenuFecha(); rgxTrocaPer(tipo); };
+  desenha(); rgxMenuPos(); setTimeout(function(){ bx.focus(); }, 20);
+}
+/* Data: três passos no mesmo painel — ANO, MÊS daquele ano, DIA daquele mês.
+   Abre no dia escolhido; o caminho no topo volta para o mês ou para o ano. */
+function rgxCalAbre(){
+  var pm = rgxPm(), MS = (typeof MONTHS !== 'undefined' ? MONTHS : []), hj = new Date(), v = {n:'dia', a:RGX.dAno, m:RGX.dMes};
+  function passos(){ var at = ['ano','mes','dia'].indexOf(v.n);
+    return '<div class="pas">'+['Ano','Mês','Dia'].map(function(t, i){ return '<span class="'+(i<at ? 'feito' : (i===at ? 'atual' : ''))+'"><i>'+(i<at ? '✓' : i+1)+'</i>'+t+'</span>'; }).join('<em></em>')+'</div>'; }
+  function trilha(){ var h = '<div class="tr"><button type="button" data-ir="ano"'+(v.n==='ano' ? ' class="on"' : '')+'>'+(v.n==='ano' ? 'Escolha o ano' : v.a)+'</button>';
+    if(v.n !== 'ano') h += '<span>›</span><button type="button" data-ir="mes"'+(v.n==='mes' ? ' class="on"' : '')+'>'+(v.n==='mes' ? 'Escolha o mês' : rgxCap(MS[v.m-1]))+'</button>';
+    if(v.n === 'dia') h += '<span>›</span><b>Escolha o dia</b>';
+    return h + '</div>'; }
+  function desenha(){
+    var h = passos() + trilha(), rod = '';
+    if(v.n === 'ano'){
+      h += '<div class="lista">'+rgxAnos().map(function(y){ var n = rgxMesesDe(y).length;
+        return '<button type="button" data-ano="'+y+'"'+(y === RGX.dAno ? ' class="on"' : '')+'><b>'+y+'</b><small>'+n+(n === 1 ? ' mês' : ' meses')+' com dados</small><span>›</span></button>'; }).join('')+'</div>';
+      rod = 'só anos com dados';
+    } else if(v.n === 'mes'){
+      var ms = rgxMesesDe(v.a);
+      h += '<div class="grade">'+MS.map(function(nm, i){ var tem = ms.indexOf(i+1) >= 0, sel = v.a === RGX.dAno && i+1 === RGX.dMes;
+        return '<button type="button" data-mes="'+(i+1)+'"'+(sel ? ' class="on"' : '')+(tem ? '' : ' disabled title="sem lançamento"')+'>'+rgxCap(nm).slice(0,3)+'</button>'; }).join('')+'</div>';
+      rod = ms.length+(ms.length === 1 ? ' mês' : ' meses')+' com dados';
+    } else {
+      var dias = rgxDiasDe(v.a, v.m), pri = new Date(v.a, v.m-1, 1).getDay(), ult = new Date(v.a, v.m, 0).getDate();
+      h += '<div class="dias">'+RGX_SEM.map(function(s){ return '<span class="sem">'+s.charAt(0)+'</span>'; }).join('');
+      for(var k = 0; k < pri; k++) h += '<span></span>';
+      for(var d = 1; d <= ult; d++){ var tem = dias.indexOf(d) >= 0, sel = RGX.per === 'd' && v.a === RGX.dAno && v.m === RGX.dMes && d === RGX.dDia,
+          ehHj = v.a === hj.getFullYear() && v.m === hj.getMonth()+1 && d === hj.getDate();
+        h += '<button type="button" data-dia="'+d+'" class="'+(sel ? 'on ' : '')+(ehHj ? 'hj' : '')+'"'+(tem || ehHj ? '' : ' disabled title="sem lançamento"')+'>'+d+'</button>'; }
+      h += '</div>'; rod = dias.length+' dia(s) com dados';
+    }
+    pm.innerHTML = h + '<div class="rod"><span>'+rod+'</span><button type="button" data-hoje="1">Hoje</button></div>';
+    rgxMenuPos();
+  }
+  pm.onclick = function(e){ var b = e.target.closest('button'); if(!b || b.disabled) return;
+    if(b.dataset.ir){ v.n = b.dataset.ir; desenha(); return; }
+    if(b.dataset.ano){ v.a = Number(b.dataset.ano); v.n = 'mes'; desenha(); return; }
+    if(b.dataset.mes){ v.m = Number(b.dataset.mes); v.n = 'dia'; desenha(); return; }
+    if(b.dataset.hoje){ RGX.dAno = hj.getFullYear(); RGX.dMes = hj.getMonth()+1; RGX.dDia = hj.getDate(); }
+    else if(b.dataset.dia){ RGX.dAno = v.a; RGX.dMes = v.m; RGX.dDia = Number(b.dataset.dia); }
+    else return;
+    rgxMenuFecha(); rgxTrocaPer('d'); };
+  desenha();
 }
 
 /* ── Unidades ── */
 var UC = { modo:'lista', abertos:{} };
 try{ UC.modo = localStorage.getItem('rgxModo') || 'lista'; UC.abertos = JSON.parse(localStorage.getItem('rgxAbertos')||'{}'); }catch(e){}
 function ucDados(){
-  var D = RGX.d, mes = RGX.per === 'm', ad = (D.ad && D.ad.unidades) || [], metaDe = {};
+  var D = RGX.d, mes = RGX.per !== 'd', ad = (D.ad && D.ad.unidades) || [], metaDe = {};
   ad.forEach(function(u){ metaDe[u.unidade] = Number(mes ? u.meta_mes : u.meta_dia)||0; });
   var lista = (typeof UNITS !== 'undefined' ? UNITS : []).map(function(nm){
     var x = (D.uni && D.uni[nm]) || {ag:0, comp:0};
@@ -2661,9 +2901,9 @@ function ucLinha(u, pai, nSub){ var ok = u.meta>0 && u.ag>=u.meta;
    '<span class="num">'+(u.ld==null ? '<span style="opacity:.45" title="Os leads desta unidade já entram na região">—</span>' : rgxN(u.ld))+'</span><span class="num f">'+rgxN(u.ag)+'</span><span class="num">'+rgxN(u.cp)+'</span>'+ucConv(u.cp, u.ag)+'</div>'; }
 function rgxUnidades(){
   if(!RGX.d) return;
-  var X = ucDados(), mes = RGX.per === 'm', tL=0, tA=0, tC=0;
+  var X = ucDados(), tL=0, tA=0, tC=0;
   X.lista.forEach(function(u){ tL+=(u.ld||0); tA+=u.ag; tC+=u.cp; });
-  document.getElementById('uc-sub').textContent = (mes ? 'números do mês' : 'números de hoje')+' · '+X.topo.length+' unidades'+(X.nSub ? ' e '+X.nSub+' sub-unidades' : '');
+  document.getElementById('uc-sub').textContent = 'números · '+RGX.d.rot+' · '+X.topo.length+' unidades'+(X.nSub ? ' e '+X.nSub+' sub-unidades' : '');
   document.getElementById('uc-lista').innerHTML = !X.lista.length ? '<div class="vazio">Nenhuma unidade.</div>' :
    '<div class="lt"><div class="lr lh"><span>Unidade</span><span>Leads recebidos</span><span>Agendamentos</span><span>Comparecimentos</span><span>Conversão <small style="text-transform:none;font-weight:500">(comp. ÷ agend.)</small></span></div>'+
    '<div class="lb">'+X.topo.map(function(g, i){ return '<div class="lg'+(g.subs.length ? ' tem'+(UC.abertos[g.u.k] ? '' : ' fechado') : '')+'" data-g="'+rgxEsc(g.u.k)+'" style="animation-delay:'+(i*.03)+'s">'+
@@ -2763,7 +3003,7 @@ function rkEncaixa(P){
 function rkDesenha(){
   var P = rkPessoas(), pl = document.querySelector('#rk-ov .rk-palco');
   var MS = (typeof MONTHS !== 'undefined' ? MONTHS : []);
-  document.querySelector('#rk-ov .rk-per').textContent = (RGX.per==='m' ? String(MS[new Date().getMonth()]||'Mês') : 'Hoje')+' · todas as unidades';
+  document.querySelector('#rk-ov .rk-per').textContent = ((RGX.d && RGX.d.curto) || 'Hoje')+' · todas as unidades'; 
   if(!P.length){ pl.style.transform = ''; pl.style.width = ''; pl.innerHTML = '<div class="rk-vazio">Nenhum lançamento no período.</div>'; return; }
   rkEncaixa(P);
 }
@@ -2843,7 +3083,7 @@ function onConstantsLoaded(){
   if(_ur && _ur.length > UNITS.length){ UNITS.length = 0; UNITS.push.apply(UNITS, _ur); }
   var now = new Date(), sm = document.getElementById('filter-month'), sd = document.getElementById('filter-day');
   MONTHS.forEach(function(m, i){ var o = document.createElement('option'); o.value = i; o.textContent = m; if(i === now.getMonth()) o.selected = true; sm.appendChild(o); });
-  for(var d = 1; d <= getDaysInMonth(now.getMonth(), now.getFullYear()); d++){ var o = document.createElement('option'); o.value = d; o.textContent = d; if(d === now.getDate()) o.selected = true; sd.appendChild(o); }
+  for(var d = 1; d <= 31; d++){ var o = document.createElement('option'); o.value = d; o.textContent = d; if(d === now.getDate()) o.selected = true; sd.appendChild(o); }
   document.getElementById('filter-type').dispatchEvent(new Event('change'));
   rgxCarrega();
 }
@@ -2852,7 +3092,7 @@ document.addEventListener('DOMContentLoaded', function(){
   document.querySelectorAll('#uc-vw button').forEach(function(b){ b.onclick = function(){ if(b.getAttribute('data-m') !== UC.modo) ucModo(b.getAttribute('data-m')); }; });
   ucModo(UC.modo);
   // Hoje se atualiza sozinho a cada minuto
-  setInterval(function(){ if(!document.hidden && RGX.per === 'd' && RGX.d) rgxCarrega(); }, 60000);
+  setInterval(function(){ if(!document.hidden && RGX.per === 'd' && RGX.d && RGX.d.vivo) rgxCarrega(); }, 60000);
 });
 </script>
 
