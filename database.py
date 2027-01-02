@@ -1327,6 +1327,55 @@ def get_appointments_by_month(year, month):
             .order_by(Appointment.date)
         ).all()
         return [_appt_to_dict(r) for r in rows]
+def get_appointments_by_year(year):
+    """O ano inteiro: o "Ano" do Resumo Geral e do cartao de agendamentos."""
+    return _appts_lista(ini='%04d-01-01' % year, fim='%04d-01-01' % (year + 1))
+
+def periodos_com_dados():
+    """Anos, meses e dias que tem lancamento, para os seletores Data, Mes e
+    Ano do Resumo Geral: {'2026': {'8': [1, 2, 4, ...]}, ...}.
+    Conta Hora a Hora, Comparecimento, Acompanhamento e Leads Recebidos, so
+    ate hoje (horario de Brasilia). So leitura."""
+    saida = {}
+
+    def poe(d):
+        try:
+            a, m, dia = int(d[0:4]), int(d[5:7]), int(d[8:10])
+        except (TypeError, ValueError):
+            return
+        lista = saida.setdefault(str(a), {}).setdefault(str(m), [])
+        if dia not in lista:
+            lista.append(dia)
+
+    if _eh_postgres():
+        try:
+            with engine.connect() as c:
+                linhas = c.execute(text(
+                    "WITH d AS ("
+                    "  SELECT data FROM agendamento_geral WHERE coalesce(total, 0) > 0"
+                    "  UNION SELECT data FROM comparecimentos"
+                    "  UNION SELECT data FROM acompanhamento_dia"
+                    "        WHERE coalesce(agendamentos, 0) + coalesce(exames, 0) > 0"
+                    "  UNION SELECT data FROM leads_recebidos"
+                    "        WHERE coalesce(leads, 0) + coalesce(agendamentos, 0) > 0) "
+                    "SELECT to_char(data, 'YYYY-MM-DD') FROM d "
+                    " WHERE data <= (now() AT TIME ZONE 'America/Sao_Paulo')::date "
+                    " ORDER BY 1")).all()
+            for (d,) in linhas:
+                poe(d)
+            return saida
+        except Exception as e:
+            print('[periodos] leitura pelo banco falhou, usando o JSON:', e, flush=True)
+            saida = {}
+    hoje = datetime.now().strftime('%Y-%m-%d')
+    for a in _appts_lista():
+        d = str(a.get('date') or '')
+        if d and d <= hoje and _appt_tem_dados(a):
+            poe(d)
+    for meses in saida.values():
+        for m in meses:
+            meses[m].sort()
+    return saida
 def meses_com_dados(ano, unit):
     """Meses do ano que ja tem algum numero lancado para essa unit.
     O Resumo Geral usa isso para pintar de amarelo os meses com dados."""
