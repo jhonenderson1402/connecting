@@ -1015,14 +1015,18 @@ def api_agendamentos_dia():
     else:
         try:
             ano = int(request.args.get('ano'))
-            mes = int(request.args.get('mes'))
+            mes = int(request.args.get('mes') or 0)    # sem "mes" = o ano inteiro
         except (TypeError, ValueError):
             return _err('Informe "date" (YYYY-MM-DD) ou "ano"+"mes".')
-        if not (1 <= mes <= 12) or not (1900 <= ano <= 2999):
+        if not (0 <= mes <= 12) or not (1900 <= ano <= 2999):
             return _err('Ano ou mes fora do intervalo.')
-        registros = db.get_appointments_by_month(ano, mes)
+        if mes:
+            registros = db.get_appointments_by_month(ano, mes)
+            periodo   = 'mes'
+        else:
+            registros = db.get_appointments_by_year(ano)
+            periodo   = 'ano'
         date      = ''
-        periodo   = 'mes'
 
     # O sabado entra ja dentro da unidade de destino, antes de qualquer soma.
     registros = _redistribui_sabado(registros)
@@ -1062,17 +1066,20 @@ def api_agendamentos_dia():
     meta_de = {}
     meta_mes_de = {}
     try:
-        for m in (db.get_metas(ano, mes) or []):
-            if not (m.get('bairro') or ''):
-                u = m.get('unidade') or ''
-                try:
-                    meta_de[u] = int(float(m.get('meta_dia') or 0))
-                except (TypeError, ValueError):
-                    pass
-                try:
-                    meta_mes_de[u] = int(float(m.get('meta_agend') or 0))
-                except (TypeError, ValueError):
-                    pass
+        # no ano inteiro, a meta de cada unidade e a soma das metas dos 12 meses
+        for mm in ([mes] if mes else range(1, 13)):
+            for m in (db.get_metas(ano, mm) or []):
+                if not (m.get('bairro') or ''):
+                    u = m.get('unidade') or ''
+                    if mes:
+                        try:
+                            meta_de[u] = int(float(m.get('meta_dia') or 0))
+                        except (TypeError, ValueError):
+                            pass
+                    try:
+                        meta_mes_de[u] = meta_mes_de.get(u, 0) + int(float(m.get('meta_agend') or 0))
+                    except (TypeError, ValueError):
+                        pass
     except Exception:
         pass
 
@@ -1087,7 +1094,13 @@ def api_agendamentos_dia():
         _tv = {}
 
     # leads do Leads HxH no mesmo periodo; unidade sem local fica com None
-    leads_de = _leadshh_por_local(date or None, ano, mes)
+    if periodo == 'ano':
+        leads_de = {}
+        for mm in range(1, 13):
+            for k, v in _leadshh_por_local(None, ano, mm).items():
+                leads_de[k] = leads_de.get(k, 0) + v
+    else:
+        leads_de = _leadshh_por_local(date or None, ano, mes)
     out = []
     for u in validas:
         pessoas = [{'nome': n, 'ags': v} for n, v in por_unidade[u].items()]
@@ -1106,6 +1119,12 @@ def api_agendamentos_dia():
 
     return jsonify({'date': date, 'periodo': periodo, 'ano': ano, 'mes': mes,
                     'v': VERSAO_APP, 'unidades': out})
+@app.route('/api/periodos_com_dados', methods=['GET'])
+@login_required
+def api_periodos_com_dados():
+    """Anos, meses e dias que tem lancamento: so eles aparecem nos seletores
+    Data, Mes e Ano do Resumo Geral."""
+    return jsonify(db.periodos_com_dados())
 @app.route('/api/constants')
 @login_required
 def api_constants():
